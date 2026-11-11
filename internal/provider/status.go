@@ -109,8 +109,12 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 	if err != nil {
 		return controller.Status{}, err
 	}
-
 	status := observeCluster(pg, seedingMessage(c))
+	if c.Instance().StopRequested() &&
+		!slices.ContainsFunc(status.Problems, func(problem controller.Problem) bool { return problem.Terminal }) {
+		stopped, err := stopStatus(c, pg)
+		return withDesiredReplicas(c, stopped), err
+	}
 
 	failure, waiting := cnpg.ManagedRoles(pg)
 	if failure != "" {

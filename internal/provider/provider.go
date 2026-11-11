@@ -207,6 +207,8 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return err
 	}
 
+	applyStop(c, pg)
+
 	if err := c.Apply(pg); err != nil {
 		return err
 	}
