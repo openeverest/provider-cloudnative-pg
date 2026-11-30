@@ -54,8 +54,17 @@ type CNPGCustomSpec struct {
 	// Affinity is CNPG's scheduling configuration of the instance pods:
 	// anti-affinity between instances, node selector, tolerations and
 	// additional affinity rules. Cannot be combined with the engine's
-	// schedulingPolicy affinity, nodeSelector or tolerations, which also set it.
+	// schedulingPolicy affinity, nodeSelector or tolerations, which also set it,
+	// or with strictZoneAntiAffinity.
 	Affinity *cnpgv1.AffinityConfiguration `json:"affinity,omitempty"`
+
+	// StrictZoneAntiAffinity requires each instance in a different availability
+	// zone (topology.kubernetes.io/zone) via CNPG's generated pod anti-affinity.
+	// Off by default: with fewer zones than replicas, pods stay Pending. Cannot
+	// be combined with affinity, or with schedulingPolicy affinity, nodeSelector
+	// or tolerations (those disable CNPG's generated anti-affinity). Changing it
+	// rolls the instance pods.
+	StrictZoneAntiAffinity bool `json:"strictZoneAntiAffinity,omitempty"`
 
 	// PostgreSQL is CNPG's PostgreSQL configuration: parameters
 	// (postgresql.conf), pg_hba and pg_ident records, synchronous
