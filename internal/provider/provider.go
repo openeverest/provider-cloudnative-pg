@@ -115,9 +115,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 		pg.Spec.Managed = custom.Managed
 	}
 
-	if custom.Affinity != nil {
-		pg.Spec.Affinity = *custom.Affinity
-	}
+	applyAffinity(pg, &custom)
 	applyScheduling(pg, engine.SchedulingPolicy)
 
 	if custom.Bootstrap != nil {

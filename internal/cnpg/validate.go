@@ -62,6 +62,10 @@ func ValidateCustomSpec(path *field.Path, custom *components.CNPGCustomSpec) fie
 			errs = append(errs, field.Invalid(path.Child("pgHBA"), field.OmitValueType{}, err.Error()))
 		}
 	}
+	if custom.StrictZoneAntiAffinity && custom.Affinity != nil {
+		errs = append(errs, field.Invalid(path.Child("strictZoneAntiAffinity"), field.OmitValueType{},
+			"strictZoneAntiAffinity cannot be combined with affinity; set affinity.podAntiAffinityType and affinity.topologyKey instead"))
+	}
 	return errs
 }
 
@@ -230,13 +234,22 @@ func cpuProblem(cpu resource.Quantity) string {
 	return ""
 }
 
-// ValidateScheduling rejects placing pods through both parameters.affinity and
-// schedulingPolicy, as both write the Cluster's spec.affinity.
+// ValidateScheduling rejects placing pods through both the provider's affinity
+// settings (parameters.affinity or strictZoneAntiAffinity) and schedulingPolicy
+// fields that also write the Cluster's spec.affinity. schedulingPolicy.affinity
+// disables CNPG's generated anti-affinity, including strict zone placement.
 func ValidateScheduling(policy *commonv1alpha1.SchedulingPolicy, custom *components.CNPGCustomSpec) error {
-	if policy == nil || custom.Affinity == nil {
+	if policy == nil {
+		return nil
+	}
+	setsAffinity := custom.Affinity != nil || custom.StrictZoneAntiAffinity
+	if !setsAffinity {
 		return nil
 	}
 	if policy.Affinity != nil || len(policy.NodeSelector) > 0 || len(policy.Tolerations) > 0 {
+		if custom.StrictZoneAntiAffinity {
+			return fmt.Errorf("parameters.strictZoneAntiAffinity cannot be combined with schedulingPolicy affinity, nodeSelector or tolerations")
+		}
 		return fmt.Errorf("parameters.affinity cannot be combined with schedulingPolicy affinity, nodeSelector or tolerations")
 	}
 	return nil

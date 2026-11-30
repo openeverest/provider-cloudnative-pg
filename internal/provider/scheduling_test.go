@@ -9,7 +9,45 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
+
+	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 )
+
+func TestApplyAffinity(t *testing.T) {
+	customAffinity := &cnpgv1.AffinityConfiguration{PodAntiAffinityType: cnpgv1.PodAntiAffinityTypePreferred}
+	wantStrict := cnpgv1.AffinityConfiguration{
+		TopologyKey:         corev1.LabelTopologyZone,
+		PodAntiAffinityType: cnpgv1.PodAntiAffinityTypeRequired,
+	}
+
+	tests := []struct {
+		name   string
+		custom components.CNPGCustomSpec
+		want   cnpgv1.AffinityConfiguration
+	}{
+		{name: "default leaves affinity empty"},
+		{
+			name:   "strict zone sets required anti-affinity on the zone failure domain",
+			custom: components.CNPGCustomSpec{StrictZoneAntiAffinity: true},
+			want:   wantStrict,
+		},
+		{
+			name:   "explicit affinity wins over the strict zone toggle",
+			custom: components.CNPGCustomSpec{Affinity: customAffinity, StrictZoneAntiAffinity: true},
+			want:   *customAffinity,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pg := &cnpgv1.Cluster{}
+			applyAffinity(pg, &tt.custom)
+			if !reflect.DeepEqual(pg.Spec.Affinity, tt.want) {
+				t.Errorf("affinity = %+v, want %+v", pg.Spec.Affinity, tt.want)
+			}
+		})
+	}
+}
 
 func TestApplyScheduling(t *testing.T) {
 	nodeAffinity := &corev1.NodeAffinity{
