@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: strict-zone-anti-affinity
+spec:
+  description: |
+    parameters.strictZoneAntiAffinity sets CloudNativePG required anti-affinity
+    on the zone failure domain (topology.kubernetes.io/zone). It is rejected
+    together with schedulingPolicy affinity and with parameters.affinity.
+  catch:
+    - script:
+        content: kubectl -n $NAMESPACE get instance,clusters.postgresql.cnpg.io -o yaml
+    - podLogs:
+        namespace: provider-system
+        selector: app.kubernetes.io/name=provider-cloudnative-pg
+        tail: 80
+  steps:
+    - name: provider-ready
+      try:
+        - assert:
+            file: 00-assert.yaml
+
+    - name: apply-strict-zone
+      try:
+        - apply:
+            file: 10-instance.yaml
+        - assert:
+            timeout: 60s
+            file: 10-assert.yaml
+
+    - name: reject-with-scheduling-policy-affinity
+      try:
+        - script:
+            content: kubectl apply --dry-run=server -n $NAMESPACE -f 20-conflict-scheduling.yaml
+            check:
+              ($error != null): true
+              (contains($stderr, 'spec.components[engine].schedulingPolicy')): true
+              (contains($stderr, 'strictZoneAntiAffinity')): true
+
+    - name: reject-with-parameters-affinity
+      try:
+        - script:
+            content: kubectl apply --dry-run=server -n $NAMESPACE -f 30-conflict-affinity.yaml
+            check:
+              ($error != null): true
+              (contains($stderr, 'spec.components[engine].parameters.strictZoneAntiAffinity')): true
+
+    - name: cleanup
+      try:
+        - script:
+            content: |
+              kubectl -n "$NAMESPACE" delete instance/strict-zone --wait=false --ignore-not-found
+              if kubectl get cluster/strict-zone -n "$NAMESPACE" >/dev/null 2>&1; then
+                kubectl patch cluster/strict-zone -n "$NAMESPACE" \
+                  -p '{"metadata":{"finalizers":null}}' --type merge || true
+              fi
+        - wait:
+            apiVersion: core.openeverest.io/v1alpha1
+            kind: Instance
+            name: strict-zone
+            timeout: 2m
+            for:
+              deletion: {}

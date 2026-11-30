@@ -181,6 +181,10 @@ test-integration-presets: ## Run the ClusterInstancePreset integration test (nee
 test-integration-core-replicaset: ## Run core replicaset integration tests (chainsaw).
 	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/core/replicaset
 
+.PHONY: test-integration-core-strict-zone
+test-integration-core-strict-zone: ## Run strict zone anti-affinity integration tests (chainsaw).
+	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/core/strict-zone-anti-affinity
+
 .PHONY: test-integration-extensions
 test-integration-extensions: ## Run the extensions integration test for extensions bundled in the operand images (chainsaw).
 	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/extensions/bundled
