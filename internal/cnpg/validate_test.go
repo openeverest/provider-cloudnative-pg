@@ -18,6 +18,7 @@ import (
 
 func TestValidateScheduling(t *testing.T) {
 	withAffinity := &components.CNPGCustomSpec{Affinity: &cnpgv1.AffinityConfiguration{}}
+	withStrict := &components.CNPGCustomSpec{StrictZoneAntiAffinity: true}
 	spread := &[]corev1.TopologySpreadConstraint{{MaxSkew: 1, TopologyKey: corev1.LabelTopologyZone}}
 
 	tests := []struct {
@@ -41,6 +42,11 @@ func TestValidateScheduling(t *testing.T) {
 			custom: withAffinity,
 		},
 		{
+			name:   "strict zone with scheduler and spread constraints",
+			policy: &commonv1alpha1.SchedulingPolicy{SchedulerName: "custom", TopologySpreadConstraints: spread},
+			custom: withStrict,
+		},
+		{
 			name:    "parameters.affinity with affinity",
 			policy:  &commonv1alpha1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
 			custom:  withAffinity,
@@ -58,6 +64,18 @@ func TestValidateScheduling(t *testing.T) {
 			custom:  withAffinity,
 			wantErr: true,
 		},
+		{
+			name:    "strict zone with schedulingPolicy affinity",
+			policy:  &commonv1alpha1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
+			custom:  withStrict,
+			wantErr: true,
+		},
+		{
+			name:    "strict zone with node selector",
+			policy:  &commonv1alpha1.SchedulingPolicy{NodeSelector: map[string]string{"pool": "db"}},
+			custom:  withStrict,
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -67,6 +85,19 @@ func TestValidateScheduling(t *testing.T) {
 				t.Errorf("ValidateScheduling() error = %v, wantErr %v", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestValidateStrictZoneAntiAffinity(t *testing.T) {
+	errs := ValidateCustomSpec(field.NewPath("parameters"), &components.CNPGCustomSpec{
+		StrictZoneAntiAffinity: true,
+		Affinity:               &cnpgv1.AffinityConfiguration{},
+	})
+	if len(errs) != 1 || errs[0].Field != "parameters.strictZoneAntiAffinity" {
+		t.Fatalf("got %v, want one error on strictZoneAntiAffinity", errs)
+	}
+	if err := ValidateCustomSpec(field.NewPath("parameters"), &components.CNPGCustomSpec{StrictZoneAntiAffinity: true}).ToAggregate(); err != nil {
+		t.Fatal(err)
 	}
 }
 
