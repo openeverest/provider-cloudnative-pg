@@ -79,7 +79,8 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Client certificate (mTLS) | ✅ | `spec.parameters.tls.clientCASecretName` trusts an external client CA; combine with `pgHBA` method `cert`; see [Client certificate authentication](docs/README.md#client-certificate-authentication) |
 | Client access rules (pg_hba) | ✅ | `parameters.pgHBA` declares which clients may connect to which databases as which users; see [Client access rules](docs/README.md#client-access-rules-pg_hba) |
 | Connection pooling | ✅ | optional `proxy` component → CloudNativePG [`Pooler`](https://cloudnative-pg.io/docs/current/connection_pooling/) (PgBouncer, type `rw`); `parameters.readOnly` also creates a type `ro` Pooler; see [Connection pooling](docs/README.md#connection-pooling) |
-| Pod scheduling | ✅ | `spec.components.engine.schedulingPolicy` (all fields), or `parameters.affinity` — not both |
+| Pod scheduling | ✅ | `spec.components.engine.schedulingPolicy` (all fields), or `parameters.affinity` / `parameters.strictZoneAntiAffinity` — not both |
+| Strict zone placement | ✅ | `parameters.strictZoneAntiAffinity` requires one instance per AZ (`topology.kubernetes.io/zone`); see [Strict zone placement](docs/README.md#strict-zone-placement) |
 | Pod priority | ✅ | `parameters.priorityClassName` → CloudNativePG `spec.priorityClassName`; the PriorityClass must exist, and changing it rolls the instance pods |
 | Stop and start | ✅ | `spec.lifecycle.runPolicy: Stopped` hibernates the CloudNativePG Cluster and scales PgBouncer to zero while keeping the volumes |
 | Maintenance approval | ✅ | Pod-driving engine image, resource, scheduling, configuration and extension changes stay at the live spec until `spec.maintenance` allows the rollout |
