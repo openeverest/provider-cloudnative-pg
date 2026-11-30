@@ -103,7 +103,12 @@ spec:
                 psql "host=tls-mtls-rw user=cert_user dbname=app sslmode=require" \
                 -tAc 'SELECT 1' 2>&1 || true)"
               echo "password login: $pw_out"
-              case "$pw_out" in *password*|*authentication*|*rejected*|*no pg_hba*|*FATAL*) ;; *) exit 1 ;; esac
+              # Quote patterns with spaces (POSIX sh / dash). Without a client
+              # cert, requireTLS rejects before password auth ("valid client certificate").
+              case "$pw_out" in
+                *password*|*authentication*|*rejected*|*"no pg_hba"*|*"client certificate"*|*FATAL*) ;;
+                *) exit 1 ;;
+              esac
       catch:
         - script:
             content: kubectl get certificate,secret -n "$NAMESPACE"
