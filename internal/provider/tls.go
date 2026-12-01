@@ -223,12 +223,9 @@ func validateCertificateSecrets(c *controller.Context, tls definition.TLSParamet
 	if err != nil {
 		return nil, err
 	}
-	if tls.ClientCASecretName != "" && clientCA != nil {
-		// Without a replication certificate Secret, CNPG signs streaming_replica
-		// with ca.key. With the proxy, it also needs that key for PgBouncer.
+	if clientCA != nil {
 		_, proxy := c.Instance().Spec.Components[common.ComponentProxy]
-		requireKey := tls.InternalCertificateSecretName == "" || proxy
-		if err := cnpg.ValidateClientCASecret(clientCA, requireKey); err != nil {
+		if err := cnpg.ValidateClientCASecret(clientCA, clientCAKeyPurpose(tls.InternalCertificateSecretName != "", proxy)); err != nil {
 			errs = append(errs, field.Invalid(cnpg.TLSPath.Child("clientCASecretName"), tls.ClientCASecretName, err.Error()))
 		}
 	}
@@ -337,8 +334,28 @@ func describeSecret(name string) string {
 	return "the Secret " + name
 }
 
-// optionalSecret reads a Secret, nil when it does not exist.
+// clientCAKeyPurpose is why CNPG needs ca.key on the client CA Secret, if at
+// all. Without a replication certificate Secret it signs streaming_replica
+// (ensureClientCASecret). With the proxy it also signs cnpg_pooler_pgbouncer
+// (reconcilePoolerSecrets), even when the replication certificate is provided.
+func clientCAKeyPurpose(hasInternalCert, proxy bool) cnpg.ClientCAKeyPurpose {
+	switch {
+	case !hasInternalCert && proxy:
+		return cnpg.ClientCAKeyForReplicationAndPooler
+	case !hasInternalCert:
+		return cnpg.ClientCAKeyForReplication
+	case proxy:
+		return cnpg.ClientCAKeyForPooler
+	default:
+		return ""
+	}
+}
+
+// optionalSecret reads a Secret, nil when name is empty or the Secret does not exist.
 func optionalSecret(c *controller.Context, name string) (*corev1.Secret, error) {
+	if name == "" {
+		return nil, nil
+	}
 	secret := &corev1.Secret{}
 	if err := c.Get(secret, name); err != nil {
 		return nil, client.IgnoreNotFound(err)

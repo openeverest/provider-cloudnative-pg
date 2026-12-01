@@ -69,27 +69,65 @@ func ValidateReplicationCertificateAgainst(secret, ca *corev1.Secret) error {
 	return nil
 }
 
+// ClientCAKeyPurpose explains why ValidateClientCASecret requires ca.key.
+// Empty means the key is not required (only ca.crt for ssl_ca_file).
+type ClientCAKeyPurpose string
+
+const (
+	// ClientCAKeyForReplication: no replicationTLSSecret, so CNPG signs
+	// streaming_replica with ca.key (cluster_pki.ensureClientCASecret).
+	ClientCAKeyForReplication ClientCAKeyPurpose = "replication"
+	// ClientCAKeyForPooler: CNPG signs the cnpg_pooler_pgbouncer client
+	// certificate with ca.key (cluster_create.reconcilePoolerSecrets).
+	ClientCAKeyForPooler ClientCAKeyPurpose = "pooler"
+	// ClientCAKeyForReplicationAndPooler: both of the above.
+	ClientCAKeyForReplicationAndPooler ClientCAKeyPurpose = "replication-and-pooler"
+)
+
 // ValidateClientCASecret checks that secret holds a CA certificate in ca.crt
-// (PostgreSQL's ssl_ca_file). When requireKey is set, ca.key must also be
-// present and match ca.crt: CNPG needs it to sign the streaming_replica
-// certificate (and PgBouncer's when the proxy component is used).
-func ValidateClientCASecret(secret *corev1.Secret, requireKey bool) error {
-	if _, err := parseCertificates(secret.Data[caCertificateKey]); err != nil {
+// (PostgreSQL's ssl_ca_file). When keyPurpose is set, ca.key must also be
+// present and match one of the certificates in ca.crt.
+func ValidateClientCASecret(secret *corev1.Secret, keyPurpose ClientCAKeyPurpose) error {
+	certs, err := parseCertificates(secret.Data[caCertificateKey])
+	if err != nil {
 		return fmt.Errorf("%s of the Secret %s: %w", caCertificateKey, secret.Name, err)
 	}
-	if !requireKey {
+	if keyPurpose == "" {
 		return nil
 	}
 	key := secret.Data[caPrivateKeyKey]
 	if len(key) == 0 {
-		return fmt.Errorf("the Secret %s needs the CA private key in %s so CloudNativePG can sign the streaming_replica certificate "+
-			"(or set internalCertificateSecretName to a certificate signed by this CA)", secret.Name, caPrivateKeyKey)
+		return fmt.Errorf("the Secret %s needs the CA private key in %s so CloudNativePG can %s",
+			secret.Name, caPrivateKeyKey, clientCAKeyPurposeDetail(keyPurpose))
 	}
-	if _, err := tls.X509KeyPair(secret.Data[caCertificateKey], key); err != nil {
-		return fmt.Errorf("%s and %s of the Secret %s are not a CA certificate and its private key: %w",
-			caCertificateKey, caPrivateKeyKey, secret.Name, err)
+	if !caKeyMatchesAny(certs, key) {
+		return fmt.Errorf("%s and %s of the Secret %s are not a CA certificate and its private key",
+			caCertificateKey, caPrivateKeyKey, secret.Name)
 	}
 	return nil
+}
+
+func clientCAKeyPurposeDetail(purpose ClientCAKeyPurpose) string {
+	switch purpose {
+	case ClientCAKeyForPooler:
+		return "sign the client certificate PgBouncer authenticates to PostgreSQL with (cnpg_pooler_pgbouncer)"
+	case ClientCAKeyForReplicationAndPooler:
+		return "sign the streaming_replica certificate and the client certificate PgBouncer authenticates with (cnpg_pooler_pgbouncer)"
+	default:
+		return "sign the streaming_replica certificate (or set internalCertificateSecretName to a certificate signed by this CA)"
+	}
+}
+
+// caKeyMatchesAny reports whether keyPEM is the private key of any certificate
+// in certs. ca.crt may hold a chain; the CA that owns ca.key need not be first.
+func caKeyMatchesAny(certs []*x509.Certificate, keyPEM []byte) bool {
+	for _, cert := range certs {
+		certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw})
+		if _, err := tls.X509KeyPair(certPEM, keyPEM); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // verifyCertificate checks the certificate in tls.crt and tls.key of leaf

@@ -201,13 +201,24 @@ func TestValidateClientCASecret(t *testing.T) {
 	withKey := secret("client-ca", map[string][]byte{"ca.crt": root.pem(), "ca.key": root.pkcs8Key(t)})
 	withoutKey := secret("client-ca", map[string][]byte{"ca.crt": root.pem()})
 	wrongKey := secret("client-ca", map[string][]byte{"ca.crt": root.pem(), "ca.key": other.pkcs8Key(t)})
+	// Intermediate first, root (with the matching key) second: ca.key must still match.
+	chainRootLast := secret("client-ca", map[string][]byte{
+		"ca.crt": join(other.pem(), root.pem()),
+		"ca.key": root.pkcs8Key(t),
+	})
 
-	assertError(t, ValidateClientCASecret(withKey, false), "")
-	assertError(t, ValidateClientCASecret(withoutKey, false), "")
-	assertError(t, ValidateClientCASecret(withKey, true), "")
-	assertError(t, ValidateClientCASecret(withoutKey, true), "needs the CA private key in ca.key")
-	assertError(t, ValidateClientCASecret(wrongKey, true), "are not a CA certificate and its private key")
-	assertError(t, ValidateClientCASecret(secret("client-ca", nil), false), "no PEM certificate")
+	assertError(t, ValidateClientCASecret(withKey, ""), "")
+	assertError(t, ValidateClientCASecret(withoutKey, ""), "")
+	assertError(t, ValidateClientCASecret(withKey, ClientCAKeyForReplication), "")
+	assertError(t, ValidateClientCASecret(chainRootLast, ClientCAKeyForPooler), "")
+	assertError(t, ValidateClientCASecret(withoutKey, ClientCAKeyForReplication),
+		"sign the streaming_replica certificate (or set internalCertificateSecretName")
+	assertError(t, ValidateClientCASecret(withoutKey, ClientCAKeyForPooler),
+		"sign the client certificate PgBouncer authenticates to PostgreSQL with (cnpg_pooler_pgbouncer)")
+	assertError(t, ValidateClientCASecret(withoutKey, ClientCAKeyForReplicationAndPooler),
+		"sign the streaming_replica certificate and the client certificate PgBouncer")
+	assertError(t, ValidateClientCASecret(wrongKey, ClientCAKeyForReplication), "are not a CA certificate and its private key")
+	assertError(t, ValidateClientCASecret(secret("client-ca", nil), ""), "no PEM certificate")
 }
 
 func assertError(t *testing.T, err error, want string) {

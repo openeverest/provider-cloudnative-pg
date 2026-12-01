@@ -20,6 +20,7 @@ import (
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition"
+	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg"
 )
 
 func tlsScheme(t *testing.T) *runtime.Scheme {
@@ -274,5 +275,22 @@ func TestValidateCertificateSecretsLeavesMissingOnesToSync(t *testing.T) {
 	errs, err := validateCertificateSecrets(c, definition.TLSParameters{CertificateSecretName: "mine", InternalCertificateSecretName: "repl"})
 	if err != nil || len(errs) > 0 {
 		t.Fatalf("errs = %v, err = %v", errs, err)
+	}
+}
+
+func TestClientCAKeyPurpose(t *testing.T) {
+	tests := []struct {
+		hasInternal, proxy bool
+		want               cnpg.ClientCAKeyPurpose
+	}{
+		{false, false, cnpg.ClientCAKeyForReplication},
+		{false, true, cnpg.ClientCAKeyForReplicationAndPooler},
+		{true, true, cnpg.ClientCAKeyForPooler},
+		{true, false, ""},
+	}
+	for _, tt := range tests {
+		if got := clientCAKeyPurpose(tt.hasInternal, tt.proxy); got != tt.want {
+			t.Errorf("clientCAKeyPurpose(%v, %v) = %q, want %q", tt.hasInternal, tt.proxy, got, tt.want)
+		}
 	}
 }
