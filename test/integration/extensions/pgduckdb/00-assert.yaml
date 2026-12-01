@@ -3,7 +3,7 @@ kind: Instance
 metadata:
   name: ext-duckdb
 status:
-  phase: Ready
+  phase: Provisioned
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
