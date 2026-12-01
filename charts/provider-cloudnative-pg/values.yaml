@@ -281,7 +281,7 @@ extensionCatalog:
           minVersion: "18.7"
           sqlVersion: "1.2.2"
           image:
-            reference: ghcr.io/solanicaio/pg-duckdb:1.2.2-18.7-trixie
+            reference: ghcr.io/solanicaio/pg-duckdb-testing:1.2.2-202612010518-18.7-trixie@sha256:77fffeadb356a94fa4c25c10f136c85f513ad41b9ca0105f2b193bd93bf2f598
 
 # -- Additional environment variables to set on the provider container
 extraEnv: []
