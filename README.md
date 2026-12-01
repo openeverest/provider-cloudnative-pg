@@ -87,7 +87,7 @@ ImageVolume (1.35+, or 1.33/1.34 + feature gate), and adding one restarts the in
 
 The image-volume images come from a CloudNativePG `ClusterImageCatalog` that the chart renders
 from `extensionCatalog` in its values (default: the official CloudNativePG trixie builds plus
-AGE, TimescaleDB Community, pg_cron, pg_repack and pg_partman from solanicaio/postgresql-extensions). The provider copies the
+AGE, TimescaleDB Community, pg_cron, pg_repack, pg_partman and pg_duckdb from solanicaio/postgresql-extensions). The provider copies the
 catalog entry of each enabled extension (image,
 paths, env) into the Cluster and passes the `sqlVersion` value to `CREATE EXTENSION`, so admins
 can bump or mirror images with `helm upgrade`, or set `extensionCatalog.create=false` and point
@@ -131,6 +131,7 @@ annotations.
 | pg_cron | `pgcron` | ✅ | ❌ creation only ¹ ² | ❌ | Image volume from [solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions), preloaded. See [pg_cron](#pg_cron) |
 | pg_repack | `pgrepack` | ✅ | ✅ restarts | ❌ | Image volume from [solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions). See [pg_repack](#pg_repack) |
 | pg_partman | `pgpartman` | ✅ | ❌ creation only ¹ ² | ❌ | Image volume from [solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions), background worker preloaded; PostgreSQL **18.7+**. See [pg_partman](#pg_partman) |
+| pg_duckdb | `pgduckdb` | ✅ | ❌ creation only ¹ | ❌ | Image volume from [solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions), preloaded; PostgreSQL **18.7+**. See [pg_duckdb](#pg_duckdb) |
 
 Extensions that are created in the database (everything but pgAudit and wal2json) cannot be
 disabled: dropping them would fail or destroy data, so the provider rejects it.
@@ -230,6 +231,38 @@ On PostgreSQL 18.7 every worker run logs `ERROR: cannot drop portal "<unnamed po
 is being set up`, followed by `background worker "pg_partman background worker" exited with exit
 code 1`. Maintenance is committed before the error, so it still takes effect. pg_partman 5.5.0
 drops a portal it never started, which PostgreSQL 18.7 rejects.
+
+#### pg_duckdb
+
+pg_duckdb embeds the [DuckDB](https://duckdb.org) analytical engine: it runs queries over
+PostgreSQL tables in DuckDB's columnar, vectorized executor, and reads Parquet, CSV and JSON
+files over HTTP(S) and from S3-compatible storage. Only superusers and members of
+`duckdb.postgres_role` can run queries in DuckDB; the provider sets it to the application owner
+unless it is set in `postgresql.parameters` (it only changes on restart). The owner runs
+analytical queries:
+
+```sql
+SET duckdb.force_execution = true;  -- run queries on PostgreSQL tables in DuckDB
+SELECT date_trunc('day', created_at), count(*) FROM events GROUP BY 1;
+-- Columnar DuckDB tables are temporary
+CREATE TEMP TABLE scratch (id int, v text) USING duckdb;
+SELECT * FROM duckdb.query('SELECT version()');
+```
+
+Reading files from object storage needs credentials, created with
+`duckdb.create_simple_secret()`; see the
+[pg_duckdb documentation](https://github.com/duckdb/pg_duckdb/tree/main/docs). Local files need
+`pg_read_server_files` (`pg_write_server_files` to write).
+
+DuckDB uses up to `duckdb.max_memory` (default `4096` MB) **per connection** in the instance
+pods; set it in `postgresql.parameters` well below the memory limit, or the pod can be killed
+when out of memory. DuckDB stores its extensions and spill files under `pg_duckdb/` in the data
+directory. `httpfs`, `json`, `icu` and `parquet` are built in; other DuckDB extensions are
+downloaded from `extensions.duckdb.org` when a query needs them (set
+`duckdb.autoinstall_known_extensions: "off"` to prevent that).
+
+The image is built for PostgreSQL 18.7 and later; on an older release the toggle is a validation
+error.
 
 #### pg_repack
 
@@ -1360,7 +1393,7 @@ code generation, and the backup/restore interfaces are documented once for all p
 | `config/rbac/role.yaml` | Generated `ClusterRole` — do not edit |
 | `docs/reference.md` | Generated parameter reference — do not edit; document fields with doc comments in `definition/` |
 | `hack/reference-docs/` | Generator of `docs/reference.md` (run by `make generate`) |
-| `test/integration/` | Chainsaw suites: `core/admission`, `core/replicaset`, `extensions/bundled`, `extensions/imagevolume`, `extensions/pg-stat-statements`, `extensions/pgcron-pgrepack`, `extensions/pgpartman`, `presets`, `tls-only`, `wal-storage` |
+| `test/integration/` | Chainsaw suites: `core/admission`, `core/replicaset`, `extensions/bundled`, `extensions/imagevolume`, `extensions/pg-stat-statements`, `extensions/pgcron-pgrepack`, `extensions/pgduckdb`, `extensions/pgpartman`, `presets`, `tls-only`, `wal-storage` |
 | `test/e2e-cluster/` | Chainsaw e2e suites on the full OpenEverest platform: `backup`, `backup-restore`, `backup-deletion`, `monitoring` |
 | `test/testdata/` | Fixtures shared by the suites (S3Mock object store) |
 | `test/e2e/` | Playwright UI tests against the OpenEverest UI |
@@ -1378,7 +1411,7 @@ code generation, and the backup/restore interfaces are documented once for all p
   The extension suites run a one-instance PostgreSQL and use each extension through `psql`;
   `extensions/pgcron-pgrepack` and `extensions/pgpartman` run two instances to check that pg_cron
   jobs and pg_partman maintenance resume after a switchover. `extensions/imagevolume`,
-  `extensions/pgcron-pgrepack` and `extensions/pgpartman` need Kubernetes
+  `extensions/pgcron-pgrepack`, `extensions/pgduckdb` and `extensions/pgpartman` need Kubernetes
   ImageVolume (1.35+ with containerd 2.1+); the dev
   and CI k3d cluster ([dev/k3d_config.yaml](dev/k3d_config.yaml)) runs k3s 1.36, so
   `make test-integration` covers them (alone: `make test-integration-imagevolume`).

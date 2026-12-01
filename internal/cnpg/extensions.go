@@ -206,6 +206,17 @@ var firstClassExtensions = []extension{
 		ownerParameters: []string{"pg_partman_bgw.role"},
 		bootstrapSQL:    grantOwnerPartman,
 	},
+	{
+		field:        "pgduckdb",
+		toggle:       func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgDuckDB },
+		catalogEntry: "pg-duckdb",
+		sqlExtension: "pg_duckdb",
+		// Only built for 18.7, which changed the extension ABI.
+		minPostgresVersion: "18.7",
+		preloadLibraries:   []string{"pg_duckdb"},
+		// Only superusers and members of this role can run queries in DuckDB.
+		ownerParameters: []string{"duckdb.postgres_role"},
+	},
 }
 
 // partmanSchema is the schema pg_partman is created in, as upstream recommends.

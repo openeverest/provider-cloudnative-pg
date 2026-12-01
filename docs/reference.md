@@ -1507,6 +1507,25 @@ enabled at creation; cannot be turned off.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.pgduckdb`
+
+`object`
+
+PgDuckDB (image volume) preloads pg_duckdb, which runs analytical
+queries in the embedded DuckDB engine and reads Parquet, CSV and JSON
+from object storage, and runs CREATE EXTENSION pg_duckdb in the
+application database. Only superusers and members of
+duckdb.postgres_role can run queries in DuckDB; the provider defaults
+it to the application owner. Requires PostgreSQL 18.7+. Can only be
+enabled at creation; cannot be turned off.
+
+#### `extensions.pgduckdb.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.pgivm`
 
 `object`

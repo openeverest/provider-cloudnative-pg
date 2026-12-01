@@ -1,0 +1,33 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: ext-duckdb
+status:
+  phase: Ready
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ext-duckdb
+spec:
+  postgresql:
+    shared_preload_libraries:
+      - pg_duckdb
+    parameters:
+      duckdb.postgres_role: app
+      duckdb.max_memory: "512"
+status:
+  readyInstances: 1
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: ext-duckdb-extensions
+spec:
+  name: app
+  cluster:
+    name: ext-duckdb
+  extensions:
+    - name: pg_duckdb
+status:
+  applied: true
