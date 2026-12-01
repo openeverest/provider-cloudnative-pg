@@ -87,7 +87,7 @@ ImageVolume (1.35+, or 1.33/1.34 + feature gate), and adding one restarts the in
 
 The image-volume images come from a CloudNativePG `ClusterImageCatalog` that the chart renders
 from `extensionCatalog` in its values (default: the official CloudNativePG trixie builds plus
-AGE, TimescaleDB Community, pg_cron, pg_repack and pg_partman from solanicaio/postgresql-extensions). The provider copies the
+AGE, TimescaleDB (both editions), pg_cron, pg_repack and pg_partman from solanicaio/postgresql-extensions). The provider copies the
 catalog entry of each enabled extension (image,
 paths, env) into the Cluster and passes the `sqlVersion` value to `CREATE EXTENSION`, so admins
 can bump or mirror images with `helm upgrade`, or set `extensionCatalog.create=false` and point
@@ -121,7 +121,7 @@ annotations.
 | pgvector | `pgvector` | ✅ | ✅ no restart | ❌ | PG 14–18, bundled in the `standard` images: no image change. See [examples/instance-pgvector.yaml](examples/instance-pgvector.yaml) |
 | pgAudit | `pgaudit` | ✅ | ✅ restarts | ✅ the operator drops it | PG 14–18, bundled; sets `pgaudit.log: "ddl, role"` unless a value is set in `postgresql.parameters`, and the operator then preloads it and creates it in every database |
 | pg_stat_statements | `pgStatStatements` | ✅ on by default | ✅ restarts | ✅ restarts, the operator drops it | PG 14–18, bundled; on for new instances and exported as metrics. See [Query statistics](#query-statistics) |
-| TimescaleDB OSS | `timescaledb` | ✅ | ❌ creation only ¹ | ❌ | Image volume, preloaded. See [examples/instance-timescaledb.yaml](examples/instance-timescaledb.yaml) |
+| TimescaleDB OSS | `timescaledb` | ✅ | ❌ creation only ¹ | ❌ | Image volume from [solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions), preloaded (builds for 18.6 and 18.7). See [examples/instance-timescaledb.yaml](examples/instance-timescaledb.yaml) and [updating TimescaleDB](#updating-timescaledb) |
 | TimescaleDB Community ³ | `timescaledbCommunity` | ✅ | ❌ creation only ¹ | ❌ | Image volume from [solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions), preloaded; PostgreSQL **18.6 or later** (builds for 18.6 and 18.7); not together with `timescaledb`. See [examples/instance-timescaledb-community.yaml](examples/instance-timescaledb-community.yaml) |
 | PostGIS | `postgis` | ✅ | ✅ restarts | ❌ | Image volume |
 | pgRouting | `pgrouting` | ✅ | ✅ restarts | ❌ | Image volume; requires `postgis` |
@@ -157,7 +157,9 @@ later, and the provider mounts the one that matches the instance version, so Tim
 Community needs PostgreSQL 18.6 or later. The editions use different binaries, so an instance
 cannot switch between them.
 
-A new TimescaleDB Community release in the catalog updates the extension in place, but
+#### Updating TimescaleDB
+
+A new TimescaleDB release in the catalog (either edition) updates the extension in place, but
 CloudNativePG cannot run that update yet
 ([cloudnative-pg/cloudnative-pg#11987](https://github.com/cloudnative-pg/cloudnative-pg/issues/11987)):
 TimescaleDB only accepts `ALTER EXTENSION timescaledb UPDATE` as the first statement of a
@@ -171,9 +173,12 @@ kubectl exec -n <namespace> "$primary" -c postgres -- \
   psql -X -d app -c "ALTER EXTENSION timescaledb UPDATE"
 ```
 
-Update instances created with 2.31.0 (provider 0.4.1 and earlier) this way: 2.31.0 background
-jobs, including compression, retention and continuous aggregate policies, fail on PostgreSQL
-18.7 and later.
+Update instances created with TimescaleDB Community 2.31.0 (provider 0.4.1 and earlier) this way:
+2.31.0 background jobs, including compression, retention and continuous aggregate policies, fail
+on PostgreSQL 18.7 and later. Instances created with TimescaleDB OSS 2.30.1 (provider 0.4.3 and
+earlier) usually update to the new release when they restart on the new image. If the status
+reports the error above, they keep running 2.30.1, rebuilt for their PostgreSQL minor, until
+updated this way.
 
 #### pg_cron
 
