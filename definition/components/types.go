@@ -194,6 +194,15 @@ type ExtensionsSpec struct {
 	// Requires PostgreSQL 18.7+. Can only be enabled at creation; cannot be
 	// turned off.
 	PgPartman *ExtensionToggle `json:"pgpartman,omitempty"`
+
+	// PgDuckDB (image volume) preloads pg_duckdb, which runs analytical
+	// queries in the embedded DuckDB engine and reads Parquet, CSV and JSON
+	// from object storage, and runs CREATE EXTENSION pg_duckdb in the
+	// application database. Only superusers and members of
+	// duckdb.postgres_role can run queries in DuckDB; the provider defaults
+	// it to the application owner. Requires PostgreSQL 18.7+. Can only be
+	// enabled at creation; cannot be turned off.
+	PgDuckDB *ExtensionToggle `json:"pgduckdb,omitempty"`
 }
 
 // ExtensionToggle switches a first-class extension on.

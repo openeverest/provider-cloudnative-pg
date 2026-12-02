@@ -1450,6 +1450,24 @@ spec:
                   required:
                     - enabled
                   type: object
+                pgduckdb:
+                  description: |-
+                    PgDuckDB (image volume) preloads pg_duckdb, which runs analytical
+                    queries in the embedded DuckDB engine and reads Parquet, CSV and JSON
+                    from object storage, and runs CREATE EXTENSION pg_duckdb in the
+                    application database. Only superusers and members of
+                    duckdb.postgres_role can run queries in DuckDB; the provider defaults
+                    it to the application owner. Requires PostgreSQL 18.7+. Can only be
+                    enabled at creation; cannot be turned off.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 pgivm:
                   description: |-
                     PgIVM (image volume) preloads pg_ivm and runs CREATE EXTENSION pg_ivm in the
@@ -3256,15 +3274,29 @@ spec:
                 clients connect to, such as <instance>-rw.<namespace>.svc. Cannot be
                 combined with issuer or additionalNames.
               type: string
+            clientCASecretName:
+              description: |-
+                ClientCASecretName names a Secret in the instance namespace whose ca.crt
+                PostgreSQL trusts for client certificates (ssl_ca_file): application
+                clients using method cert in pgHBA, and the replication certificate.
+                Without internalCertificateSecretName the Secret must also hold ca.key
+                so CloudNativePG can sign the streaming_replica certificate. With both,
+                bring a replication certificate signed by that CA; ca.key is then
+                optional unless the proxy component is used. Cannot name a Secret
+                CloudNativePG would overwrite (<instance>-ca, -server, -replication).
+              type: string
             internalCertificateSecretName:
               description: |-
                 InternalCertificateSecretName names a Secret in the instance namespace
-                with the client certificate replicas authenticate to the primary with,
-                in the same format: issued to the streaming_replica user (common name)
-                for client authentication, and signed by the CA in its ca.crt. Without
-                it CloudNativePG issues the replication certificate. Cannot be combined
-                with the proxy component, whose client certificate CloudNativePG issues
-                with the private key of that CA.
+                with the client certificate replicas authenticate to the primary with
+                (tls.crt, tls.key), issued to the streaming_replica user (common name)
+                for client authentication. Without clientCASecretName it is also the
+                client CA (ca.crt): PostgreSQL verifies the certificate against that
+                ca.crt. With clientCASecretName, PostgreSQL verifies it against that
+                Secret's ca.crt instead. Without it CloudNativePG issues the
+                replication certificate. Cannot be combined with the proxy component
+                unless clientCASecretName is also set (and that Secret holds ca.key),
+                because PgBouncer's client certificate is issued with that CA key.
               type: string
             issuer:
               description: |-
@@ -3300,7 +3332,7 @@ spec:
           type: object
       type: object
   release:
-    version: 0.3.4
+    version: 0.4.4
   topologies:
     replicaSet:
       components:
@@ -3353,6 +3385,20 @@ spec:
                 regex:
                   message: 'Each line must be name = value (or a # comment), e.g. max_connections = 200'
                   pattern: ^([ \t]*(#.*)?|[ \t]*[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)?([ \t]*=[ \t]*|[ \t]+)[^ \t#=].*)(\r?\n([ \t]*(#.*)?|[ \t]*[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)?([ \t]*=[ \t]*|[ \t]+)[^ \t#=].*))*[ \t\r\n]*$
+            externalAccess:
+              fieldParams:
+                defaultValue: ClusterIP
+                helperText: Expose the PostgreSQL primary outside the cluster. ClusterIP keeps the default in-cluster Services. LoadBalancer publishes the LB address as host. NodePort keeps the in-cluster host and publishes host-lb plus the allocated nodePort for <nodeIP>:<nodePort> access. Not available together with a proxy.
+                label: External access
+                options:
+                  - label: ClusterIP
+                    value: ClusterIP
+                  - label: LoadBalancer
+                    value: LoadBalancer
+                  - label: NodePort
+                    value: NodePort
+              path: spec.components.engine.service.serviceType
+              uiType: select
             pgHBA:
               fieldParams:
                 helperText: 'Optional. One pg_hba.conf record per line, checked in order before the default rule that admits every user with a password; end with a reject record to allow only what is listed. Methods: scram-sha-256, md5, cert, ldap, radius, reject. Applied without a restart.'
@@ -3395,6 +3441,7 @@ spec:
               validation:
                 required: true
           componentsOrder:
+            - externalAccess
             - storageClass
             - priorityClassName
             - pgHBA
@@ -3536,6 +3583,22 @@ spec:
                 celExpressions:
                   - celExpr: '!(has(spec.components.engine.parameters.extensions.pgcron.enabled) && spec.components.engine.parameters.extensions.pgcron.enabled) || (spec.version >= "18." && spec.version < "19.")'
                     message: pg_cron requires PostgreSQL 18. Select a 18.x database version to enable it.
+            pgduckdb:
+              fieldParams:
+                defaultValue: false
+                helperText: 'Runs analytical queries in the embedded DuckDB engine and reads Parquet, CSV and JSON from object storage. The application owner can run DuckDB queries. PostgreSQL 18.7+ only; preloaded: can only be enabled at creation and cannot be disabled.'
+                label: pg_duckdb
+                modes:
+                  edit:
+                    disabled: true
+                  restore:
+                    disabled: true
+              path: spec.components.engine.parameters.extensions.pgduckdb.enabled
+              uiType: toggle
+              validation:
+                celExpressions:
+                  - celExpr: '!(has(spec.components.engine.parameters.extensions.pgduckdb.enabled) && spec.components.engine.parameters.extensions.pgduckdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                    message: pg_duckdb requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
             pgivm:
               fieldParams:
                 defaultValue: false
@@ -3702,6 +3765,7 @@ spec:
             - pgcron
             - pgrepack
             - pgpartman
+            - pgduckdb
           description: Optional PostgreSQL extensions to install and enable on this instance.
           label: Extensions
         pooler:
@@ -4068,9 +4132,22 @@ spec:
                     regex:
                       message: Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')
                       pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                clientCASecretName:
+                  fieldParams:
+                    helperText: Secret whose ca.crt PostgreSQL trusts for client certificates (application mTLS and replication). Without a replication certificate secret it must also hold ca.key so CloudNativePG can sign streaming_replica. With the PgBouncer proxy, ca.key is required too.
+                    label: Client CA secret
+                    modes:
+                      edit:
+                        disabled: true
+                  path: spec.parameters.tls.clientCASecretName
+                  uiType: text
+                  validation:
+                    regex:
+                      message: Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                 internalCertificateSecretName:
                   fieldParams:
-                    helperText: Secret with the client certificate replicas authenticate with, issued to streaming_replica (tls.crt, tls.key), and the CA certificate that signs it (ca.crt). Can't be combined with the PgBouncer proxy.
+                    helperText: Secret with the client certificate replicas authenticate with, issued to streaming_replica (tls.crt, tls.key). Without a client CA secret it must also hold the CA that signs it (ca.crt). Can't be combined with the PgBouncer proxy unless a client CA secret with ca.key is also set.
                     label: Replication certificate secret
                     modes:
                       edit:
@@ -4079,8 +4156,8 @@ spec:
                   uiType: text
                   validation:
                     celExpressions:
-                      - celExpr: '!has(spec.parameters) || !has(spec.parameters.tls) || !has(spec.parameters.tls.internalCertificateSecretName) || spec.parameters.tls.internalCertificateSecretName == '''' || !has(spec.components.proxy)'
-                        message: Can't be combined with the PgBouncer proxy
+                      - celExpr: '!has(spec.parameters) || !has(spec.parameters.tls) || !has(spec.parameters.tls.internalCertificateSecretName) || spec.parameters.tls.internalCertificateSecretName == '''' || !has(spec.components.proxy) || (has(spec.parameters.tls.clientCASecretName) && spec.parameters.tls.clientCASecretName != '''')'
+                        message: Can't be combined with the PgBouncer proxy unless a client CA secret is also set
                     regex:
                       message: Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')
                       pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
@@ -4123,8 +4200,9 @@ spec:
               componentsOrder:
                 - issuer
                 - certificateSecretName
+                - clientCASecretName
                 - internalCertificateSecretName
-              description: Leave empty to have CloudNativePG issue the certificates from a CA it creates for the instance. Clients verify the server with the CA certificate the connection Secret holds as ca.crt. Can't be changed after the instance is created.
+              description: Leave empty to have CloudNativePG issue the certificates from a CA it creates for the instance. Clients verify the server with the CA certificate the connection Secret holds as ca.crt. A client CA trusts application client certificates (method cert in pgHBA). Can't be changed after the instance is created.
               groupType: bordered
               label: Certificates
               uiType: group

@@ -20,6 +20,7 @@ import (
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition"
+	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg"
 )
 
 func tlsScheme(t *testing.T) *runtime.Scheme {
@@ -162,6 +163,20 @@ func TestLabelCertificateSecret(t *testing.T) {
 			t.Fatalf("error = %v, want a wait for the Secret repl", err)
 		}
 	})
+
+	t.Run("labels the client CA Secret", func(t *testing.T) {
+		ca := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "client-ca", Namespace: testNamespace}}
+		c, cl := tlsContext(t, ca)
+		if err := syncCertificates(c, testCluster(), definition.TLSParameters{ClientCASecretName: "client-ca"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := cl.Get(context.Background(), client.ObjectKeyFromObject(ca), ca); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := ca.Labels[utils.WatchedLabelName]; !ok {
+			t.Fatalf("labels = %v, want %s", ca.Labels, utils.WatchedLabelName)
+		}
+	})
 }
 
 func TestCertificateWaitNamesTheIssuerProblem(t *testing.T) {
@@ -260,5 +275,22 @@ func TestValidateCertificateSecretsLeavesMissingOnesToSync(t *testing.T) {
 	errs, err := validateCertificateSecrets(c, definition.TLSParameters{CertificateSecretName: "mine", InternalCertificateSecretName: "repl"})
 	if err != nil || len(errs) > 0 {
 		t.Fatalf("errs = %v, err = %v", errs, err)
+	}
+}
+
+func TestClientCAKeyPurpose(t *testing.T) {
+	tests := []struct {
+		hasInternal, proxy bool
+		want               cnpg.ClientCAKeyPurpose
+	}{
+		{false, false, cnpg.ClientCAKeyForReplication},
+		{false, true, cnpg.ClientCAKeyForReplicationAndPooler},
+		{true, true, cnpg.ClientCAKeyForPooler},
+		{true, false, ""},
+	}
+	for _, tt := range tests {
+		if got := clientCAKeyPurpose(tt.hasInternal, tt.proxy); got != tt.want {
+			t.Errorf("clientCAKeyPurpose(%v, %v) = %q, want %q", tt.hasInternal, tt.proxy, got, tt.want)
+		}
 	}
 }
