@@ -59,27 +59,30 @@ func ValidateStorageChanges(
 	return errs
 }
 
-// ValidateMajorVersionChange checks a change of the PostgreSQL release, as
-// "<major>.<minor>", at path. A downgrade of the major, and an upgrade to a
-// major CloudNativePG cannot upgrade to, are errors. An upgrade is admitted
-// with a warning: it cannot be undone.
-func ValidateMajorVersionChange(path *field.Path, oldVersion, version string) (field.ErrorList, []string) {
-	oldMajor, okOld := major(oldVersion)
-	newMajor, ok := major(version)
-	if !okOld || !ok || oldMajor == newMajor {
-		return nil, nil
+// ValidateVersionChange checks a change of the PostgreSQL release, as
+// "<major>.<minor>", at path. Downgrades are rejected, minor upgrades are
+// allowed, and major upgrades are rejected until the provider supports its
+// approved in-place upgrade flow.
+func ValidateVersionChange(path *field.Path, oldVersion, version string) field.ErrorList {
+	oldMajor, oldMinor, okOld := versionParts(oldVersion)
+	newMajor, newMinor, ok := versionParts(version)
+	if !okOld || !ok {
+		return nil
 	}
-	if newMajor < oldMajor {
+	if newMajor < oldMajor || newMajor == oldMajor && newMinor < oldMinor {
 		return field.ErrorList{field.Forbidden(path,
-			fmt.Sprintf("cannot downgrade PostgreSQL from major %d to %d", oldMajor, newMajor))}, nil
+			fmt.Sprintf("cannot downgrade PostgreSQL from version %s to %s", oldVersion, version))}
+	}
+	if newMajor == oldMajor {
+		return nil
 	}
 	if newMajor < minMajorUpgradeTarget {
 		return field.ErrorList{field.Forbidden(path,
-			fmt.Sprintf("CloudNativePG upgrades to PostgreSQL %d or later only, not to %d", minMajorUpgradeTarget, newMajor))}, nil
+			fmt.Sprintf("CloudNativePG upgrades to PostgreSQL %d or later only, not to %d", minMajorUpgradeTarget, newMajor))}
 	}
-	return nil, []string{fmt.Sprintf("%s: %supgrading PostgreSQL from major %d to %d cannot be undone: "+
-		"CloudNativePG stops every instance, runs pg_upgrade on the primary and recreates the replicas",
-		path, Destructive, oldMajor, newMajor)}
+	return field.ErrorList{field.Forbidden(path,
+		fmt.Sprintf("major PostgreSQL upgrades are not supported yet; cannot upgrade from major %d to %d until the provider supports an approved in-place upgrade flow",
+			oldMajor, newMajor))}
 }
 
 // BackupChangeWarnings warns when an update turns backups off.
@@ -117,8 +120,13 @@ func deref(s *string) string {
 	return *s
 }
 
-func major(version string) (int, bool) {
-	m, _, _ := strings.Cut(version, ".")
-	n, err := strconv.Atoi(m)
-	return n, err == nil
+func versionParts(version string) (int, int, bool) {
+	majorVersion, minorVersion, found := strings.Cut(version, ".")
+	if !found {
+		return 0, 0, false
+	}
+	minorVersion, _, _ = strings.Cut(minorVersion, ".")
+	major, errMajor := strconv.Atoi(majorVersion)
+	minor, errMinor := strconv.Atoi(minorVersion)
+	return major, minor, errMajor == nil && errMinor == nil
 }

@@ -61,7 +61,7 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Provisioning | ✅ | |
 | Horizontal scaling | ✅ | `spec.components.engine.replicas` |
 | Vertical scaling (CPU / memory) | ✅ | `spec.components.engine.resources` |
-| Version upgrades | ✅ | of the deployed PostgreSQL version — change `spec.version`; see [Versions](docs/README.md#versions) |
+| Version upgrades | ✅ | Minor upgrades only; downgrades and major upgrades are rejected at admission until approved major upgrades are supported. Change `spec.version`; see [Versions](docs/README.md#versions) |
 | Custom configuration | ✅ | PostgreSQL GUCs via `spec.components.engine.parameters.postgresql` |
 | Bootstrap (`initdb`) | ✅ | database name, owner, and credentials secret |
 | Bootstrap from a VolumeSnapshot | ✅ | `bootstrap.volumeSnapshot.name`: start from a snapshot of another instance's volume; see [Start from a volume snapshot](docs/README.md#start-from-a-volume-snapshot) |

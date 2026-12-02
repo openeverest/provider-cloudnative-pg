@@ -76,31 +76,35 @@ func TestValidateStorageChanges(t *testing.T) {
 	}
 }
 
-func TestValidateMajorVersionChange(t *testing.T) {
+func TestValidateVersionChange(t *testing.T) {
 	for _, tt := range []struct {
 		old, updated string
-		wantErr      bool
-		wantWarning  bool
+		wantErr      string
 	}{
 		{old: "18.6", updated: "18.7"},
-		{old: "18.7", updated: "18.6"},
+		{old: "18.7", updated: "18.6", wantErr: "cannot downgrade PostgreSQL from version 18.7 to 18.6"},
 		{old: "", updated: "18.7"},
-		{old: "17.10", updated: "18.7", wantWarning: true},
-		{old: "18.7", updated: "17.10", wantErr: true},
-		{old: "14.23", updated: "15.18", wantErr: true},
+		{old: "17.10", updated: "18.7", wantErr: "major PostgreSQL upgrades are not supported yet"},
+		{old: "18.7", updated: "17.10", wantErr: "cannot downgrade PostgreSQL from version 18.7 to 17.10"},
+		{old: "14.23", updated: "15.18", wantErr: "CloudNativePG upgrades to PostgreSQL 16 or later only"},
 	} {
 		t.Run(tt.old+"->"+tt.updated, func(t *testing.T) {
-			errs, warnings := ValidateMajorVersionChange(field.NewPath("spec", "version"), tt.old, tt.updated)
-			if (len(errs) > 0) != tt.wantErr {
-				t.Errorf("errors = %v, wantErr %v", errs, tt.wantErr)
-			}
-			if (len(warnings) > 0) != tt.wantWarning {
-				t.Errorf("warnings = %v, wantWarning %v", warnings, tt.wantWarning)
-			}
-			for _, w := range warnings {
-				if !strings.HasPrefix(w, "spec.version: "+Destructive) {
-					t.Errorf("warning %q does not start with the path and the destructive marker", w)
+			path := field.NewPath("spec", "version")
+			errs := ValidateVersionChange(path, tt.old, tt.updated)
+			if tt.wantErr == "" {
+				if len(errs) != 0 {
+					t.Fatalf("errors = %v, want none", errs)
 				}
+				return
+			}
+			if len(errs) != 1 {
+				t.Fatalf("errors = %v, want one", errs)
+			}
+			if errs[0].Type != field.ErrorTypeForbidden || errs[0].Field != path.String() {
+				t.Errorf("error = %v, want Forbidden at %s", errs[0], path)
+			}
+			if !strings.Contains(errs[0].Detail, tt.wantErr) {
+				t.Errorf("error detail = %q, want it to contain %q", errs[0].Detail, tt.wantErr)
 			}
 		})
 	}
