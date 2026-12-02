@@ -311,6 +311,23 @@ ui:
               # Parenthesized so the UI path linter does not read .matches as a field.
               - celExpr: '!(has(spec.components.engine.parameters.extensions.pgpartman.enabled) && spec.components.engine.parameters.extensions.pgpartman.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                 message: "pg_partman requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+        pgduckdb:
+          uiType: toggle
+          path: spec.components.engine.parameters.extensions.pgduckdb.enabled
+          fieldParams:
+            label: "pg_duckdb"
+            helperText: "Runs analytical queries in the embedded DuckDB engine and reads Parquet, CSV and JSON from object storage. The application owner can run DuckDB queries. PostgreSQL 18.7+ only; preloaded: can only be enabled at creation and cannot be disabled."
+            defaultValue: false
+            modes:
+              edit:
+                disabled: true
+              restore:
+                disabled: true
+          validation:
+            celExpressions:
+              # Parenthesized so the UI path linter does not read .matches as a field.
+              - celExpr: '!(has(spec.components.engine.parameters.extensions.pgduckdb.enabled) && spec.components.engine.parameters.extensions.pgduckdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                message: "pg_duckdb requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
       componentsOrder:
         - pgvector
         - pgaudit
@@ -325,6 +342,7 @@ ui:
         - pgcron
         - pgrepack
         - pgpartman
+        - pgduckdb
     resources:
       label: "Resources details"
       description: "Configure the resources your new database will have access to."
@@ -789,6 +807,20 @@ ui:
       label: "Advanced configuration"
       description: "Configure advanced settings for your database"
       components:
+        externalAccess:
+          uiType: select
+          path: spec.components.engine.service.serviceType
+          fieldParams:
+            label: "External access"
+            helperText: "Expose the PostgreSQL primary outside the cluster. ClusterIP keeps the default in-cluster Services. LoadBalancer publishes the LB address as host. NodePort keeps the in-cluster host and publishes host-lb plus the allocated nodePort for <nodeIP>:<nodePort> access. Not available together with a proxy."
+            defaultValue: "ClusterIP"
+            options:
+              - label: "ClusterIP"
+                value: "ClusterIP"
+              - label: "LoadBalancer"
+                value: "LoadBalancer"
+              - label: "NodePort"
+                value: "NodePort"
         storageClass:
           uiType: select
           path: spec.components.engine.storage.storageClass
@@ -849,6 +881,7 @@ ui:
             minRows: 3
             maxRows: 8
       componentsOrder:
+        - externalAccess
         - storageClass
         - priorityClassName
         - strictZoneAntiAffinity

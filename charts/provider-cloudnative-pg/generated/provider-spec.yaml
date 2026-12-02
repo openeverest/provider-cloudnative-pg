@@ -1436,6 +1436,24 @@ spec:
                   required:
                     - enabled
                   type: object
+                pgduckdb:
+                  description: |-
+                    PgDuckDB (image volume) preloads pg_duckdb, which runs analytical
+                    queries in the embedded DuckDB engine and reads Parquet, CSV and JSON
+                    from object storage, and runs CREATE EXTENSION pg_duckdb in the
+                    application database. Only superusers and members of
+                    duckdb.postgres_role can run queries in DuckDB; the provider defaults
+                    it to the application owner. Requires PostgreSQL 18.7+. Can only be
+                    enabled at creation; cannot be turned off.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 pgivm:
                   description: |-
                     PgIVM (image volume) preloads pg_ivm and runs CREATE EXTENSION pg_ivm in the
@@ -3294,7 +3312,7 @@ spec:
           type: object
       type: object
   release:
-    version: 0.3.4
+    version: 0.4.4
   topologies:
     replicaSet:
       components:
@@ -3343,6 +3361,20 @@ spec:
                     slowOpThresholdMs: 200
               path: spec.components.engine.parameters.postgresql.parameters
               uiType: text
+            externalAccess:
+              fieldParams:
+                defaultValue: ClusterIP
+                helperText: Expose the PostgreSQL primary outside the cluster. ClusterIP keeps the default in-cluster Services. LoadBalancer publishes the LB address as host. NodePort keeps the in-cluster host and publishes host-lb plus the allocated nodePort for <nodeIP>:<nodePort> access. Not available together with a proxy.
+                label: External access
+                options:
+                  - label: ClusterIP
+                    value: ClusterIP
+                  - label: LoadBalancer
+                    value: LoadBalancer
+                  - label: NodePort
+                    value: NodePort
+              path: spec.components.engine.service.serviceType
+              uiType: select
             pgHBA:
               fieldParams:
                 helperText: 'Optional. One pg_hba.conf record per line, checked in order before the default rule that admits every user with a password; end with a reject record to allow only what is listed. Methods: scram-sha-256, md5, cert, ldap, radius, reject. Applied without a restart.'
@@ -3391,6 +3423,7 @@ spec:
               path: spec.components.engine.parameters.strictZoneAntiAffinity
               uiType: toggle
           componentsOrder:
+            - externalAccess
             - storageClass
             - priorityClassName
             - strictZoneAntiAffinity
@@ -3533,6 +3566,22 @@ spec:
                 celExpressions:
                   - celExpr: '!(has(spec.components.engine.parameters.extensions.pgcron.enabled) && spec.components.engine.parameters.extensions.pgcron.enabled) || (spec.version >= "18." && spec.version < "19.")'
                     message: pg_cron requires PostgreSQL 18. Select a 18.x database version to enable it.
+            pgduckdb:
+              fieldParams:
+                defaultValue: false
+                helperText: 'Runs analytical queries in the embedded DuckDB engine and reads Parquet, CSV and JSON from object storage. The application owner can run DuckDB queries. PostgreSQL 18.7+ only; preloaded: can only be enabled at creation and cannot be disabled.'
+                label: pg_duckdb
+                modes:
+                  edit:
+                    disabled: true
+                  restore:
+                    disabled: true
+              path: spec.components.engine.parameters.extensions.pgduckdb.enabled
+              uiType: toggle
+              validation:
+                celExpressions:
+                  - celExpr: '!(has(spec.components.engine.parameters.extensions.pgduckdb.enabled) && spec.components.engine.parameters.extensions.pgduckdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                    message: pg_duckdb requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
             pgivm:
               fieldParams:
                 defaultValue: false
@@ -3699,6 +3748,7 @@ spec:
             - pgcron
             - pgrepack
             - pgpartman
+            - pgduckdb
           description: Optional PostgreSQL extensions to install and enable on this instance.
           label: Extensions
         pooler:

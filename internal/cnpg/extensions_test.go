@@ -138,6 +138,9 @@ func TestValidateExtensions(t *testing.T) {
 		{name: "pg_partman on PG 17", custom: withExtensions(components.ExtensionsSpec{PgPartman: on}), engineVersion: "17.6", wantErr: true},
 		{name: "pg_partman worker in the application database", custom: withParameters(withExtensions(components.ExtensionsSpec{PgPartman: on}), map[string]string{"pg_partman_bgw.dbname": "app"}), engineVersion: "18.7"},
 		{name: "pg_partman worker in another database", custom: withParameters(withExtensions(components.ExtensionsSpec{PgPartman: on}), map[string]string{"pg_partman_bgw.dbname": "app,postgres"}), engineVersion: "18.7", wantErr: true},
+		{name: "pg_duckdb on PG 18.7", custom: withExtensions(components.ExtensionsSpec{PgDuckDB: on}), engineVersion: "18.7"},
+		{name: "pg_duckdb on PG 18.6", custom: withExtensions(components.ExtensionsSpec{PgDuckDB: on}), engineVersion: "18.6", wantErr: true},
+		{name: "pg_duckdb on PG 17", custom: withExtensions(components.ExtensionsSpec{PgDuckDB: on}), engineVersion: "17.6", wantErr: true},
 		{name: "pg_partman worker as another role", custom: withParameters(withExtensions(components.ExtensionsSpec{PgPartman: on}), map[string]string{"pg_partman_bgw.role": "maintainer"}), engineVersion: "18.7"},
 	}
 	for _, tt := range tests {
@@ -405,6 +408,38 @@ func TestApplyExtensionsPgPartman(t *testing.T) {
 	}
 }
 
+func TestApplyExtensionsPgDuckDB(t *testing.T) {
+	images := ExtensionImages{"pg-duckdb": {Config: cnpgv1.ExtensionConfiguration{Name: "pg-duckdb"}, SQLVersion: "1.2.2"}}
+	custom := withBootstrapDatabase(withExtensions(components.ExtensionsSpec{PgDuckDB: on}), "analytics")
+	pg := &cnpgv1.Cluster{}
+	ApplyExtensions(pg, custom, images)
+	ApplyExtensions(pg, custom, images)
+	cfg := pg.Spec.PostgresConfiguration
+	if len(cfg.Extensions) != 1 || cfg.Extensions[0].Name != "pg-duckdb" {
+		t.Errorf("extensions = %+v, want pg-duckdb once", cfg.Extensions)
+	}
+	if want := []string{"pg_duckdb"}; !slices.Equal(cfg.AdditionalLibraries, want) {
+		t.Errorf("shared_preload_libraries = %v, want %v", cfg.AdditionalLibraries, want)
+	}
+	if got := cfg.Parameters["duckdb.postgres_role"]; got != "analytics" {
+		t.Errorf("duckdb.postgres_role = %q, want the owner analytics", got)
+	}
+
+	db := BuildExtensionsDatabase("my-pg", custom, images)
+	want := cnpgv1.ExtensionSpec{DatabaseObjectSpec: cnpgv1.DatabaseObjectSpec{Name: "pg_duckdb", Ensure: cnpgv1.EnsurePresent}, Version: "1.2.2"}
+	if len(db.Spec.Extensions) != 1 || db.Spec.Extensions[0] != want {
+		t.Errorf("Database extensions = %+v, want %+v", db.Spec.Extensions, want)
+	}
+
+	userSet := withParameters(withExtensions(components.ExtensionsSpec{PgDuckDB: on}), map[string]string{"duckdb.postgres_role": "analysts"})
+	pg = &cnpgv1.Cluster{}
+	pg.Spec.PostgresConfiguration.Parameters = map[string]string{"duckdb.postgres_role": "analysts"}
+	ApplyExtensions(pg, userSet, images)
+	if got := pg.Spec.PostgresConfiguration.Parameters["duckdb.postgres_role"]; got != "analysts" {
+		t.Errorf("duckdb.postgres_role = %q, want the user's analysts", got)
+	}
+}
+
 func TestApplyExtensionsPgRepack(t *testing.T) {
 	images := ExtensionImages{"pg-repack": {Config: cnpgv1.ExtensionConfiguration{Name: "pg-repack"}, SQLVersion: "1.5.3"}}
 	custom := withExtensions(components.ExtensionsSpec{PgRepack: on})
@@ -455,6 +490,8 @@ func TestValidateExtensionsAtCreation(t *testing.T) {
 		{name: "created with pg_cron", custom: withExtensions(components.ExtensionsSpec{PgCron: on}), cluster: clusterWith("pg-cron")},
 		{name: "pg_repack enabled on an existing instance", custom: withExtensions(components.ExtensionsSpec{PgRepack: on}), cluster: clusterWith()},
 		{name: "pg_partman enabled on an existing instance", custom: withExtensions(components.ExtensionsSpec{PgPartman: on}), cluster: clusterWith(), wantReject: true},
+		{name: "pg_duckdb enabled on an existing instance", custom: withExtensions(components.ExtensionsSpec{PgDuckDB: on}), cluster: clusterWith(), wantReject: true},
+		{name: "created with pg_duckdb", custom: withExtensions(components.ExtensionsSpec{PgDuckDB: on}), cluster: clusterWith("pg-duckdb")},
 		{name: "created with pg_partman", custom: withExtensions(components.ExtensionsSpec{PgPartman: on}), cluster: clusterWith("pg-partman")},
 	}
 	for _, tt := range tests {
