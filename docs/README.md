@@ -22,6 +22,7 @@ Detailed provider guides. Overview, compatibility, capability tables, installati
 - [Connection pooling](#connection-pooling)
 - [Configuration](#configuration)
   - [Validation](#validation)
+  - [Bring your own credentials](#bring-your-own-credentials)
   - [Start from a volume snapshot](#start-from-a-volume-snapshot)
   - [Synchronous replication](#synchronous-replication)
   - [Logical replication slot failover](#logical-replication-slot-failover)
@@ -674,6 +675,52 @@ The technology-specific knobs worth knowing about:
 | `pgHBA` | `engine` | `pg_hba.conf` records, one per line; see [Client access rules](#client-access-rules-pg_hba) |
 | `monitoring` | `engine` | CloudNativePG [monitoring](https://cloudnative-pg.io/docs/current/monitoring/) configuration (custom queries, metrics TLS, …); `enablePodMonitor` is ignored, see [Monitoring](#monitoring) |
 | `monitoring.prometheus` | topology | Deprecated, no effect; see [Monitoring](#monitoring) |
+
+### Bring your own credentials
+
+Set `spec.userSecretRef.name` to a Secret in the Instance namespace to seed the
+application database owner's credentials when the Instance is created. The
+Secret must contain non-empty `username` and `password` keys. Its username must
+match the application database owner: `bootstrap.initdb.owner`, otherwise
+`bootstrap.initdb.database`, otherwise `app`.
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: orders-db-credentials
+type: kubernetes.io/basic-auth
+stringData:
+  username: app
+  password: change-me
+---
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: orders-db
+spec:
+  userSecretRef:
+    name: orders-db-credentials
+  # providerRef, components, and other Instance settings
+```
+
+The provider passes the Secret to CloudNativePG as the bootstrap credentials
+for `initdb`, or for recovery when `spec.dataSource` is set. The connection
+details use the same Secret name. If the Secret is missing, OpenEverest waits
+for it; if either key is missing or the username is not the database owner,
+validation reports the problem and the Instance is not created.
+
+- If `bootstrap.initdb.secret` is set in the engine parameters, it takes
+  precedence; `spec.userSecretRef` is ignored with a warning.
+- This applies only when creating the Instance. Adding the reference to an
+  existing Instance is ignored with a warning; existing Instances keep the
+  credentials CloudNativePG already set.
+- The Secret is not owned by the Instance and remains after the Instance is
+  deleted. CloudNativePG uses it to keep the owner's password synchronized,
+  so updating the Secret's `password` rotates the database password and the
+  connection details.
+- This does not enable the `postgres` superuser; superuser access remains
+  disabled.
 
 ### Start from a volume snapshot
 
