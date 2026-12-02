@@ -83,6 +83,12 @@
 - apiGroups:
     - backup.openeverest.io
   resources:
+    - backups/finalizers
+  verbs:
+    - update
+- apiGroups:
+    - backup.openeverest.io
+  resources:
     - backups/status
     - restores/status
   verbs:
