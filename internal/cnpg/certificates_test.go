@@ -182,6 +182,45 @@ func TestValidateReplicationCertificate(t *testing.T) {
 	}
 }
 
+func TestValidateReplicationCertificateAgainst(t *testing.T) {
+	root := issue(t, caTemplate("Root CA"), nil, false)
+	other := issue(t, caTemplate("Other CA"), nil, false)
+	replica := issue(t, &x509.Certificate{
+		Subject: pkix.Name{CommonName: "streaming_replica"}, KeyUsage: x509.KeyUsageDigitalSignature,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}, &root, false)
+	repl := secret("repl", map[string][]byte{"tls.crt": replica.pem(), "tls.key": replica.pkcs8Key(t)})
+	assertError(t, ValidateReplicationCertificateAgainst(repl, secret("client-ca", map[string][]byte{"ca.crt": root.pem()})), "")
+	assertError(t, ValidateReplicationCertificateAgainst(repl, secret("client-ca", map[string][]byte{"ca.crt": other.pem()})),
+		"is not signed by a CA certificate in ca.crt")
+}
+
+func TestValidateClientCASecret(t *testing.T) {
+	root := issue(t, caTemplate("Root CA"), nil, false)
+	other := issue(t, caTemplate("Other CA"), nil, false)
+	withKey := secret("client-ca", map[string][]byte{"ca.crt": root.pem(), "ca.key": root.pkcs8Key(t)})
+	withoutKey := secret("client-ca", map[string][]byte{"ca.crt": root.pem()})
+	wrongKey := secret("client-ca", map[string][]byte{"ca.crt": root.pem(), "ca.key": other.pkcs8Key(t)})
+	// Intermediate first, root (with the matching key) second: ca.key must still match.
+	chainRootLast := secret("client-ca", map[string][]byte{
+		"ca.crt": join(other.pem(), root.pem()),
+		"ca.key": root.pkcs8Key(t),
+	})
+
+	assertError(t, ValidateClientCASecret(withKey, ""), "")
+	assertError(t, ValidateClientCASecret(withoutKey, ""), "")
+	assertError(t, ValidateClientCASecret(withKey, ClientCAKeyForReplication), "")
+	assertError(t, ValidateClientCASecret(chainRootLast, ClientCAKeyForPooler), "")
+	assertError(t, ValidateClientCASecret(withoutKey, ClientCAKeyForReplication),
+		"sign the streaming_replica certificate (or set internalCertificateSecretName")
+	assertError(t, ValidateClientCASecret(withoutKey, ClientCAKeyForPooler),
+		"sign the client certificate PgBouncer authenticates to PostgreSQL with (cnpg_pooler_pgbouncer)")
+	assertError(t, ValidateClientCASecret(withoutKey, ClientCAKeyForReplicationAndPooler),
+		"sign the streaming_replica certificate and the client certificate PgBouncer")
+	assertError(t, ValidateClientCASecret(wrongKey, ClientCAKeyForReplication), "are not a CA certificate and its private key")
+	assertError(t, ValidateClientCASecret(secret("client-ca", nil), ""), "no PEM certificate")
+}
+
 func assertError(t *testing.T, err error, want string) {
 	t.Helper()
 	if want == "" {

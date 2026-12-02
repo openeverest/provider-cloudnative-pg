@@ -1,0 +1,57 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: tls-mtls
+spec:
+  providerRef:
+    name: provider-cloudnative-pg
+  parameters:
+    tls:
+      mode: requireTLS
+      clientCASecretName: cnpg-client-ca
+  components:
+    engine:
+      replicas: 2
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+      storage:
+        size: 1Gi
+      parameters:
+        managed:
+          roles:
+            - name: cert_user
+              ensure: present
+              login: true
+              # A real password so password-login refusal is not "role has no password".
+              passwordSecret:
+                name: cert-user-password
+        pgHBA: |
+          hostssl app cert_user all cert
+          host    app cert_user all reject
+    proxy:
+      type: pgbouncer
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 100m
+          memory: 128Mi
+      parameters:
+        poolMode: session
+---
+# Basic-auth Secret for the managed cert_user role (username + password).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cert-user-password
+type: kubernetes.io/basic-auth
+stringData:
+  username: cert_user
+  password: not-used-for-cert-login

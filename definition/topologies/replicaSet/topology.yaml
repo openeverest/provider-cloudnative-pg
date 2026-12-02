@@ -311,6 +311,23 @@ ui:
               # Parenthesized so the UI path linter does not read .matches as a field.
               - celExpr: '!(has(spec.components.engine.parameters.extensions.pgpartman.enabled) && spec.components.engine.parameters.extensions.pgpartman.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                 message: "pg_partman requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+        pgduckdb:
+          uiType: toggle
+          path: spec.components.engine.parameters.extensions.pgduckdb.enabled
+          fieldParams:
+            label: "pg_duckdb"
+            helperText: "Runs analytical queries in the embedded DuckDB engine and reads Parquet, CSV and JSON from object storage. The application owner can run DuckDB queries. PostgreSQL 18.7+ only; preloaded: can only be enabled at creation and cannot be disabled."
+            defaultValue: false
+            modes:
+              edit:
+                disabled: true
+              restore:
+                disabled: true
+          validation:
+            celExpressions:
+              # Parenthesized so the UI path linter does not read .matches as a field.
+              - celExpr: '!(has(spec.components.engine.parameters.extensions.pgduckdb.enabled) && spec.components.engine.parameters.extensions.pgduckdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                message: "pg_duckdb requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
       componentsOrder:
         - pgvector
         - pgaudit
@@ -325,6 +342,7 @@ ui:
         - pgcron
         - pgrepack
         - pgpartman
+        - pgduckdb
     resources:
       label: "Resources details"
       description: "Configure the resources your new database will have access to."
@@ -711,7 +729,7 @@ ui:
           uiType: group
           groupType: bordered
           label: "Certificates"
-          description: "Leave empty to have CloudNativePG issue the certificates from a CA it creates for the instance. Clients verify the server with the CA certificate the connection Secret holds as ca.crt. Can't be changed after the instance is created."
+          description: "Leave empty to have CloudNativePG issue the certificates from a CA it creates for the instance. Clients verify the server with the CA certificate the connection Secret holds as ca.crt. A client CA trusts application client certificates (method cert in pgHBA). Can't be changed after the instance is created."
           components:
             issuer:
               uiType: group
@@ -762,12 +780,25 @@ ui:
                 regex:
                   pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
                   message: "Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')"
+            clientCASecretName:
+              uiType: text
+              path: spec.parameters.tls.clientCASecretName
+              fieldParams:
+                label: "Client CA secret"
+                helperText: "Secret whose ca.crt PostgreSQL trusts for client certificates (application mTLS and replication). Without a replication certificate secret it must also hold ca.key so CloudNativePG can sign streaming_replica. With the PgBouncer proxy, ca.key is required too."
+                modes:
+                  edit:
+                    disabled: true
+              validation:
+                regex:
+                  pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+                  message: "Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')"
             internalCertificateSecretName:
               uiType: text
               path: spec.parameters.tls.internalCertificateSecretName
               fieldParams:
                 label: "Replication certificate secret"
-                helperText: "Secret with the client certificate replicas authenticate with, issued to streaming_replica (tls.crt, tls.key), and the CA certificate that signs it (ca.crt). Can't be combined with the PgBouncer proxy."
+                helperText: "Secret with the client certificate replicas authenticate with, issued to streaming_replica (tls.crt, tls.key). Without a client CA secret it must also hold the CA that signs it (ca.crt). Can't be combined with the PgBouncer proxy unless a client CA secret with ca.key is also set."
                 modes:
                   edit:
                     disabled: true
@@ -776,11 +807,12 @@ ui:
                   pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
                   message: "Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')"
                 celExpressions:
-                  - celExpr: "!has(spec.parameters) || !has(spec.parameters.tls) || !has(spec.parameters.tls.internalCertificateSecretName) || spec.parameters.tls.internalCertificateSecretName == '' || !has(spec.components.proxy)"
-                    message: "Can't be combined with the PgBouncer proxy"
+                  - celExpr: "!has(spec.parameters) || !has(spec.parameters.tls) || !has(spec.parameters.tls.internalCertificateSecretName) || spec.parameters.tls.internalCertificateSecretName == '' || !has(spec.components.proxy) || (has(spec.parameters.tls.clientCASecretName) && spec.parameters.tls.clientCASecretName != '')"
+                    message: "Can't be combined with the PgBouncer proxy unless a client CA secret is also set"
           componentsOrder:
             - issuer
             - certificateSecretName
+            - clientCASecretName
             - internalCertificateSecretName
       componentsOrder:
         - mode
@@ -789,6 +821,20 @@ ui:
       label: "Advanced configuration"
       description: "Configure advanced settings for your database"
       components:
+        externalAccess:
+          uiType: select
+          path: spec.components.engine.service.serviceType
+          fieldParams:
+            label: "External access"
+            helperText: "Expose the PostgreSQL primary outside the cluster. ClusterIP keeps the default in-cluster Services. LoadBalancer publishes the LB address as host. NodePort keeps the in-cluster host and publishes host-lb plus the allocated nodePort for <nodeIP>:<nodePort> access. Not available together with a proxy."
+            defaultValue: "ClusterIP"
+            options:
+              - label: "ClusterIP"
+                value: "ClusterIP"
+              - label: "LoadBalancer"
+                value: "LoadBalancer"
+              - label: "NodePort"
+                value: "NodePort"
         storageClass:
           uiType: select
           path: spec.components.engine.storage.storageClass
@@ -843,6 +889,7 @@ ui:
             minRows: 3
             maxRows: 8
       componentsOrder:
+        - externalAccess
         - storageClass
         - priorityClassName
         - pgHBA

@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+# pg_duckdb, mounted as an image volume from the provider's extensions catalog:
+# the application owner runs queries in DuckDB. Needs PostgreSQL 18.7 and
+# Kubernetes ImageVolume (1.35+, or 1.33/1.34 with the feature gate, and
+# containerd 2.1+).
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: extensions-pgduckdb
+spec:
+  timeouts:
+    assert: 10m
+    cleanup: 3m
+  steps:
+    - name: create-instance
+      try:
+        - apply:
+            file: 00-instance.yaml
+        - assert:
+            file: 00-assert.yaml
+      catch:
+        - script:
+            content: kubectl get instance,cluster,database,pod -n $NAMESPACE -o wide
+        - script:
+            content: kubectl get instance/ext-duckdb -n $NAMESPACE -o yaml
+        - script:
+            content: kubectl get database/ext-duckdb-extensions -n $NAMESPACE -o yaml
+
+    - name: owner-runs-duckdb-queries
+      try:
+        - script:
+            timeout: 2m
+            content: |
+              set -e
+              primary="$(kubectl get cluster ext-duckdb -n "$NAMESPACE" -o jsonpath='{.status.currentPrimary}')"
+              # Each argument is a statement in one session. SET ROLE drops
+              # superuser rights, so the statements run as app.
+              q() {
+                printf '%s;\n' "SET ROLE app" "$@" |
+                  kubectl exec -i -n "$NAMESPACE" "$primary" -c postgres -- psql -X -q -v ON_ERROR_STOP=1 -d app -tA
+              }
+              q "CREATE TABLE facts AS SELECT g AS id FROM generate_series(1, 1000) g" >/dev/null
+              [ "$(q "SET duckdb.force_execution = true" "SELECT count(*) || '|' || sum(id) FROM facts")" = "1000|500500" ]
+              q "SET duckdb.force_execution = true" "EXPLAIN SELECT count(*) FROM facts" | grep -q DuckDBScan
+              [ "$(q "CREATE TEMP TABLE scratch USING duckdb AS SELECT g AS id FROM generate_series(1, 10) g" "SELECT count(*) FROM scratch")" = "10" ]
