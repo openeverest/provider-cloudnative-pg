@@ -1,0 +1,145 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+# Client certificate (mTLS): tls.clientCASecretName trusts an external CA.
+# cert_user logs in with a certificate that CA signs; password login is
+# refused; replicas stream with streaming_replica signed by that CA; the
+# PgBouncer proxy also works (CNPG signs cnpg_pooler_pgbouncer with ca.key).
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: tls-client-cert
+spec:
+  timeouts:
+    cleanup: 3m
+  steps:
+    - name: create-client-ca-and-instance
+      try:
+        - apply:
+            file: 00-ca.yaml
+        - script:
+            timeout: 2m
+            content: |
+              set -eu
+              kubectl wait --for=condition=Ready certificate/client-ca -n "$NAMESPACE" --timeout=90s
+              kubectl wait --for=condition=Ready issuer/client-ca -n "$NAMESPACE" --timeout=60s
+              # CloudNativePG's clientCASecret expects ca.crt and ca.key; cert-manager
+              # stores the CA pair as tls.crt / tls.key on an isCA Certificate.
+              tmp="$(mktemp -d)"
+              trap 'rm -rf "$tmp"' EXIT
+              kubectl get secret client-ca -n "$NAMESPACE" -o jsonpath='{.data.tls\.crt}' | base64 -d > "$tmp/ca.crt"
+              kubectl get secret client-ca -n "$NAMESPACE" -o jsonpath='{.data.tls\.key}' | base64 -d > "$tmp/ca.key"
+              kubectl create secret generic cnpg-client-ca -n "$NAMESPACE" \
+                --from-file=ca.crt="$tmp/ca.crt" --from-file=ca.key="$tmp/ca.key"
+        - apply:
+            file: 00-instance.yaml
+        - script:
+            timeout: 9m
+            content: |
+              set -eu
+              kubectl wait --for=create cluster/tls-mtls -n "$NAMESPACE" --timeout=90s
+              kubectl wait --for=condition=Ready cluster/tls-mtls -n "$NAMESPACE" --timeout=420s
+              test "$(kubectl get cluster tls-mtls -n "$NAMESPACE" -o jsonpath='{.spec.certificates.clientCASecret}')" = cnpg-client-ca
+              test -z "$(kubectl get cluster tls-mtls -n "$NAMESPACE" -o jsonpath='{.spec.certificates.replicationTLSSecret}')"
+              test "$(kubectl get secret cnpg-client-ca -n "$NAMESPACE" -o jsonpath='{.metadata.labels.cnpg\.io/reload}')" = true
+
+              # streaming_replica is connected with a client cert issued by this CA.
+              primary="$(kubectl get cluster tls-mtls -n "$NAMESPACE" -o jsonpath='{.status.currentPrimary}')"
+              for _ in $(seq 1 60); do
+                out="$(kubectl exec -n "$NAMESPACE" "$primary" -c postgres -- psql -U postgres -tAc \
+                  "SELECT s.client_dn || ' by ' || s.issuer_dn FROM pg_stat_replication r JOIN pg_stat_ssl s USING (pid) WHERE r.usename = 'streaming_replica' AND s.ssl" || true)"
+                [ -n "$out" ] && break
+                sleep 2
+              done
+              echo "replication connection: $out"
+              case "$out" in *"CN=streaming_replica by "*"CN=Test Client CA"*) ;; *) exit 1 ;; esac
+
+              # Proxy + client CA: Pooler is up and CNPG issued cnpg_pooler_pgbouncer.
+              kubectl wait --for=create pooler/tls-mtls-pooler -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=jsonpath='{.status.phase}'=active pooler/tls-mtls-pooler -n "$NAMESPACE" --timeout=180s
+              kubectl wait --for=condition=Available deployment/tls-mtls-pooler -n "$NAMESPACE" --timeout=180s
+      catch:
+        - script:
+            content: kubectl get instance,certificate,cluster,pooler,pod,secret -n "$NAMESPACE" -o wide
+        - script:
+            content: |
+              kubectl get instance tls-mtls -n "$NAMESPACE" -o jsonpath='{.status.conditions}{"\n"}'
+              kubectl get cluster tls-mtls -n "$NAMESPACE" -o jsonpath='{.status.phase}{" | "}{.status.phaseReason}{"\n"}'
+
+    - name: cert-login-and-reject-password
+      try:
+        - script:
+            timeout: 3m
+            content: |
+              set -eu
+              kubectl apply -n "$NAMESPACE" -f - <<YAML
+              apiVersion: cert-manager.io/v1
+              kind: Certificate
+              metadata:
+                name: cert-user
+              spec:
+                secretName: cert-user
+                commonName: cert_user
+                usages: [digital signature, key encipherment, client auth]
+                issuerRef:
+                  name: client-ca
+                  kind: Issuer
+              YAML
+              kubectl wait --for=condition=Ready certificate/cert-user -n "$NAMESPACE" --timeout=90s
+
+              # CNPG pods have a read-only rootfs; /controller is writable (see tls-certificates).
+              cert="$(kubectl get secret cert-user -n "$NAMESPACE" -o jsonpath='{.data.tls\.crt}' | base64 -d)"
+              key="$(kubectl get secret cert-user -n "$NAMESPACE" -o jsonpath='{.data.tls\.key}' | base64 -d)"
+              # Server CA for verify-full (operator-managed; same Secret name as the cluster CA).
+              ca="$(kubectl get secret tls-mtls-ca -n "$NAMESPACE" -o jsonpath='{.data.ca\.crt}' | base64 -d)"
+              kubectl exec -i -n "$NAMESPACE" tls-mtls-1 -c postgres -- sh -c \
+                'cat > /controller/cert_user.crt' <<CERT
+              $cert
+              CERT
+              kubectl exec -i -n "$NAMESPACE" tls-mtls-1 -c postgres -- sh -c \
+                'cat > /controller/cert_user.key && chmod 600 /controller/cert_user.key' <<KEY
+              $key
+              KEY
+              kubectl exec -i -n "$NAMESPACE" tls-mtls-1 -c postgres -- sh -c \
+                'cat > /controller/server-ca.crt' <<CA
+              $ca
+              CA
+
+              for _ in $(seq 1 30); do
+                out="$(kubectl exec -n "$NAMESPACE" tls-mtls-1 -c postgres -- \
+                  psql "host=tls-mtls-rw user=cert_user dbname=app sslmode=verify-full sslrootcert=/controller/server-ca.crt sslcert=/controller/cert_user.crt sslkey=/controller/cert_user.key" \
+                  -tAc 'SELECT current_user' 2>&1 || true)"
+                [ "$out" = cert_user ] && break
+                sleep 2
+              done
+              echo "cert login: $out"
+              test "$out" = cert_user
+
+              # Password is set on the role; TLS without a client cert must still
+              # fail specifically because a client certificate is required.
+              password="$(kubectl get secret cert-user-password -n "$NAMESPACE" -o jsonpath='{.data.password}' | base64 -d)"
+              pw_out="$(kubectl exec -n "$NAMESPACE" tls-mtls-1 -c postgres -- \
+                env PGPASSWORD="$password" \
+                psql "host=tls-mtls-rw user=cert_user dbname=app sslmode=require" \
+                -tAc 'SELECT 1' 2>&1 || true)"
+              echo "password login: $pw_out"
+              case "$pw_out" in
+                *"valid client certificate"*) ;;
+                *) exit 1 ;;
+              esac
+
+              # App traffic through the pooler still works (password auth for app).
+              app_password="$(kubectl get secret tls-mtls-app -n "$NAMESPACE" -o jsonpath='{.data.password}' | base64 -d)"
+              for _ in $(seq 1 30); do
+                pooled="$(kubectl exec -n "$NAMESPACE" tls-mtls-1 -c postgres -- \
+                  env PGPASSWORD="$app_password" \
+                  psql "host=tls-mtls-pooler user=app dbname=app sslmode=require" \
+                  -tAc 'SELECT 1' 2>/dev/null || true)"
+                [ "$pooled" = 1 ] && break
+                sleep 2
+              done
+              echo "pooler login: $pooled"
+              test "$pooled" = 1
+      catch:
+        - script:
+            content: kubectl get certificate,secret,pooler -n "$NAMESPACE"
+        - script:
+            content: kubectl get cluster tls-mtls -n "$NAMESPACE" -o jsonpath='{.spec.postgresql.pg_hba}'

@@ -70,6 +70,7 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Logical replication slot failover | ✅ | `parameters.replicationSlots.highAvailability.synchronizeLogicalDecoding` (PostgreSQL 17+); see [Logical replication slot failover](docs/README.md#logical-replication-slot-failover) |
 | TLS-only connections | ✅ | `spec.parameters.tls.mode: requireTLS` rejects unencrypted client connections; see [Require TLS](docs/README.md#require-tls) |
 | Bring your own CA | ✅ | `spec.parameters.tls`: the server certificate from a cert-manager issuer or a Secret, the replication certificate from a Secret; see [Bring your own CA](docs/README.md#bring-your-own-ca) |
+| Client certificate (mTLS) | ✅ | `spec.parameters.tls.clientCASecretName` trusts an external client CA; combine with `pgHBA` method `cert`; see [Client certificate authentication](docs/README.md#client-certificate-authentication) |
 | Client access rules (pg_hba) | ✅ | `parameters.pgHBA` declares which clients may connect to which databases as which users; see [Client access rules](docs/README.md#client-access-rules-pg_hba) |
 | Connection pooling | ✅ | optional `proxy` component → CloudNativePG [`Pooler`](https://cloudnative-pg.io/docs/current/connection_pooling/) (PgBouncer, type `rw`); `parameters.readOnly` also creates a type `ro` Pooler; see [Connection pooling](docs/README.md#connection-pooling) |
 | Pod scheduling | ✅ | `spec.components.engine.schedulingPolicy` (all fields), or `parameters.affinity` — not both |
