@@ -22,6 +22,7 @@ Detailed provider guides. Overview, compatibility, capability tables, installati
 - [Connection pooling](#connection-pooling)
 - [Configuration](#configuration)
   - [Validation](#validation)
+  - [PostgreSQL configuration](#postgresql-configuration)
   - [Bring your own credentials](#bring-your-own-credentials)
   - [Start from a volume snapshot](#start-from-a-volume-snapshot)
   - [Synchronous replication](#synchronous-replication)
@@ -664,6 +665,7 @@ The technology-specific knobs worth knowing about:
 |---|---|---|
 | `bootstrap.initdb` | `engine` | Initial database name, owner, and optional credentials Secret |
 | `bootstrap.volumeSnapshot.name` | `engine` | Start from a VolumeSnapshot instead of an empty database; see [Start from a volume snapshot](#start-from-a-volume-snapshot) |
+| `configuration` | `engine` | PostgreSQL parameters in postgresql.conf syntax, merged into `postgresql.parameters`; see [PostgreSQL configuration](#postgresql-configuration) |
 | `postgresql` | `engine` | Full CloudNativePG `PostgresConfiguration` (GUCs, sync replicas, …); see [PostgreSQL configuration](https://cloudnative-pg.io/docs/current/postgresql_conf/) |
 | `extensions.*` | `engine` | First-class extensions; see [Extensions](#extensions). TimescaleDB (both editions) also defaults `timescaledb.telemetry_level=off` and `max_locks_per_transaction=128` unless set in `postgresql.parameters` |
 | `affinity` | `engine` | CloudNativePG `AffinityConfiguration` ([Scheduling](https://cloudnative-pg.io/docs/current/scheduling/)); rejected together with `schedulingPolicy` `affinity`, `nodeSelector` or `tolerations` |
@@ -675,6 +677,32 @@ The technology-specific knobs worth knowing about:
 | `pgHBA` | `engine` | `pg_hba.conf` records, one per line; see [Client access rules](#client-access-rules-pg_hba) |
 | `monitoring` | `engine` | CloudNativePG [monitoring](https://cloudnative-pg.io/docs/current/monitoring/) configuration (custom queries, metrics TLS, …); `enablePodMonitor` is ignored, see [Monitoring](#monitoring) |
 | `monitoring.prometheus` | topology | Deprecated, no effect; see [Monitoring](#monitoring) |
+
+### PostgreSQL configuration
+
+`spec.components.engine.parameters.configuration` sets PostgreSQL parameters
+in `postgresql.conf` syntax:
+
+```yaml
+spec:
+  components:
+    engine:
+      parameters:
+        configuration: |
+          max_connections = 200
+          shared_buffers = '512MB'
+          pgaudit.log = 'ddl, role'
+```
+
+- Write one `name = value` per line. The `=` is optional; blank lines and
+  `#` comments are ignored. Quote values containing spaces with single quotes.
+- The provider merges these values into `postgresql.parameters`, which can
+  still be set directly. A parameter set in both fields or more than once in
+  `configuration` is rejected.
+- Parameters managed by CloudNativePG are rejected unless the supplied value
+  matches the value CloudNativePG would set itself.
+- CloudNativePG reloads PostgreSQL for settings that support it, and restarts
+  instances one at a time for settings that require a restart.
 
 ### Bring your own credentials
 

@@ -52,6 +52,17 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 		return controller.ValidationResult{Errors: append(errs, field.Invalid(engineParams, field.OmitValueType{}, err.Error()))}
 	}
 	errs = append(errs, cnpg.ValidateCustomSpec(engineParams, &custom)...)
+	if custom.PostgresConfiguration != nil {
+		errs = append(errs, invalid(engineParams.Child("postgresql", "parameters"),
+			cnpg.ValidateParameters(custom.PostgresConfiguration.Parameters, &custom, engine.Version, instance.Spec.Version))...)
+	}
+	if configuration, err := cnpg.ParseConfiguration(custom.Configuration); err != nil {
+		errs = append(errs, invalid(engineParams.Child("configuration"), err)...)
+	} else {
+		errs = append(errs, invalid(engineParams.Child("configuration"),
+			cnpg.ValidateParameters(configuration, &custom, engine.Version, instance.Spec.Version))...)
+		errs = append(errs, invalid(engineParams.Child("configuration"), cnpg.ApplyConfiguration(&custom))...)
+	}
 	errs = append(errs, invalid(engineParams.Child("postgresql", "synchronous"), cnpg.ValidateSynchronous(engine, &custom))...)
 	errs = append(errs, invalid(engineParams.Child("replicationSlots"), cnpg.ValidateReplicationSlots(&custom, engine.Version, instance.Spec.Version))...)
 	errs = append(errs, invalid(engineParams.Child("bootstrap", "volumeSnapshot"), cnpg.ValidateVolumeSnapshotBootstrap(&custom, instance.Spec.DataSource != nil))...)
@@ -89,6 +100,7 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 		warnings = append(warnings, cnpg.BackupChangeWarnings(in.Old.Spec.Backup, instance.Spec.Backup)...)
 		old, err := engineCustomSpec(oldEngine)
 		if err == nil {
+			_ = cnpg.ApplyConfiguration(&old)
 			errs = append(errs, cnpg.ValidateStorageChanges(enginePath, engineParams, oldEngine, engine, &old, &custom)...)
 			errs = append(errs, cnpg.ValidateExtensionChanges(&old, &custom, engineParams.Child("extensions"))...)
 			warnings = append(warnings, cnpg.ExtensionRestartWarnings(&old, &custom, engineParams.Child("extensions"))...)

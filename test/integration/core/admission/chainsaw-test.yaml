@@ -9,7 +9,8 @@ spec:
     field path, admits it while the provider is down, blocks an update only on
     errors the stored Instance did not already have, rejects turning off an
     extension that is created in the database, reports every problem of a
-    new Instance at once, and rejects shrinking storage or changing its class.
+    new Instance at once, rejects shrinking storage or changing its class,
+    and rejects a PostgreSQL parameter CloudNativePG manages itself.
   # Scales the provider down, which every other test depends on.
   concurrent: false
   catch:
@@ -121,6 +122,15 @@ spec:
               (contains($stderr, 'cannot shrink from 1Gi to 512Mi')): true
               (contains($stderr, 'destructive change')): true
               (contains($stderr, 'spec.components[engine].storage.storageClass')): true
+
+    - name: reject-fixed-parameter
+      try:
+        - script:
+            content: kubectl apply --dry-run=server -n $NAMESPACE -f 60-fixed-parameter.yaml
+            check:
+              ($error != null): true
+              (contains($stderr, 'spec.components[engine].parameters.configuration')): true
+              (contains($stderr, 'port')): true
 
     - name: delete-instance
       try:
