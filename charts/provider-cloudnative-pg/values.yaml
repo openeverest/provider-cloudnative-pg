@@ -162,7 +162,7 @@ extensionCatalog:
     # on older releases and older builds are unsafe on 18.7, so each
     # extension has a build per range (`*-pre-18-7` for older releases).
     # TimescaleDB Community needs 18.6 or later: its oldest build is for 18.6.
-    # pg_partman only has a build for 18.7 and later.
+    # pg_partman and pg_duckdb only have a build for 18.7 and later.
     - major: 18
       image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
       extensions:
@@ -284,6 +284,11 @@ extensionCatalog:
           sqlVersion: "5.5.0"
           image:
             reference: ghcr.io/solanicaio/pg-partman:5.5.0-202611171122-18-trixie@sha256:aec9d402493fb6cd0cbb21e5ef4db3ae9ada6862a49c49b9d2fb0fbf4720aa80
+        - name: pg-duckdb
+          minVersion: "18.7"
+          sqlVersion: "1.2.2"
+          image:
+            reference: ghcr.io/solanicaio/pg-duckdb-testing:1.2.2-202612010518-18.7-trixie@sha256:77fffeadb356a94fa4c25c10f136c85f513ad41b9ca0105f2b193bd93bf2f598
 
 # -- Additional environment variables to set on the provider container
 extraEnv: []

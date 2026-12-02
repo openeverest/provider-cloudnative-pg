@@ -1435,6 +1435,24 @@ spec:
                   required:
                     - enabled
                   type: object
+                pgduckdb:
+                  description: |-
+                    PgDuckDB (image volume) preloads pg_duckdb, which runs analytical
+                    queries in the embedded DuckDB engine and reads Parquet, CSV and JSON
+                    from object storage, and runs CREATE EXTENSION pg_duckdb in the
+                    application database. Only superusers and members of
+                    duckdb.postgres_role can run queries in DuckDB; the provider defaults
+                    it to the application owner. Requires PostgreSQL 18.7+. Can only be
+                    enabled at creation; cannot be turned off.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 pgivm:
                   description: |-
                     PgIVM (image volume) preloads pg_ivm and runs CREATE EXTENSION pg_ivm in the
@@ -3531,6 +3549,22 @@ spec:
                 celExpressions:
                   - celExpr: '!(has(spec.components.engine.parameters.extensions.pgcron.enabled) && spec.components.engine.parameters.extensions.pgcron.enabled) || (spec.version >= "18." && spec.version < "19.")'
                     message: pg_cron requires PostgreSQL 18. Select a 18.x database version to enable it.
+            pgduckdb:
+              fieldParams:
+                defaultValue: false
+                helperText: 'Runs analytical queries in the embedded DuckDB engine and reads Parquet, CSV and JSON from object storage. The application owner can run DuckDB queries. PostgreSQL 18.7+ only; preloaded: can only be enabled at creation and cannot be disabled.'
+                label: pg_duckdb
+                modes:
+                  edit:
+                    disabled: true
+                  restore:
+                    disabled: true
+              path: spec.components.engine.parameters.extensions.pgduckdb.enabled
+              uiType: toggle
+              validation:
+                celExpressions:
+                  - celExpr: '!(has(spec.components.engine.parameters.extensions.pgduckdb.enabled) && spec.components.engine.parameters.extensions.pgduckdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                    message: pg_duckdb requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
             pgivm:
               fieldParams:
                 defaultValue: false
@@ -3697,6 +3731,7 @@ spec:
             - pgcron
             - pgrepack
             - pgpartman
+            - pgduckdb
           description: Optional PostgreSQL extensions to install and enable on this instance.
           label: Extensions
         pooler:
