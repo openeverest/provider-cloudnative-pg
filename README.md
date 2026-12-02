@@ -77,42 +77,6 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Service exposure | ✅ | `spec.components.engine.service` (`serviceType`, `annotations`, `loadBalancerService.sourceRanges`) → CNPG `managed.services.additional` selecting `rw`; see [Service exposure](docs/README.md#service-exposure) |
 | Monitoring | ✅ | Metrics of the PostgreSQL pods, and a monitoring user for agents that log in, published for monitoring extensions through `spec.monitoring.destinations`. See [Monitoring](docs/README.md#monitoring) |
 
-### Extensions
-
-First-class toggles under `spec.components.engine.parameters.extensions.<name>.enabled`. Catalog wiring, footnotes, and provider-specific notes: [Extensions](docs/README.md#extensions).
-
-| Extension | Toggle | Status | Enable on a running instance | Disable | Notes |
-|---|---|---|---|---|---|
-| pgvector | `pgvector` | ✅ | ✅ no restart | ❌ | PG 14–18, bundled in the `standard` images: no image change. See [examples/instance-pgvector.yaml](examples/instance-pgvector.yaml) |
-| pgAudit | `pgaudit` | ✅ | ✅ restarts | ✅ the operator drops it | PG 14–18, bundled; sets `pgaudit.log: "ddl, role"` unless a value is set in `postgresql.parameters`, and the operator then preloads it and creates it in every database |
-| pg_stat_statements | `pgStatStatements` | ✅ on by default | ✅ restarts | ✅ restarts, the operator drops it | PG 14–18, bundled; on for new instances and exported as metrics. See [Query statistics](docs/README.md#query-statistics) |
-| TimescaleDB OSS | `timescaledb` | ✅ | ❌ creation only ¹ | ❌ | Image volume, preloaded. See [examples/instance-timescaledb.yaml](examples/instance-timescaledb.yaml) |
-| TimescaleDB Community ³ | `timescaledbCommunity` | ✅ | ❌ creation only ¹ | ❌ | Image volume from [solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions), preloaded; PostgreSQL **18.6 or later** (builds for 18.6 and 18.7); not together with `timescaledb`. See [examples/instance-timescaledb-community.yaml](examples/instance-timescaledb-community.yaml) |
-| PostGIS | `postgis` | ✅ | ✅ restarts | ❌ | Image volume |
-| pgRouting | `pgrouting` | ✅ | ✅ restarts | ❌ | Image volume; requires `postgis` |
-| pg_ivm | `pgivm` | ✅ | ❌ creation only ¹ | ❌ | Image volume, preloaded |
-| wal2json | `wal2json` | ✅ | ✅ restarts | ✅ restarts | Image volume; a logical decoding output plugin (no `CREATE EXTENSION`), added to `output_plugin_libraries` on PostgreSQL 18.6+ unless you set it in `postgresql.parameters` — drop the replication slots that use it before disabling |
-| Apache AGE | `age` | ✅ | ❌ creation only ² | ❌ | Image volume from [solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions), preloaded. Run `SET search_path = ag_catalog, "$user", public` before using it |
-| pg_cron | `pgcron` | ✅ | ❌ creation only ¹ ² | ❌ | Image volume from [solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions), preloaded. See [pg_cron](docs/README.md#pg_cron) |
-| pg_repack | `pgrepack` | ✅ | ✅ restarts | ❌ | Image volume from [solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions). See [pg_repack](docs/README.md#pg_repack) |
-| pg_partman | `pgpartman` | ✅ | ❌ creation only ¹ ² | ❌ | Image volume from [solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions), background worker preloaded; PostgreSQL **18.7+**. See [pg_partman](docs/README.md#pg_partman) |
-
-Footnotes ¹ ² ³ and enable/disable rules: [Extensions](docs/README.md#extensions).
-
-Stateful workloads additionally report:
-
-| Capability | Status | Notes |
-|---|---|---|
-| Persistent storage | ✅ | `spec.components.engine.storage` |
-| Storage expansion | ✅ | when the StorageClass allows volume expansion (`resizeInUseVolumes`) |
-| Separate WAL volume | ✅ | `spec.components.engine.parameters.walStorage` maps directly to CNPG `spec.walStorage` |
-| Backups (on demand) | ✅ | operator-native via the [Barman Cloud Plugin](https://github.com/cloudnative-pg/plugin-barman-cloud); one backup storage per Instance (CNPG supports a single WAL archive) |
-| Backup storages | ✅ | the `s3` BackupStorageClass (AWS, MinIO, Ceph and other S3-compatible stores; not GCS); custom CA through `spec.tls.ca`, `insecureSkipVerify` is not supported by Barman |
-| Restore | ✅ | from a succeeded Backup via Barman |
-| Scheduled backups | ✅ | `spec.backup.storages[].schedules` → CNPG `ScheduledBackup`; mirrored as OpenEverest `Backup` CRs |
-| Schedule retention | ✅ | time-based recovery windows are delegated to CNPG/Barman via ObjectStore retentionPolicy; count-based retention is rejected |
-| Backup deletion | ✅ | `deletionPolicy: Delete` removes the Barman base backup; `Retain` removes only the CNPG Backup resource |
-| PITR | ✅ | restore to a point in time via `spec.dataSource` |
 
 ## Installation
 
