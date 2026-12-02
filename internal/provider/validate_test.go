@@ -452,6 +452,12 @@ func TestValidateUpdate(t *testing.T) {
 			updated:      `{"priorityClassName":"high"}`,
 			wantWarnings: []string{"spec.components[engine].parameters.priorityClassName"},
 		},
+		{
+			name:         "strict zone anti-affinity changed",
+			old:          `{}`,
+			updated:      `{"strictZoneAntiAffinity":true}`,
+			wantWarnings: []string{"spec.components[engine].parameters.strictZoneAntiAffinity"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

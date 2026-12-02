@@ -120,9 +120,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 	}
 	applyService(pg, engine.Service)
 
-	if custom.Affinity != nil {
-		pg.Spec.Affinity = *custom.Affinity
-	}
+	applyAffinity(pg, &custom)
 	applyScheduling(pg, engine.SchedulingPolicy)
 
 	if custom.Bootstrap != nil {

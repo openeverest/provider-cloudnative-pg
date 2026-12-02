@@ -35,7 +35,8 @@ spec:
                 Affinity is CNPG's scheduling configuration of the instance pods:
                 anti-affinity between instances, node selector, tolerations and
                 additional affinity rules. Cannot be combined with the engine's
-                schedulingPolicy affinity, nodeSelector or tolerations, which also set it.
+                schedulingPolicy affinity, nodeSelector or tolerations, which also set it,
+                or with strictZoneAntiAffinity.
               properties:
                 additionalPodAffinity:
                   description: AdditionalPodAffinity allows to specify pod affinity terms to be passed to all the cluster's pods.
@@ -2985,6 +2986,15 @@ spec:
                 when the engine's storage size increases; the StorageClass must allow
                 volume expansion. Unset keeps CNPG's default, true.
               type: boolean
+            strictZoneAntiAffinity:
+              description: |-
+                StrictZoneAntiAffinity requires each instance in a different availability
+                zone (topology.kubernetes.io/zone) via CNPG's generated pod anti-affinity.
+                Off by default: with fewer zones than replicas, pods stay Pending. Cannot
+                be combined with affinity, or with schedulingPolicy affinity, nodeSelector
+                or tolerations (those disable CNPG's generated anti-affinity). Changing it
+                rolls the instance pods.
+              type: boolean
             walStorage:
               description: |-
                 WALStorage provisions a separate WAL PVC per PostgreSQL instance using
@@ -3406,10 +3416,17 @@ spec:
               uiType: select
               validation:
                 required: true
+            strictZoneAntiAffinity:
+              fieldParams:
+                helperText: Enforces one instance per zone (topology.kubernetes.io/zone) and therefore per node. Needs at least as many zones as replicas or pods stay Pending. Cannot be combined with a custom affinity or with schedulingPolicy affinity, nodeSelector or tolerations (those disable CloudNativePG's generated anti-affinity). Changing it restarts the instances one at a time.
+                label: Require different availability zones
+              path: spec.components.engine.parameters.strictZoneAntiAffinity
+              uiType: toggle
           componentsOrder:
             - externalAccess
             - storageClass
             - priorityClassName
+            - strictZoneAntiAffinity
             - pgHBA
             - configuration
           description: Configure advanced settings for your database

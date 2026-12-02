@@ -94,6 +94,9 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 			if old.PriorityClassName != custom.PriorityClassName {
 				warnings = append(warnings, engineParams.Child("priorityClassName").String()+": changing it restarts the instances one at a time")
 			}
+			if old.StrictZoneAntiAffinity != custom.StrictZoneAntiAffinity {
+				warnings = append(warnings, engineParams.Child("strictZoneAntiAffinity").String()+": changing it restarts the instances one at a time")
+			}
 		}
 	}
 

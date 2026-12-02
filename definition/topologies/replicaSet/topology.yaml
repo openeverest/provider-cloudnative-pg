@@ -846,6 +846,12 @@ ui:
             regex:
               pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
               message: "Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')"
+        strictZoneAntiAffinity:
+          uiType: toggle
+          path: spec.components.engine.parameters.strictZoneAntiAffinity
+          fieldParams:
+            label: "Require different availability zones"
+            helperText: "Enforces one instance per zone (topology.kubernetes.io/zone) and therefore per node. Needs at least as many zones as replicas or pods stay Pending. Cannot be combined with a custom affinity or with schedulingPolicy affinity, nodeSelector or tolerations (those disable CloudNativePG's generated anti-affinity). Changing it restarts the instances one at a time."
         pgHBA:
           uiType: text
           path: spec.components.engine.parameters.pgHBA
@@ -878,6 +884,7 @@ ui:
         - externalAccess
         - storageClass
         - priorityClassName
+        - strictZoneAntiAffinity
         - pgHBA
         - configuration
   sectionsOrder:
