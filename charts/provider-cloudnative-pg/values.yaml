@@ -42,8 +42,9 @@ podLabels: {}
 podSecurityContext:
   # -- Run as non-root
   runAsNonRoot: true
-  # -- Security context fsGroup
-  fsGroup: 65534
+  # -- Seccomp profile
+  seccompProfile:
+    type: RuntimeDefault
 
 securityContext:
   # -- Disallow privilege escalation
@@ -56,8 +57,6 @@ securityContext:
   readOnlyRootFilesystem: true
   # -- Run as non-root user
   runAsNonRoot: true
-  # -- Run as user ID
-  runAsUser: 65534
 
 service:
   # -- Service type
@@ -320,6 +319,10 @@ leaderElection:
 cloudnative-pg:
   # -- Install the CloudNativePG operator as a chart dependency
   enabled: true
+  # Allow OpenShift to assign a namespace-specific UID and GID.
+  containerSecurityContext:
+    runAsUser: null
+    runAsGroup: null
   fullnameOverride: cnpg-operator
   # -- CloudNativePG operator replicas. The operator drives PostgreSQL failover
   # and serves the Cluster admission webhooks; with a second replica (leader
@@ -362,5 +365,9 @@ cnpgOperatorPodDisruptionBudget:
 plugin-barman-cloud:
   # -- Install the Barman Cloud Plugin as a chart dependency (default: true)
   enabled: true
+  # Allow OpenShift to assign a namespace-specific UID and GID.
+  containerSecurityContext:
+    runAsUser: null
+    runAsGroup: null
   crds:
     create: true
