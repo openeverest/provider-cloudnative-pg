@@ -133,11 +133,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 	}
 	applyScheduling(pg, engine.SchedulingPolicy)
 
-	if custom.Bootstrap != nil {
-		pg.Spec.Bootstrap = &cnpgv1.BootstrapConfiguration{
-			InitDB: custom.Bootstrap.InitDB,
-		}
-	}
+	pg.Spec.Bootstrap = buildBootstrap(custom)
 
 	var providerSpec *corev1alpha1.ProviderSpec
 	if engine.Image == "" {
@@ -230,6 +226,20 @@ func (p *Provider) Sync(c *controller.Context) error {
 	}
 
 	return barman.SyncScheduledBackups(c)
+}
+
+func buildBootstrap(custom components.CNPGCustomSpec) *cnpgv1.BootstrapConfiguration {
+	if custom.Bootstrap == nil {
+		return nil
+	}
+	if custom.Bootstrap.VolumeSnapshot != nil {
+		return &cnpgv1.BootstrapConfiguration{
+			Recovery: cnpg.VolumeSnapshotRecovery(custom.Bootstrap),
+		}
+	}
+	return &cnpgv1.BootstrapConfiguration{
+		InitDB: custom.Bootstrap.InitDB,
+	}
 }
 
 // Cleanup handles deletion of provider-managed resources.
