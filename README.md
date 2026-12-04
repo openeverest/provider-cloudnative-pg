@@ -63,6 +63,7 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Vertical scaling (CPU / memory) | ✅ | `spec.components.engine.resources` |
 | Version upgrades | ✅ | of the deployed PostgreSQL version — change `spec.version`; see [Versions](docs/README.md#versions) |
 | Custom configuration | ✅ | PostgreSQL GUCs via `spec.components.engine.parameters.postgresql` |
+| Extensions | ✅ | Managed extensions through UI/API controls, plus catalog-backed or direct OCI image extensions through API/GitOps; see [Extensions](docs/README.md#extensions) |
 | Bootstrap (`initdb`) | ✅ | database name, owner, and credentials secret |
 | Bootstrap from a VolumeSnapshot | ✅ | `bootstrap.volumeSnapshot.name`: start from a snapshot of another instance's volume; see [Start from a volume snapshot](docs/README.md#start-from-a-volume-snapshot) |
 | Managed roles | ✅ | CloudNativePG [managed roles](https://cloudnative-pg.io/docs/current/declarative_role_management/) with readiness gating in `Status()` |
