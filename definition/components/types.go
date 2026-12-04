@@ -268,6 +268,11 @@ type ExtensionsSpec struct {
 	// TableLog records table changes for point-in-time inspection. Requires
 	// PostgreSQL 18.7+.
 	TableLog *ExtensionToggle `json:"tablelog,omitempty"`
+
+	PgJSONSchema *ExtensionToggle `json:"pgjsonschema,omitempty"`
+	PgCSV        *ExtensionToggle `json:"pgcsv,omitempty"`
+	Prefix       *ExtensionToggle `json:"prefix,omitempty"`
+	ToastInfo    *ExtensionToggle `json:"toastinfo,omitempty"`
 }
 
 // ExtensionToggle switches a first-class extension on.

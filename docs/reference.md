@@ -1651,6 +1651,19 @@ enabled at creation; cannot be turned off.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.pgcsv`
+
+`object`
+
+ExtensionToggle switches a first-class extension on.
+
+#### `extensions.pgcsv.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.pgdirtyread`
 
 `object`
@@ -1692,6 +1705,19 @@ PgIVM (image volume) preloads pg_ivm and runs CREATE EXTENSION pg_ivm in the
 application database. Cannot be turned off once enabled.
 
 #### `extensions.pgivm.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.pgjsonschema`
+
+`object`
+
+ExtensionToggle switches a first-class extension on.
+
+#### `extensions.pgjsonschema.enabled`
 
 `boolean` · required
 
@@ -1798,6 +1824,19 @@ PostGIS (image volume) runs CREATE EXTENSION postgis in the application
 database. Cannot be turned off once enabled.
 
 #### `extensions.postgis.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.prefix`
+
+`object`
+
+ExtensionToggle switches a first-class extension on.
+
+#### `extensions.prefix.enabled`
 
 `boolean` · required
 
@@ -1912,6 +1951,19 @@ or only enabled at creation, depends on the extension.
 Timestamp9 provides nanosecond timestamp values. Requires PostgreSQL 18.7+.
 
 #### `extensions.timestamp9.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.toastinfo`
+
+`object`
+
+ExtensionToggle switches a first-class extension on.
+
+#### `extensions.toastinfo.enabled`
 
 `boolean` · required
 
