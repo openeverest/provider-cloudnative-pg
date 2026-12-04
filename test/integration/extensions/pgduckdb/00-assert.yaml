@@ -51,5 +51,8 @@ spec:
     - name: pg_csv
     - name: prefix
     - name: toastinfo
+    # Custom extensions are intentionally appended after first-class entries.
+    - name: h3
+      version: 4.2.3
 status:
   applied: true

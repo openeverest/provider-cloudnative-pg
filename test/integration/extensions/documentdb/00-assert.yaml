@@ -1,0 +1,46 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: ext-documentdb
+status:
+  phase: Provisioned
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ext-documentdb
+spec:
+  postgresql:
+    shared_preload_libraries:
+      - pg_cron
+      - pg_documentdb_core
+      - pg_documentdb
+      - pg_documentdb_extended_rum
+    parameters:
+      cron.database_name: app
+      cron.use_background_workers: "on"
+      documentdb.localhost_connection_string: host=/controller/run
+status:
+  readyInstances: 1
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: ext-documentdb-extensions
+spec:
+  name: app
+  cluster:
+    name: ext-documentdb
+  extensions:
+    - name: pg_cron
+    - name: tsm_system_rows
+    - name: vector
+    - name: postgis
+    - name: rum
+      schema: public
+    - name: documentdb_core
+      version: 1.2-0
+    - name: documentdb_extended_rum
+    - name: documentdb
+status:
+  applied: true

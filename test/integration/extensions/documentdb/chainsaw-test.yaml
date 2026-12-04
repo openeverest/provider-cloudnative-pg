@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: extensions-documentdb
+spec:
+  timeouts:
+    assert: 10m
+    cleanup: 3m
+  steps:
+    - name: create-instance
+      try:
+        - apply:
+            file: 00-instance.yaml
+        - assert:
+            file: 00-assert.yaml
+      catch:
+        - script:
+            content: kubectl get instance,cluster,database,pod -n $NAMESPACE -o wide
+        - script:
+            content: kubectl describe pod -n $NAMESPACE -l cnpg.io/cluster=ext-documentdb
+
+    - name: use-documentdb
+      try:
+        - script:
+            timeout: 2m
+            content: |
+              set -eu
+              primary="$(kubectl get cluster ext-documentdb -n "$NAMESPACE" -o jsonpath='{.status.currentPrimary}')"
+              q() {
+                kubectl exec -n "$NAMESPACE" "$primary" -c postgres -- psql -v ON_ERROR_STOP=1 -d app -tAq -c "$1"
+              }
+              [ "$(q "SELECT count(*) FROM pg_extension WHERE extname IN ('pg_cron','tsm_system_rows','vector','postgis','rum','documentdb_core','documentdb_extended_rum','documentdb')")" = "8" ]
+              [ "$(q "SELECT documentdb_api.list_databases('{\"listDatabases\":1}'::documentdb_core.bson) IS NOT NULL")" = "t" ]
+              [ "$(q "SELECT count(*) > 0 FROM pg_catalog.pg_am WHERE amname = 'documentdb_extended_rum'")" = "t" ]

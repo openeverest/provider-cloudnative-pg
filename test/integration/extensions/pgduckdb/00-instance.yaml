@@ -21,6 +21,10 @@ spec:
         size: 1Gi
       parameters:
         extensions:
+          custom:
+            - name: h3
+              sqlName: h3
+              sqlVersion: "4.2.3"
           pgduckdb:
             enabled: true
           hll:

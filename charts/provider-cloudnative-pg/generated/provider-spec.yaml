@@ -1413,8 +1413,129 @@ spec:
                   required:
                     - enabled
                   type: object
+                custom:
+                  description: |-
+                    Custom adds image-volume extensions without requiring a provider release.
+                    An entry with image.reference mounts that image directly; otherwise the
+                    provider resolves name from the configured ClusterImageCatalog.
+                  items:
+                    description: |-
+                      CustomExtension configures a catalog-backed or direct image-volume extension.
+                      SQLName is optional for images that provide plugins or client tools only.
+                    properties:
+                      bin_path:
+                        description: BinPath adds directories to the PostgreSQL process PATH.
+                        items:
+                          type: string
+                        type: array
+                      dynamic_library_path:
+                        description: DynamicLibraryPath adds directories to dynamic_library_path.
+                        items:
+                          type: string
+                        type: array
+                      env:
+                        description: Env adds environment variables to the PostgreSQL process.
+                        items:
+                          description: |-
+                            ExtensionEnvVar defines an environment variable for a specific extension
+                            image volume.
+                          properties:
+                            name:
+                              description: |-
+                                Name of the environment variable to be injected into the
+                                PostgreSQL process.
+                              minLength: 1
+                              pattern: ^[a-zA-Z_][a-zA-Z0-9_]*$
+                              type: string
+                            value:
+                              description: |-
+                                Value of the environment variable. CloudNativePG performs a direct
+                                replacement of this value, with support for placeholder expansion.
+                                The ${`image_root`} placeholder resolves to the absolute mount path
+                                of the extension's volume (e.g., `/extensions/my-extension`). This
+                                is particularly useful for allowing applications or libraries to
+                                locate specific directories within the mounted image.
+                                Unrecognized placeholders are rejected. To include a literal ${...}
+                                in the value, escape it as $${...}.
+                              minLength: 1
+                              type: string
+                          required:
+                            - name
+                            - value
+                          type: object
+                        type: array
+                      extension_control_path:
+                        description: ExtensionControlPath adds directories to extension_control_path.
+                        items:
+                          type: string
+                        type: array
+                      image:
+                        description: |-
+                          Image mounts this OCI image directly instead of resolving Name from the
+                          provider's ClusterImageCatalog.
+                        properties:
+                          pullPolicy:
+                            description: |-
+                              Policy for pulling OCI objects. Possible values are:
+                              Always: the kubelet always attempts to pull the reference. Container creation will fail If the pull fails.
+                              Never: the kubelet never pulls the reference and only uses a local image or artifact. Container creation will fail if the reference isn't present.
+                              IfNotPresent: the kubelet pulls if the reference isn't already present on disk. Container creation will fail if the reference isn't present and the pull fails.
+                              Defaults to Always if :latest tag is specified, or IfNotPresent otherwise.
+                            type: string
+                          reference:
+                            description: |-
+                              Required: Image or artifact reference to be used.
+                              Behaves in the same way as pod.spec.containers[*].image.
+                              Pull secrets will be assembled in the same way as for the container image by looking up node credentials, SA image pull secrets, and pod spec image pull secrets.
+                              More info: https://kubernetes.io/docs/concepts/containers/images
+                              This field is optional to allow higher level config management to default or override
+                              container images in workload controllers like Deployments and StatefulSets.
+                            type: string
+                        type: object
+                      ld_library_path:
+                        description: LDLibraryPath adds directories to ld_library_path.
+                        items:
+                          type: string
+                        type: array
+                      name:
+                        description: Name is the extension image/configuration name in the CNPG Cluster.
+                        type: string
+                      preloadLibraries:
+                        description: PreloadLibraries lists libraries appended to shared_preload_libraries.
+                        items:
+                          type: string
+                        type: array
+                      sqlName:
+                        description: |-
+                          SQLName runs CREATE EXTENSION with this name in the application database.
+                          Empty mounts the image without creating a SQL extension.
+                        type: string
+                      sqlSchema:
+                        description: SQLSchema is the optional schema passed to CREATE EXTENSION.
+                        type: string
+                      sqlVersion:
+                        description: SQLVersion selects the extension control-file version.
+                        type: string
+                    required:
+                      - name
+                    type: object
+                  type: array
                 debversion:
                   description: DebVersion adds Debian package version values. Requires PostgreSQL 18.7+.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                documentdb:
+                  description: |-
+                    DocumentDB provides BSON documents and MongoDB-compatible data APIs.
+                    Requires PostgreSQL 18.7+ and automatically enables its image and SQL
+                    dependencies.
                   properties:
                     enabled:
                       description: |-
@@ -4086,6 +4207,22 @@ spec:
                             celExpressions:
                               - celExpr: '!(has(original.spec.components.engine.parameters.extensions.debversion.enabled) && original.spec.components.engine.parameters.extensions.debversion.enabled) || (has(spec.components.engine.parameters.extensions.debversion.enabled) && spec.components.engine.parameters.extensions.debversion.enabled)'
                                 message: debversion cannot be disabled once enabled
+                    documentdb:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: BSON documents and MongoDB-compatible data APIs for SQL access; this provider does not install the MongoDB gateway. Automatically enables pg_cron, pgvector, PostGIS, RUM and the DocumentDB dependencies. PostgreSQL 18.7+ only; preloaded, so it can only be enabled at creation and cannot be disabled.
+                        label: DocumentDB
+                        modes:
+                          edit:
+                            disabled: true
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.documentdb.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.documentdb.enabled) && spec.components.engine.parameters.extensions.documentdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: DocumentDB requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                     ip4r:
                       fieldParams:
                         defaultValue: false
@@ -4238,6 +4375,7 @@ spec:
                   componentsOrder:
                     - pgivm
                     - age
+                    - documentdb
                     - pguuidv7
                     - ip4r
                     - roaringbitmap

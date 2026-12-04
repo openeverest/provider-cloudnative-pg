@@ -51,14 +51,16 @@ type extension struct {
 	// catalogEntry names the image-volume entry in the extensions catalog (e.g.
 	// timescaledb-oss); empty when the standard operand images already ship the
 	// extension.
-	catalogEntry string
+	catalogEntry             string
+	additionalCatalogEntries []string
 	// sqlExtension is the CREATE EXTENSION name in the application database (e.g.
 	// timescaledb); empty when there is no CREATE EXTENSION or the operator
 	// manages it.
 	sqlExtension string
 	// sqlSchema is the schema the extension is created in; empty for the
 	// extension's own or the default schema.
-	sqlSchema string
+	sqlSchema     string
+	sqlExtensions []extensionSQL
 	// minPostgresVersion is the oldest PostgreSQL release (major.minor) the
 	// extension image runs on, when its binaries need a newer minor than the
 	// image-volume major alone guarantees.
@@ -83,6 +85,13 @@ type extension struct {
 	// at initdb, so such extensions can only be enabled when the instance is
 	// created.
 	bootstrapSQL func(owner string) []string
+}
+
+type extensionSQL struct {
+	name         string
+	catalogEntry string
+	schema       string
+	version      string
 }
 
 // Ordered so that dependencies are created first (postgis before pgrouting).
@@ -374,6 +383,47 @@ var firstClassExtensions = []extension{
 		sqlExtension:       "toastinfo",
 		minPostgresVersion: "18.7",
 	},
+	{
+		field:                    "documentdb",
+		toggle:                   func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.DocumentDB },
+		catalogEntry:             "documentdb",
+		sqlExtension:             "documentdb",
+		minPostgresVersion:       "18.7",
+		additionalCatalogEntries: []string{"pg-cron", "postgis", "rum"},
+		sqlExtensions: []extensionSQL{
+			{name: "pg_cron", catalogEntry: "pg-cron"},
+			{name: "tsm_system_rows"},
+			{name: "vector"},
+			{name: "postgis", catalogEntry: "postgis"},
+			{name: "rum", catalogEntry: "rum", schema: "public"},
+			{name: "documentdb_core", catalogEntry: "documentdb", version: "1.2-0"},
+			{name: "documentdb_extended_rum", catalogEntry: "documentdb"},
+		},
+		preloadLibraries:   []string{"pg_cron", "pg_documentdb_core", "pg_documentdb", "pg_documentdb_extended_rum"},
+		databaseParameters: []string{"cron.database_name"},
+		defaultParameters: map[string]string{
+			"cron.use_background_workers":            "on",
+			"documentdb.localhost_connection_string": "host=/controller/run",
+		},
+	},
+}
+
+func (e extension) imageEntries() []string {
+	entries := make([]string, 0, 1+len(e.additionalCatalogEntries))
+	if e.catalogEntry != "" {
+		entries = append(entries, e.catalogEntry)
+	}
+	return append(entries, e.additionalCatalogEntries...)
+}
+
+func (e extension) createdSQL() []extensionSQL {
+	specs := slices.Clone(e.sqlExtensions)
+	if e.sqlExtension != "" {
+		specs = append(specs, extensionSQL{
+			name: e.sqlExtension, catalogEntry: e.catalogEntry, schema: e.sqlSchema,
+		})
+	}
+	return specs
 }
 
 // partmanSchema is the schema pg_partman is created in, as upstream recommends.
@@ -463,6 +513,38 @@ func ValidateExtensions(custom *components.CNPGCustomSpec, engineVersion, instan
 			}
 		}
 	}
+	if custom == nil || custom.Extensions == nil {
+		return nil
+	}
+	seenNames := map[string]bool{}
+	seenSQLNames := map[string]bool{}
+	for _, ext := range enabled {
+		for _, name := range ext.imageEntries() {
+			seenNames[name] = true
+		}
+		for _, sql := range ext.createdSQL() {
+			seenSQLNames[sql.name] = true
+		}
+	}
+	for _, ext := range custom.Extensions.Custom {
+		if ext.Name == "" {
+			return fmt.Errorf("extensions.custom name is required")
+		}
+		if major != imageVolumePostgresMajor {
+			return fmt.Errorf("extensions.custom.%s requires PostgreSQL 18 (got major %q)", ext.Name, major)
+		}
+		if seenNames[ext.Name] {
+			return fmt.Errorf("extensions.custom.%s duplicates an enabled extension image name", ext.Name)
+		}
+		if ext.Image != nil && ext.Image.Reference == "" {
+			return fmt.Errorf("extensions.custom.%s image.reference is required when image is set", ext.Name)
+		}
+		if ext.SQLName != "" && seenSQLNames[ext.SQLName] {
+			return fmt.Errorf("extensions.custom.%s duplicates an enabled SQL extension %q", ext.Name, ext.SQLName)
+		}
+		seenNames[ext.Name] = true
+		seenSQLNames[ext.SQLName] = true
+	}
 	return nil
 }
 
@@ -531,7 +613,11 @@ func ResolveExtensionImages(
 			wanted = append(wanted, ext)
 		}
 	}
-	if len(wanted) == 0 {
+	customExtensions := []components.CustomExtension(nil)
+	if custom != nil && custom.Extensions != nil {
+		customExtensions = custom.Extensions.Custom
+	}
+	if len(wanted) == 0 && len(customExtensions) == 0 {
 		return nil, nil
 	}
 
@@ -541,14 +627,21 @@ func ResolveExtensionImages(
 		return nil, fmt.Errorf("invalid PostgreSQL major %q: %w", major, err)
 	}
 
-	catalog := &cnpgv1.ClusterImageCatalog{}
-	if err := c.Client().Get(c.Context(), client.ObjectKey{Name: catalogName}, catalog); err != nil {
-		return nil, fmt.Errorf("get the extensions ClusterImageCatalog %q: %w", catalogName, err)
-	}
-
-	version := postgresVersion(engineVersion, instanceVersion)
-	entries, _ := catalog.Spec.FindExtensionsForMajor(majorNumber)
 	images := ExtensionImages{}
+	version := postgresVersion(engineVersion, instanceVersion)
+
+	needsCatalog := len(wanted) > 0 || slices.ContainsFunc(customExtensions, func(ext components.CustomExtension) bool {
+		return ext.Image == nil
+	})
+	var catalog *cnpgv1.ClusterImageCatalog
+	var entries []cnpgv1.ExtensionConfiguration
+	if needsCatalog {
+		catalog = &cnpgv1.ClusterImageCatalog{}
+		if err := c.Client().Get(c.Context(), client.ObjectKey{Name: catalogName}, catalog); err != nil {
+			return nil, fmt.Errorf("get the extensions ClusterImageCatalog %q: %w", catalogName, err)
+		}
+		entries, _ = catalog.Spec.FindExtensionsForMajor(majorNumber)
+	}
 	for _, ext := range wanted {
 		var matches []cnpgv1.ExtensionConfiguration
 		for _, entry := range entries {
@@ -577,7 +670,70 @@ func ResolveExtensionImages(
 			SQLVersion: catalog.Annotations[SQLVersionAnnotationPrefix+major+"."+entryName],
 		}
 	}
+	for _, ext := range enabledExtensions(custom) {
+		for _, entryName := range ext.additionalCatalogEntries {
+			if _, resolved := images[entryName]; resolved {
+				continue
+			}
+			var matches []cnpgv1.ExtensionConfiguration
+			for _, entry := range entries {
+				if catalogEntryMatches(catalog.Annotations, major, entry.Name, entryName, version) {
+					matches = append(matches, entry)
+				}
+			}
+			if len(matches) != 1 {
+				return nil, fmt.Errorf("extensions.%s: ClusterImageCatalog %q has %d matching dependency entries for %q and PostgreSQL %s",
+					ext.field, catalogName, len(matches), entryName, version)
+			}
+			config := *matches[0].DeepCopy()
+			originalName := config.Name
+			config.Name = entryName
+			images[entryName] = ExtensionImage{
+				Config:     config,
+				SQLVersion: catalog.Annotations[SQLVersionAnnotationPrefix+major+"."+originalName],
+			}
+		}
+	}
+	for _, ext := range customExtensions {
+		if ext.Image != nil {
+			images[ext.Name] = ExtensionImage{
+				Config:     customExtensionConfiguration(ext),
+				SQLVersion: ext.SQLVersion,
+			}
+			continue
+		}
+		var matches []cnpgv1.ExtensionConfiguration
+		for _, entry := range entries {
+			if catalogEntryMatches(catalog.Annotations, major, entry.Name, ext.Name, version) {
+				matches = append(matches, entry)
+			}
+		}
+		if len(matches) != 1 {
+			return nil, fmt.Errorf("extensions.custom.%s: ClusterImageCatalog %q has %d matching entries for PostgreSQL %s",
+				ext.Name, catalogName, len(matches), version)
+		}
+		config := *matches[0].DeepCopy()
+		entryName := config.Name
+		config.Name = ext.Name
+		sqlVersion := catalog.Annotations[SQLVersionAnnotationPrefix+major+"."+entryName]
+		if ext.SQLVersion != "" {
+			sqlVersion = ext.SQLVersion
+		}
+		images[ext.Name] = ExtensionImage{Config: config, SQLVersion: sqlVersion}
+	}
 	return images, nil
+}
+
+func customExtensionConfiguration(ext components.CustomExtension) cnpgv1.ExtensionConfiguration {
+	return cnpgv1.ExtensionConfiguration{
+		Name:                 ext.Name,
+		ImageVolumeSource:    *ext.Image.DeepCopy(),
+		ExtensionControlPath: slices.Clone(ext.ExtensionControlPath),
+		DynamicLibraryPath:   slices.Clone(ext.DynamicLibraryPath),
+		LdLibraryPath:        slices.Clone(ext.LDLibraryPath),
+		BinPath:              slices.Clone(ext.BinPath),
+		Env:                  slices.Clone(ext.Env),
+	}
 }
 
 // catalogEntryMatches reports whether the catalog entry named entryName
@@ -602,8 +758,10 @@ func catalogEntryMatches(annotations map[string]string, major, entryName, extens
 func ApplyExtensions(pg *cnpgv1.Cluster, custom *components.CNPGCustomSpec, images ExtensionImages) {
 	cfg := &pg.Spec.PostgresConfiguration
 	for _, ext := range enabledExtensions(custom) {
-		if image, ok := images[ext.catalogEntry]; ok && !slices.ContainsFunc(cfg.Extensions, func(e cnpgv1.ExtensionConfiguration) bool { return e.Name == ext.catalogEntry }) {
-			cfg.Extensions = append(cfg.Extensions, *image.Config.DeepCopy())
+		for _, entryName := range ext.imageEntries() {
+			if image, ok := images[entryName]; ok && !slices.ContainsFunc(cfg.Extensions, func(e cnpgv1.ExtensionConfiguration) bool { return e.Name == entryName }) {
+				cfg.Extensions = append(cfg.Extensions, *image.Config.DeepCopy())
+			}
 		}
 
 		for _, library := range ext.preloadLibraries {
@@ -647,6 +805,19 @@ func ApplyExtensions(pg *cnpgv1.Cluster, custom *components.CNPGCustomSpec, imag
 				}
 			}
 			pg.Spec.Bootstrap.InitDB = initDB
+		}
+	}
+	if custom == nil || custom.Extensions == nil {
+		return
+	}
+	for _, ext := range custom.Extensions.Custom {
+		if image, ok := images[ext.Name]; ok && !slices.ContainsFunc(cfg.Extensions, func(e cnpgv1.ExtensionConfiguration) bool { return e.Name == ext.Name }) {
+			cfg.Extensions = append(cfg.Extensions, *image.Config.DeepCopy())
+		}
+		for _, library := range ext.PreloadLibraries {
+			if !slices.Contains(cfg.AdditionalLibraries, library) {
+				cfg.AdditionalLibraries = append(cfg.AdditionalLibraries, library)
+			}
 		}
 	}
 }
@@ -702,6 +873,17 @@ func ValidateExtensionsAtCreation(c *controller.Context, custom *components.CNPG
 			return fmt.Errorf("extensions.%s can only be enabled when the instance is created", ext.field)
 		}
 	}
+	if custom == nil || custom.Extensions == nil {
+		return nil
+	}
+	for _, ext := range custom.Extensions.Custom {
+		if len(ext.PreloadLibraries) == 0 {
+			continue
+		}
+		if !slices.ContainsFunc(pg.Spec.PostgresConfiguration.Extensions, func(e cnpgv1.ExtensionConfiguration) bool { return e.Name == ext.Name }) {
+			return fmt.Errorf("extensions.custom.%s with preloadLibraries can only be enabled when the instance is created", ext.Name)
+		}
+	}
 	return nil
 }
 
@@ -729,20 +911,48 @@ func createdExtensions(custom *components.CNPGCustomSpec) []extension {
 // for the enabled extensions in the application database, or nil if none need it.
 func BuildExtensionsDatabase(clusterName string, custom *components.CNPGCustomSpec, images ExtensionImages) *cnpgv1.Database {
 	created := createdExtensions(custom)
-	if len(created) == 0 {
+	var customCreated []components.CustomExtension
+	if custom != nil && custom.Extensions != nil {
+		customCreated = custom.Extensions.Custom
+	}
+	if len(created) == 0 && !slices.ContainsFunc(customCreated, func(ext components.CustomExtension) bool { return ext.SQLName != "" }) {
 		return nil
 	}
 
-	specs := make([]cnpgv1.ExtensionSpec, 0, len(created))
+	specs := make([]cnpgv1.ExtensionSpec, 0, len(created)+len(customCreated))
 	for _, ext := range created {
+		for _, sql := range ext.createdSQL() {
+			if slices.ContainsFunc(specs, func(spec cnpgv1.ExtensionSpec) bool { return spec.Name == sql.name }) {
+				continue
+			}
+			version := sql.version
+			if version == "" && sql.catalogEntry != "" {
+				version = images[sql.catalogEntry].SQLVersion
+			}
+			specs = append(specs, cnpgv1.ExtensionSpec{
+				DatabaseObjectSpec: cnpgv1.DatabaseObjectSpec{
+					Name:   sql.name,
+					Ensure: cnpgv1.EnsurePresent,
+				},
+				Version: version,
+				Schema:  sql.schema,
+			})
+		}
+	}
+	for _, ext := range customCreated {
+		if ext.SQLName == "" {
+			continue
+		}
+		if slices.ContainsFunc(specs, func(spec cnpgv1.ExtensionSpec) bool { return spec.Name == ext.SQLName }) {
+			continue
+		}
 		specs = append(specs, cnpgv1.ExtensionSpec{
 			DatabaseObjectSpec: cnpgv1.DatabaseObjectSpec{
-				Name:   ext.sqlExtension,
+				Name:   ext.SQLName,
 				Ensure: cnpgv1.EnsurePresent,
 			},
-			// Empty installs the default version of the extension's control file.
-			Version: images[ext.catalogEntry].SQLVersion,
-			Schema:  ext.sqlSchema,
+			Version: images[ext.Name].SQLVersion,
+			Schema:  ext.SQLSchema,
 		})
 	}
 
@@ -788,8 +998,14 @@ func ValidateExtensionsNotDisabled(c *controller.Context, custom *components.CNP
 		return fmt.Errorf("get extensions Database: %w", err)
 	}
 
+	enabledSQL := map[string]bool{}
+	for _, ext := range enabledExtensions(custom) {
+		for _, sql := range ext.createdSQL() {
+			enabledSQL[sql.name] = true
+		}
+	}
 	for _, ext := range firstClassExtensions {
-		if ext.sqlExtension == "" || ext.enabled(custom) {
+		if ext.sqlExtension == "" || enabledSQL[ext.sqlExtension] {
 			continue
 		}
 		// Both TimescaleDB editions create the SQL extension timescaledb, so on
@@ -803,6 +1019,18 @@ func ValidateExtensionsNotDisabled(c *controller.Context, custom *components.CNP
 			return fmt.Errorf("%sextensions.%s cannot be disabled once enabled", Destructive, ext.field)
 		}
 	}
+	if custom == nil || custom.Extensions == nil {
+		return nil
+	}
+	for _, installed := range db.Spec.Extensions {
+		if slices.ContainsFunc(custom.Extensions.Custom, func(ext components.CustomExtension) bool { return ext.SQLName == installed.Name }) {
+			continue
+		}
+		if enabledSQL[installed.Name] {
+			continue
+		}
+		return fmt.Errorf("%sextensions.custom.%s cannot be removed once installed", Destructive, installed.Name)
+	}
 	return nil
 }
 
@@ -810,7 +1038,15 @@ func ValidateExtensionsNotDisabled(c *controller.Context, custom *components.CNP
 // enabled extension is still being created, and "" when none is.
 func ExtensionsWait(c *controller.Context, custom *components.CNPGCustomSpec) string {
 	created := createdExtensions(custom)
-	if len(created) == 0 {
+	var customSQLNames []string
+	if custom != nil && custom.Extensions != nil {
+		for _, ext := range custom.Extensions.Custom {
+			if ext.SQLName != "" {
+				customSQLNames = append(customSQLNames, ext.SQLName)
+			}
+		}
+	}
+	if len(created) == 0 && len(customSQLNames) == 0 {
 		return ""
 	}
 
@@ -831,9 +1067,18 @@ func ExtensionsWait(c *controller.Context, custom *components.CNPGCustomSpec) st
 	}
 
 	for _, ext := range created {
+		for _, sql := range ext.createdSQL() {
+			for _, status := range db.Status.Extensions {
+				if status.Name == sql.name && !status.Applied {
+					return cmp.Or(status.Message, fmt.Sprintf("Waiting for extension %s to be created", sql.name))
+				}
+			}
+		}
+	}
+	for _, name := range customSQLNames {
 		for _, status := range db.Status.Extensions {
-			if status.Name == ext.sqlExtension && !status.Applied {
-				return cmp.Or(status.Message, fmt.Sprintf("Waiting for extension %s to be created", ext.sqlExtension))
+			if status.Name == name && !status.Applied {
+				return cmp.Or(status.Message, fmt.Sprintf("Waiting for extension %s to be created", name))
 			}
 		}
 	}
