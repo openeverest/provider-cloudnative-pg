@@ -147,13 +147,15 @@ extensionCatalog:
   # -- Entries per PostgreSQL major. `image` is required by CloudNativePG but
   # unused: the provider picks the PostgreSQL image from the Instance version.
   # Extension entries are CloudNativePG ExtensionConfigurations plus
-  # `source`, the repository that supplies the image, `supportLevel` (currently
-  # `managed` for all first-class entries), and `sqlVersion`, the CREATE
-  # EXTENSION version (empty for the image default),
+  # `source`, the repository that supplies the image, `supportLevel` (`managed`
+  # for first-class extensions, `available` for catalog-only entries), and
+  # `sqlVersion`, the CREATE EXTENSION version (empty for the image default),
   # and optionally `minVersion` (inclusive) / `maxVersion` (exclusive), the
   # PostgreSQL releases (major.minor) a build runs on, and `extension`, the
   # extension an entry provides when its name differs (e.g. pg-cron-pre-18-7).
   # Exactly one entry must cover each version an extension is enabled on.
+  # Available entries are included for catalog completeness; they are not
+  # exposed by provider controls until their semantic contract is managed.
   images:
     # Trixie builds from the upstream catalog
     # image-catalogs-extensions/catalog-minimal-trixie.yaml in
@@ -487,6 +489,468 @@ extensionCatalog:
           sqlVersion: "1"
           image:
             reference: ghcr.io/cnpg-extensions/toastinfo:1.7-202612020607-18-trixie@sha256:239751f63dafe6f1b0ad3f2bdd9f7a73c324fe801764df85a13aa061539ae292
+
+        - name: credcheck
+          image:
+            reference: ghcr.io/cnpg-extensions/credcheck:6.0-202612012140-18-trixie@sha256:81639c04784e76e3caa5079c71e33b8ad33f7bd047fee9f6238325ba914319cc
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: db2fce
+          image:
+            reference: ghcr.io/cnpg-extensions/db2fce:0.0.17-202611121823-18-trixie@sha256:b06475c6928d26ff233e661e5a91961fba618aa354f4c72cde957ef7c8fda27f
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: decoderbufs
+          image:
+            reference: ghcr.io/cnpg-extensions/decoderbufs:3.7.0-202611122323-18-trixie@sha256:6826a4eb3e15e3481d0f59b267e432adee9d48e6c39e3a45b88cc7152116eb9c
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: documentdb
+          image:
+            reference: ghcr.io/cnpg-extensions/documentdb:1.2-202611222314-18-trixie@sha256:4021b494d500e5e39763fd870b80666b1e0fecb547a2903ca749facb37c67c6f
+          ld_library_path:
+            - lib
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: h3
+          image:
+            reference: ghcr.io/cnpg-extensions/h3:4.2.3-202612020035-18-trixie@sha256:efdeb64e513e498c0bd5c670c382f66bb515edb707fe86683a1eb8ffba14619d
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: http
+          image:
+            reference: ghcr.io/cnpg-extensions/http:1.7.2-202612020033-18-trixie@sha256:646e5413ca16949ffcb2ae916384768370a9e9ec80b387bc8348556fef5f7da7
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: icu-ext
+          image:
+            reference: ghcr.io/cnpg-extensions/icu-ext:1.11.0-202612020034-18-trixie@sha256:13d348d682660c27134c6b9bf4f03c391f70c97904561225770b933b68a69547
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: jsquery
+          image:
+            reference: ghcr.io/cnpg-extensions/jsquery:1.2-202612022217-18-trixie@sha256:3329728107f6056aa5eda8f57826447f9fd278b20c35785b3ceb7fe0af61933a
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: mimeo
+          image:
+            reference: ghcr.io/cnpg-extensions/mimeo:1.5.1-202612020032-18-trixie@sha256:e69e85e2fc953f55dfa8c106f33b1bc2f0e1898e1f8841a7c253f9af1b88b0aa
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: mobilitydb
+          image:
+            reference: ghcr.io/cnpg-extensions/mobilitydb:1.3.2-202612040414-18-trixie@sha256:f8f3f513ccc6e0ab16cd48d0bc190a90ea63ef53437e5e16a885fd15b3dbbbf2
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: orafce
+          image:
+            reference: ghcr.io/cnpg-extensions/orafce:4.17.3-202612020035-18-trixie@sha256:65c4cdfbcf80237d1e296cc37b86e30909999f8f95a841ef690e69b1c2db1345
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: periods
+          image:
+            reference: ghcr.io/cnpg-extensions/periods:1.2.3-202611100018-18-trixie@sha256:a03ffda4dc65d99564fdb663899adb92be1bfe3a2b74073f40b50e831060e976
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-background
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-background:2.0.5-202612020035-18-trixie@sha256:97298ec28e16a05a1c9ea01ec990235cb686bbea892c546a960f844b7b884ab7
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-crash
+          image:
+            reference: ghcr.io/cloudnative-pg/pg-crash:0.3-202611301201-18-trixie@sha256:b48ee6aca74d976feafe19bc029b7872feb64bda4d1cfbaa24d67d120ffe0bb3
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-durable
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-durable:0.2.9-202611160102-18-trixie@sha256:54b26babaa193eaf4e85f9e4d397b915c03d78a0fd684bf7b15a169f96c334b5
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-graphql
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-graphql:1.6.3-202611160102-18-trixie@sha256:dcec4f85bbe34e0619dd52f967b13235c8ba72e8c92904da9be145ac5129d68c
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-gvm
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-gvm:22.6.18-202611241603-18-trixie@sha256:0382703578e12934318929e77ef188e938a5558db01cb42b972e067ed03d8aa3
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-hint-plan
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-hint-plan:1.8.1-202612020156-18-trixie@sha256:3e696dc35fb156a5f3f96a450014fa6dcad8bcf1c7c595c4b6d0146cb895bd2e
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-parquet
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-parquet:0.6.2-202611252211-18-trixie@sha256:ecf99a84094cf39488e46cbfeeeb720c0518c626bc9cece65a22e696ed0b351d
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-permissions
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-permissions:1.6-202611251234-18-trixie@sha256:4ba8f31784bfc4e702cf3a64056c7c4a0f47ad6fe43da8fa506069d12f08c8fb
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-pwhash
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-pwhash:1.0-202612020156-18-trixie@sha256:3e79cd279e5640dc245a86e79b2cbafc3ecff1fadacebb06d1e5fff01aef99f2
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-qualstats
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-qualstats:2.1.4-202612020156-18-trixie@sha256:4029006cce755cde8d23be1fd1ecf521bf37d90c8c239026638fdeefce6d3038
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-rage-terminator
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-rage-terminator:0.1.7-202611271214-18-trixie@sha256:75aadff524d8c971fa8517955ab4346751d3928c3b0f06dc576fd7896bbaa40c
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-rewrite
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-rewrite:2.2-202612020156-18-trixie@sha256:d958c4a563e7704667f960ec12102b31506d9c417cb4c60c2a19f6ee29637705
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-rrule
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-rrule:0.3.0-202611241630-18-trixie@sha256:302cb3eef6477454368dedcbaf75218d4fb892a36cf42165ed34a7f46309e8a3
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-search
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-search:0.27.1-202611250341-18-trixie@sha256:9ba48b7598592ac0b9247b3b79ed2efe242b600835d3fafb6a6be59583b97151
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-session-jwt
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-session-jwt:0.5.0-202611160102-18-trixie@sha256:6cc79fc6087f142106e314fef0cf00dda63a292f4c043da35ad7b6453e415dde
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-similarity
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-similarity:1.0-202611131700-18-trixie@sha256:047f0c6dd84fcd15cfa2c97dba1c7cfb7863277b3953c02235d1e8ed28984a31
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-squeeze
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-squeeze:1.9.6-202611250736-18-trixie@sha256:fe5df1b6b2f7197506ae230a6632432511fe95f475b65cde27aa52ac28e5e900
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-stat-kcache
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-stat-kcache:2.3.2-202612020156-18-trixie@sha256:22e09b982ed03fefc1d6e3464122ce96c99e2916cc494ce10b13dfb46aaf89d4
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-stat-log
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-stat-log:0.3-202612020606-18-trixie@sha256:88cf43677c5b2c265ef9fa268d6bb2fd847370c909aa2c47c62d72ebde54b4ce
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-stat-plans
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-stat-plans:2.1.1-202612020156-18-trixie@sha256:7759590bffb019855e710ff305761c3560f29f8d16660e19446131a3b89593c8
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-stat-tcpinfo
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-stat-tcpinfo:1.1-202612020157-18-trixie@sha256:9856f7fa9580424c3d1ac7af27fe000ea052cbfa269606177fbb040dc253bdc0
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-statviz
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-statviz:1.2.1-202612020608-18-trixie@sha256:f25f72c21bbcb60e71f3220b79e7e4dba9bb28740b0e20a26898b3f86f0c2105
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-textsearch
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-textsearch:1.6.0-202612022156-18-trixie@sha256:2c615b9d0d92535e258d5cf612a03cd66b31863be61e7a31acaa6d8900a24869
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-track-settings
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-track-settings:2.1.2-202612020156-18-trixie@sha256:28c42fd8e2986d807244aba47380b492f71c102142ff62f921a4339dcd12c30b
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pg-wait-sampling
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-wait-sampling:1.1.11-202612020326-18-trixie@sha256:9021f34b9ee6298cb5fc38cd125434251bd7e5db1ff22084664f6e4aeb170062
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgaudit
+          image:
+            reference: ghcr.io/cloudnative-pg/pgaudit:18.1-202611301201-18-trixie@sha256:ea7224c45d79d1261c99dddb556fed19e2bcd095e33a3fea95c3defa0df91517
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgextwlist
+          image:
+            reference: ghcr.io/cnpg-extensions/pgextwlist:1.20-202612020242-18-trixie@sha256:b08d812835b08cf09c6933e08dfcf5c671541300d7c56ed6ed8694c26974cbd7
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgfaceting
+          image:
+            reference: ghcr.io/cnpg-extensions/pgfaceting:0.2.0-202612020241-18-trixie@sha256:c3bdb0790b6b473ccad70056f81419ce689905c949e3fd59880d75ebe3d26882
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgfincore
+          image:
+            reference: ghcr.io/cnpg-extensions/pgfincore:1.4.0-202612020242-18-trixie@sha256:43ee8cd412c2be1ac00ace742f2d5c08f7d10f42b9068b0a1da9280031d25a14
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pglinter
+          image:
+            reference: ghcr.io/cnpg-extensions/pglinter:2.0.0-202611160102-18-trixie@sha256:0719c518f322032220fef35d8c3462dfc04ccb9085b3e4300603b6638ec70159
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pglogical
+          image:
+            reference: ghcr.io/cnpg-extensions/pglogical:2.4.8-202612020242-18-trixie@sha256:f2aed6327c304770cfd0f5a5b15e5f6e591df2e649761f64ff7e7734532d126c
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgmemcache
+          image:
+            reference: ghcr.io/cnpg-extensions/pgmemcache:2.3.0-202612020242-18-trixie@sha256:1dec94c8e418acd1080686182c0574cb6af164c00ae3b2c36544a406a134f0d2
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgmp
+          image:
+            reference: ghcr.io/cnpg-extensions/pgmp:1.0.6-202612020242-18-trixie@sha256:b1c30f1cc04d125160ae2191dbf313db01b6ff2755efef9bca8a999fcda77db6
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgnodemx
+          image:
+            reference: ghcr.io/cnpg-extensions/pgnodemx:2.0.1-202611220730-18-trixie@sha256:a265c1f0107e6117ee12263515a27c6fe8e42cf92bfcd7c825bca6e67db5e947
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgpcre
+          image:
+            reference: ghcr.io/cnpg-extensions/pgpcre:0.20190509-202612020242-18-trixie@sha256:9ac3fc4e2d0a98ebafa3d86fa96a645fbc1b22301a0170a9b39302fba398923b
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgq
+          image:
+            reference: ghcr.io/cnpg-extensions/pgq:3.5.2-202611301503-18-trixie@sha256:aa2f407b79ccbc17b0907ac45352e428becebb52bd993d438a0f04f1024f8eaf
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgsentinel
+          image:
+            reference: ghcr.io/cnpg-extensions/pgsentinel:1.5.2-202612020242-18-trixie@sha256:e2f644842fb81a58f85d07093b493c5f432c6d8b9c13dc99073a2a33985fe015
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgsphere
+          image:
+            reference: ghcr.io/cnpg-extensions/pgsphere:1.5.2-202611301543-18-trixie@sha256:1e4cf9928b2c4a0339ce02cc02a9bd69177a8882ff824e18d0b8b0b0f07e4757
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgtt
+          image:
+            reference: ghcr.io/cnpg-extensions/pgtt:4.6-202612020521-18-trixie@sha256:f71ffc46488971ada06f3ba870b6957f31dffd65f1b84b40fa3b5b0acb7857e9
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pgvector
+          image:
+            reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-202611301201-18-trixie@sha256:839782c9574f3a4a637beefeb8a02ae15e2ca5172e28e22ebeed156b3217f3fa
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pldebugger
+          image:
+            reference: ghcr.io/cnpg-extensions/pldebugger:1-1.11-202612021836-18-trixie@sha256:ec3459ee865f572691b42d930cf470743c8e813285046a6e74eef13da3ebb634
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pljs
+          image:
+            reference: ghcr.io/cnpg-extensions/pljs:1.0.5-202611130700-18-trixie@sha256:126fc9c1f70cdbea2b0e1c925b2816c88adbc9776deae9357f832a601c7e57fc
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pllua
+          image:
+            reference: ghcr.io/cnpg-extensions/pllua:1-2.0.12-202612022218-18-trixie@sha256:cf938e3244877248a9ec8e25510f64c9950c8fb66b59a1f394889c964639f0f9
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: plpgsql-check
+          image:
+            reference: ghcr.io/cnpg-extensions/plpgsql-check:2.11.1-202612020648-18-trixie@sha256:1e6114286d1e7d85358d43eb1e3c7200a14b1b8bceba0294ca1e5aaac0f8155a
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: plprofiler
+          image:
+            reference: ghcr.io/cnpg-extensions/plprofiler:4.2.5-202612022217-18-trixie@sha256:7a1905d00f6e029ffd29cf35333bc3a26849a1e4ba33217cbadc6f343b7963f0
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: plproxy
+          image:
+            reference: ghcr.io/cnpg-extensions/plproxy:2.12.0-202612020328-18-trixie@sha256:737cc38dcdc4fae9bacaefe239d28b001ee4638ae492ed5ddfb34daee01d8766
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: plsh
+          image:
+            reference: ghcr.io/cnpg-extensions/plsh:1.20220917-202612020522-18-trixie@sha256:b29ebb5006a4f378954d7f0f0052a15e5835ff098d9896dab6d980857b48cb0c
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pltcl
+          image:
+            reference: ghcr.io/cnpg-extensions/pltcl:18.7-202611241608-18-trixie@sha256:c7fdf3e92d0b64418efc0b538da0f2248d8da64dff39496fc034704bb06fb0d0
+          ld_library_path:
+            - system
+          env:
+            - name: TCL8_6_TM_PATH
+              value: ${image_root}/share/tcl8.6/tcl8
+            - name: TCL_LIBRARY
+              value: ${image_root}/share/tcl8.6
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: pointcloud
+          image:
+            reference: ghcr.io/cnpg-extensions/pointcloud:1.2.5-202612022217-18-trixie@sha256:63bd94a9ac2b99de2fd476750fb603e8a7ddeb3430899f4c55b013f1abc6d400
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: postgresql-anonymizer
+          image:
+            reference: ghcr.io/cnpg-extensions/postgresql-anonymizer:3.3.2-202611241556-18-trixie@sha256:aafc7feecd939b4aff92dba54cfd5306199a545eff60b9ddf5dc7804aa9cc051
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: powa
+          image:
+            reference: ghcr.io/cnpg-extensions/powa:5.3.0-202612020328-18-trixie@sha256:5901b3ae805a6c8091c8a621f2e9eb227645e87f33e5df2587d6fe67f942df6e
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: preprepare
+          image:
+            reference: ghcr.io/cnpg-extensions/preprepare:0.10-202612020705-18-trixie@sha256:7c7a6e8784966e4e98146247aa66206a82a319e73355bc88ac87cea04ebd383f
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: prioritize
+          image:
+            reference: ghcr.io/cnpg-extensions/prioritize:1.0.4-202611100020-18-trixie@sha256:c26cb14337d9fed56019a5eecd720e68813ecb6a4427240fcd916f8e5aa966a1
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: rdkit
+          image:
+            reference: ghcr.io/cnpg-extensions/rdkit:202503.1-202611100021-18-trixie@sha256:d6a45d15f7de5736fbcd6a30cf8f868e8c565052f22044e03734b13f38ee34ea
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: rum
+          image:
+            reference: ghcr.io/cnpg-extensions/rum:1.3.15-202611130708-18-trixie@sha256:824136a3d05767761fd0d53db1bce30921628b10d65f69b1850a1e097476abe4
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: semver
+          image:
+            reference: ghcr.io/cnpg-extensions/semver:0.43.0-202612020328-18-trixie@sha256:b3eb7d7a97e368746a8646172c3d438c2cfd4e62d7d7c38abc6337434576792f
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: set-user
+          image:
+            reference: ghcr.io/cnpg-extensions/set-user:4.3.0-202612020648-18-trixie@sha256:cd99c4ff0b9d18943c7519643b6f564eeec04640bbc907ee6b3c91a7e078a1fd
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: show-plans
+          image:
+            reference: ghcr.io/cnpg-extensions/show-plans:2.1.8-202612020648-18-trixie@sha256:bdee57a40b4f3725f8744f1dfc436d0caeb75cd31889ff84fe204648027a14cb
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
+        - name: tds-fdw
+          image:
+            reference: ghcr.io/cnpg-extensions/tds-fdw:2.0.5-202612022217-18-trixie@sha256:2b17aba3056e302c836517949384238353279ba20738be4d48234674264eb2c6
+          ld_library_path:
+            - system
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          minVersion: "18.7"
 
 # -- Additional environment variables to set on the provider container
 extraEnv: []

@@ -62,7 +62,8 @@ func TestChartExtensionCatalogContract(t *testing.T) {
 		assert.False(t, names[entry.Name], "duplicate catalog entry %q", entry.Name)
 		names[entry.Name] = true
 
-		assert.Equal(t, "managed", entry.SupportLevel, "entry %q support level", entry.Name)
+		assert.Contains(t, []string{"managed", "available"}, entry.SupportLevel,
+			"entry %q support level", entry.Name)
 		switch entry.Source {
 		case "cloudnative-pg/postgres-extensions-containers":
 			assert.True(t, strings.HasPrefix(entry.Image.Reference, "ghcr.io/cloudnative-pg/"),
