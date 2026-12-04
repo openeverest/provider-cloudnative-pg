@@ -206,7 +206,7 @@ extensionCatalog:
           minVersion: "18.7"
           sqlVersion: "3.7.0"
           image:
-            reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202611160937-18-trixie@sha256:36ba894fc359b9ddedc41842a6debbc5a64cee30526d7efd80b09ef3207a43f2
+            reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202611301201-18-trixie@sha256:16a9e7e4ba473a9bffd388617b8eb082860c8292c280256288bfd30ab739dac0
           ld_library_path:
             - system
           env:
@@ -233,9 +233,9 @@ extensionCatalog:
           source: cloudnative-pg/postgres-extensions-containers
           supportLevel: managed
           minVersion: "18.7"
-          sqlVersion: "4.0.2"
+          sqlVersion: "4.0.3"
           image:
-            reference: ghcr.io/cloudnative-pg/pgrouting:4.0.2-202611160937-18-trixie@sha256:6b61e53579d22efbed716921385f8ffefbdd0acca2bebc47483c5da042494605
+            reference: ghcr.io/cloudnative-pg/pgrouting:4.0.3-202611301201-18-trixie@sha256:311c6583556c9182ab293dd7bd1035f0da78e45424458e4a4334d5723cd1aa0f
         - name: pgrouting-pre-18-7
           source: cloudnative-pg/postgres-extensions-containers
           supportLevel: managed
@@ -250,7 +250,7 @@ extensionCatalog:
           minVersion: "18.7"
           sqlVersion: "1.17"
           image:
-            reference: ghcr.io/cloudnative-pg/pg-ivm:1.17-202611160937-18-trixie@sha256:c95b38558f5f614e0354e1a1ec27214f038a66bb956af44c9ff91c4878254eef
+            reference: ghcr.io/cloudnative-pg/pg-ivm:1.17-202611301201-18-trixie@sha256:b85abf8c181161dc2b66d4aea629052090f65846ecb6a69a650e04bfeb7b617d
         - name: pg-ivm-pre-18-7
           source: cloudnative-pg/postgres-extensions-containers
           supportLevel: managed
@@ -264,7 +264,7 @@ extensionCatalog:
           supportLevel: managed
           minVersion: "18.7"
           image:
-            reference: ghcr.io/cloudnative-pg/wal2json:2.7-202611160937-18-trixie@sha256:0f3c609eb2238647c394eb1be5842d3ab039eb431d418249f20eae2ddac804db
+            reference: ghcr.io/cloudnative-pg/wal2json:2.7-202611301201-18-trixie@sha256:733b4ba574440fb0f97d4facae47f6136a7e49ee56621f6db317157a0936c0e2
         - name: wal2json-pre-18-7
           source: cloudnative-pg/postgres-extensions-containers
           supportLevel: managed
