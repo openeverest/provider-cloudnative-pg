@@ -275,6 +275,25 @@ ui:
                         celExpressions:
                           - celExpr: '!(has(original.spec.components.engine.parameters.extensions.firstLastAgg.enabled) && original.spec.components.engine.parameters.extensions.firstLastAgg.enabled) || (has(spec.components.engine.parameters.extensions.firstLastAgg.enabled) && spec.components.engine.parameters.extensions.firstLastAgg.enabled)'
                             message: "First/last aggregates cannot be disabled once enabled"
+                tdigest:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.tdigest.enabled
+                  fieldParams:
+                    label: "t-digest"
+                    helperText: "Approximate quantiles and percentiles. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.tdigest.enabled) && spec.components.engine.parameters.extensions.tdigest.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "t-digest requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.tdigest.enabled) && original.spec.components.engine.parameters.extensions.tdigest.enabled) || (has(spec.components.engine.parameters.extensions.tdigest.enabled) && spec.components.engine.parameters.extensions.tdigest.enabled)'
+                            message: "t-digest cannot be disabled once enabled"
               componentsOrder:
                 - timescaledb
                 - timescaledbCommunity
@@ -282,6 +301,7 @@ ui:
                 - hll
                 - extraWindowFunctions
                 - firstLastAgg
+                - tdigest
           componentsOrder:
             - extensionToggles
         geospatial:
@@ -378,8 +398,28 @@ ui:
                         celExpressions:
                           - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgvector.enabled) && original.spec.components.engine.parameters.extensions.pgvector.enabled) || (has(spec.components.engine.parameters.extensions.pgvector.enabled) && spec.components.engine.parameters.extensions.pgvector.enabled)'
                             message: "pgvector cannot be disabled once enabled"
+                prefix:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.prefix.enabled
+                  fieldParams:
+                    label: "prefix"
+                    helperText: "Prefix ranges and GiST indexing for text lookup. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.prefix.enabled) && spec.components.engine.parameters.extensions.prefix.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "prefix requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.prefix.enabled) && original.spec.components.engine.parameters.extensions.prefix.enabled) || (has(spec.components.engine.parameters.extensions.prefix.enabled) && spec.components.engine.parameters.extensions.prefix.enabled)'
+                            message: "prefix cannot be disabled once enabled"
               componentsOrder:
                 - pgvector
+                - prefix
           componentsOrder:
             - extensionToggles
         dataIntegration:
@@ -404,8 +444,48 @@ ui:
                     celExpressions:
                       - celExpr: '!(has(spec.components.engine.parameters.extensions.wal2json.enabled) && spec.components.engine.parameters.extensions.wal2json.enabled) || (spec.version >= "18." && spec.version < "19.")'
                         message: "wal2json requires PostgreSQL 18. Select a 18.x database version to enable it."
+                pgjsonschema:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.pgjsonschema.enabled
+                  fieldParams:
+                    label: "pg_jsonschema"
+                    helperText: "JSON Schema validation for json and jsonb. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.pgjsonschema.enabled) && spec.components.engine.parameters.extensions.pgjsonschema.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "pg_jsonschema requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgjsonschema.enabled) && original.spec.components.engine.parameters.extensions.pgjsonschema.enabled) || (has(spec.components.engine.parameters.extensions.pgjsonschema.enabled) && spec.components.engine.parameters.extensions.pgjsonschema.enabled)'
+                            message: "pg_jsonschema cannot be disabled once enabled"
+                pgcsv:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.pgcsv.enabled
+                  fieldParams:
+                    label: "pg_csv"
+                    helperText: "Parse and generate CSV data in SQL. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.pgcsv.enabled) && spec.components.engine.parameters.extensions.pgcsv.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "pg_csv requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgcsv.enabled) && original.spec.components.engine.parameters.extensions.pgcsv.enabled) || (has(spec.components.engine.parameters.extensions.pgcsv.enabled) && spec.components.engine.parameters.extensions.pgcsv.enabled)'
+                            message: "pg_csv cannot be disabled once enabled"
               componentsOrder:
                 - wal2json
+                - pgjsonschema
+                - pgcsv
           componentsOrder:
             - extensionToggles
         schedulingMaintenance:
@@ -520,9 +600,49 @@ ui:
                         celExpressions:
                           - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgdirtyread.enabled) && original.spec.components.engine.parameters.extensions.pgdirtyread.enabled) || (has(spec.components.engine.parameters.extensions.pgdirtyread.enabled) && spec.components.engine.parameters.extensions.pgdirtyread.enabled)'
                             message: "pg_dirtyread cannot be disabled once enabled"
+                tablelog:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.tablelog.enabled
+                  fieldParams:
+                    label: "table_log"
+                    helperText: "Records table changes for later inspection or restoration. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.tablelog.enabled) && spec.components.engine.parameters.extensions.tablelog.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "table_log requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.tablelog.enabled) && original.spec.components.engine.parameters.extensions.tablelog.enabled) || (has(spec.components.engine.parameters.extensions.tablelog.enabled) && spec.components.engine.parameters.extensions.tablelog.enabled)'
+                            message: "table_log cannot be disabled once enabled"
+                toastinfo:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.toastinfo.enabled
+                  fieldParams:
+                    label: "toastinfo"
+                    helperText: "Inspect inline, compressed and out-of-line TOAST storage. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.toastinfo.enabled) && spec.components.engine.parameters.extensions.toastinfo.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "toastinfo requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.toastinfo.enabled) && original.spec.components.engine.parameters.extensions.toastinfo.enabled) || (has(spec.components.engine.parameters.extensions.toastinfo.enabled) && spec.components.engine.parameters.extensions.toastinfo.enabled)'
+                            message: "toastinfo cannot be disabled once enabled"
               componentsOrder:
                 - pgtap
                 - pgdirtyread
+                - tablelog
+                - toastinfo
           componentsOrder:
             - extensionToggles
         graphMaterializedViews:
@@ -622,12 +742,132 @@ ui:
                         celExpressions:
                           - celExpr: '!(has(original.spec.components.engine.parameters.extensions.roaringbitmap.enabled) && original.spec.components.engine.parameters.extensions.roaringbitmap.enabled) || (has(spec.components.engine.parameters.extensions.roaringbitmap.enabled) && spec.components.engine.parameters.extensions.roaringbitmap.enabled)'
                             message: "Roaring bitmap cannot be disabled once enabled"
+                asn1oid:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.asn1oid.enabled
+                  fieldParams:
+                    label: "asn1oid"
+                    helperText: "ASN.1 object identifier type. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.asn1oid.enabled) && spec.components.engine.parameters.extensions.asn1oid.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "asn1oid requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.asn1oid.enabled) && original.spec.components.engine.parameters.extensions.asn1oid.enabled) || (has(spec.components.engine.parameters.extensions.asn1oid.enabled) && spec.components.engine.parameters.extensions.asn1oid.enabled)'
+                            message: "asn1oid cannot be disabled once enabled"
+                debversion:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.debversion.enabled
+                  fieldParams:
+                    label: "debversion"
+                    helperText: "Debian package version type. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.debversion.enabled) && spec.components.engine.parameters.extensions.debversion.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "debversion requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.debversion.enabled) && original.spec.components.engine.parameters.extensions.debversion.enabled) || (has(spec.components.engine.parameters.extensions.debversion.enabled) && spec.components.engine.parameters.extensions.debversion.enabled)'
+                            message: "debversion cannot be disabled once enabled"
+                numeral:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.numeral.enabled
+                  fieldParams:
+                    label: "Numeral"
+                    helperText: "Number words and Roman numeral types. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.numeral.enabled) && spec.components.engine.parameters.extensions.numeral.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "Numeral requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.numeral.enabled) && original.spec.components.engine.parameters.extensions.numeral.enabled) || (has(spec.components.engine.parameters.extensions.numeral.enabled) && spec.components.engine.parameters.extensions.numeral.enabled)'
+                            message: "Numeral cannot be disabled once enabled"
+                rational:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.rational.enabled
+                  fieldParams:
+                    label: "Rational"
+                    helperText: "Exact integer-fraction arithmetic. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.rational.enabled) && spec.components.engine.parameters.extensions.rational.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "Rational requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.rational.enabled) && original.spec.components.engine.parameters.extensions.rational.enabled) || (has(spec.components.engine.parameters.extensions.rational.enabled) && spec.components.engine.parameters.extensions.rational.enabled)'
+                            message: "Rational cannot be disabled once enabled"
+                timestamp9:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.timestamp9.enabled
+                  fieldParams:
+                    label: "timestamp9"
+                    helperText: "Nanosecond-precision timestamp values. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.timestamp9.enabled) && spec.components.engine.parameters.extensions.timestamp9.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "timestamp9 requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.timestamp9.enabled) && original.spec.components.engine.parameters.extensions.timestamp9.enabled) || (has(spec.components.engine.parameters.extensions.timestamp9.enabled) && spec.components.engine.parameters.extensions.timestamp9.enabled)'
+                            message: "timestamp9 cannot be disabled once enabled"
+                unit:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.unit.enabled
+                  fieldParams:
+                    label: "SI unit"
+                    helperText: "SI unit values, conversions and arithmetic. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.unit.enabled) && spec.components.engine.parameters.extensions.unit.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "SI unit requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.unit.enabled) && original.spec.components.engine.parameters.extensions.unit.enabled) || (has(spec.components.engine.parameters.extensions.unit.enabled) && spec.components.engine.parameters.extensions.unit.enabled)'
+                            message: "SI unit cannot be disabled once enabled"
               componentsOrder:
                 - pgivm
                 - age
                 - pguuidv7
                 - ip4r
                 - roaringbitmap
+                - asn1oid
+                - debversion
+                - numeral
+                - rational
+                - timestamp9
+                - unit
           componentsOrder:
             - extensionToggles
       componentsOrder:

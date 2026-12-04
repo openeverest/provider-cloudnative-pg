@@ -69,7 +69,9 @@ The rendered catalog also records the image `source` and `supportLevel` in
 `source.extensions.openeverest.io/<major>.<name>` and
 `support-level.extensions.openeverest.io/<major>.<name>` annotations. These are provider
 inventory metadata; CloudNativePG ignores them. Current shipped entries are `managed`, while
-the source identifies the repository responsible for the image.
+the source identifies the repository responsible for the image. The full cnpg-extensions
+inventory is also present with support level `available`; available entries are not exposed as
+provider controls until OpenEverest defines and tests their extension semantics.
 
 PostgreSQL minor releases can break the extension ABI (18.7 did), so one extension can have
 several builds per major. Give each one a `minVersion` (inclusive) and/or `maxVersion` (exclusive)
@@ -120,6 +122,18 @@ Upstream documentation for using each extension (not how this provider enables i
 - [pgTAP](https://pgtap.org/)
 - [pg_dirtyread](https://github.com/df7cb/pg_dirtyread)
 - [Q3C](https://github.com/segasai/q3c)
+- [asn1oid](https://github.com/df7cb/pgsql-asn1oid)
+- [debversion](https://salsa.debian.org/postgresql/postgresql-debversion)
+- [Numeral](https://github.com/df7cb/postgresql-numeral)
+- [Rational](https://github.com/begriffs/pg_rational)
+- [t-digest](https://github.com/tvondra/tdigest)
+- [timestamp9](https://github.com/optiver/timestamp9)
+- [unit](https://github.com/df7cb/postgresql-unit)
+- [table_log](https://github.com/df7cb/table_log)
+- [pg_jsonschema](https://github.com/supabase/pg_jsonschema)
+- [pg_csv](https://github.com/PostgREST/pg_csv/)
+- [prefix](https://github.com/dimitri/prefix)
+- [toastinfo](https://github.com/df7cb/toastinfo)
 
 Extensions that are created in the database (everything but pgAudit and wal2json) cannot be
 disabled: dropping them would fail or destroy data, so the provider rejects it.

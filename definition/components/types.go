@@ -243,6 +243,36 @@ type ExtensionsSpec struct {
 	// Q3C provides spherical coordinate indexes for sky-survey data. Requires
 	// PostgreSQL 18.7+. Cannot be turned off once enabled.
 	Q3C *ExtensionToggle `json:"q3c,omitempty"`
+
+	// ASN1OID adds an ASN.1 object identifier type. Requires PostgreSQL 18.7+.
+	ASN1OID *ExtensionToggle `json:"asn1oid,omitempty"`
+
+	// DebVersion adds Debian package version values. Requires PostgreSQL 18.7+.
+	DebVersion *ExtensionToggle `json:"debversion,omitempty"`
+
+	// Numeral adds word and Roman numeral types. Requires PostgreSQL 18.7+.
+	Numeral *ExtensionToggle `json:"numeral,omitempty"`
+
+	// Rational adds exact rational-number values. Requires PostgreSQL 18.7+.
+	Rational *ExtensionToggle `json:"rational,omitempty"`
+
+	// TDigest provides approximate quantile aggregates. Requires PostgreSQL 18.7+.
+	TDigest *ExtensionToggle `json:"tdigest,omitempty"`
+
+	// Timestamp9 provides nanosecond timestamp values. Requires PostgreSQL 18.7+.
+	Timestamp9 *ExtensionToggle `json:"timestamp9,omitempty"`
+
+	// Unit provides SI units and conversions. Requires PostgreSQL 18.7+.
+	Unit *ExtensionToggle `json:"unit,omitempty"`
+
+	// TableLog records table changes for point-in-time inspection. Requires
+	// PostgreSQL 18.7+.
+	TableLog *ExtensionToggle `json:"tablelog,omitempty"`
+
+	PgJSONSchema *ExtensionToggle `json:"pgjsonschema,omitempty"`
+	PgCSV        *ExtensionToggle `json:"pgcsv,omitempty"`
+	Prefix       *ExtensionToggle `json:"prefix,omitempty"`
+	ToastInfo    *ExtensionToggle `json:"toastinfo,omitempty"`
 }
 
 // ExtensionToggle switches a first-class extension on.

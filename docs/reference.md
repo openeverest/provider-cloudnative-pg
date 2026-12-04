@@ -1491,6 +1491,32 @@ ag_catalog. Can only be enabled at creation; cannot be turned off.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.asn1oid`
+
+`object`
+
+ASN1OID adds an ASN.1 object identifier type. Requires PostgreSQL 18.7+.
+
+#### `extensions.asn1oid.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.debversion`
+
+`object`
+
+DebVersion adds Debian package version values. Requires PostgreSQL 18.7+.
+
+#### `extensions.debversion.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.extraWindowFunctions`
 
 `object`
@@ -1561,6 +1587,19 @@ Cannot be turned off once enabled.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.numeral`
+
+`object`
+
+Numeral adds word and Roman numeral types. Requires PostgreSQL 18.7+.
+
+#### `extensions.numeral.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.pgStatStatements`
 
 `object`
@@ -1612,6 +1651,19 @@ enabled at creation; cannot be turned off.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.pgcsv`
+
+`object`
+
+ExtensionToggle switches a first-class extension on.
+
+#### `extensions.pgcsv.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.pgdirtyread`
 
 `object`
@@ -1653,6 +1705,19 @@ PgIVM (image volume) preloads pg_ivm and runs CREATE EXTENSION pg_ivm in the
 application database. Cannot be turned off once enabled.
 
 #### `extensions.pgivm.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.pgjsonschema`
+
+`object`
+
+ExtensionToggle switches a first-class extension on.
+
+#### `extensions.pgjsonschema.enabled`
 
 `boolean` · required
 
@@ -1765,6 +1830,19 @@ database. Cannot be turned off once enabled.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.prefix`
+
+`object`
+
+ExtensionToggle switches a first-class extension on.
+
+#### `extensions.prefix.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.q3c`
 
 `object`
@@ -1779,6 +1857,19 @@ PostgreSQL 18.7+. Cannot be turned off once enabled.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.rational`
+
+`object`
+
+Rational adds exact rational-number values. Requires PostgreSQL 18.7+.
+
+#### `extensions.rational.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.roaringbitmap`
 
 `object`
@@ -1787,6 +1878,33 @@ RoaringBitmap provides compressed integer sets. Requires PostgreSQL
 18.7+. Cannot be turned off once enabled.
 
 #### `extensions.roaringbitmap.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.tablelog`
+
+`object`
+
+TableLog records table changes for point-in-time inspection. Requires
+PostgreSQL 18.7+.
+
+#### `extensions.tablelog.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.tdigest`
+
+`object`
+
+TDigest provides approximate quantile aggregates. Requires PostgreSQL 18.7+.
+
+#### `extensions.tdigest.enabled`
 
 `boolean` · required
 
@@ -1820,6 +1938,45 @@ matched to the database version); cannot be combined with timescaledb. Can
 only be enabled at creation; cannot be turned off.
 
 #### `extensions.timescaledbCommunity.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.timestamp9`
+
+`object`
+
+Timestamp9 provides nanosecond timestamp values. Requires PostgreSQL 18.7+.
+
+#### `extensions.timestamp9.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.toastinfo`
+
+`object`
+
+ExtensionToggle switches a first-class extension on.
+
+#### `extensions.toastinfo.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.unit`
+
+`object`
+
+Unit provides SI units and conversions. Requires PostgreSQL 18.7+.
+
+#### `extensions.unit.enabled`
 
 `boolean` · required
 
