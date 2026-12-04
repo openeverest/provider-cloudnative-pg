@@ -44,19 +44,27 @@ Detailed provider guides. Overview, compatibility, capability tables, installati
 
 ## Extensions
 
-First-class toggles under `spec.components.engine.parameters.extensions.<name>.enabled`. The
-provider runs `CREATE EXTENSION` for each enabled one in the application database through a
-single CNPG [`Database`](https://cloudnative-pg.io/docs/current/declarative_database_management/) resource (`<instance>-extensions`). Extensions not in the `standard`
+The provider exposes a broad set of first-class extensions with toggles under
+`spec.components.engine.parameters.extensions.<name>.enabled`; these are available from the
+UI and through the `Instance` API. GitOps users can also mount any compatible image-volume
+extension from the configured catalog or a direct OCI image through
+`spec.components.engine.parameters.extensions.custom`. See the examples below.
+
+The provider runs `CREATE EXTENSION` for each SQL extension in the application database through
+a single CNPG [`Database`](https://cloudnative-pg.io/docs/current/declarative_database_management/)
+resource (`<instance>-extensions`). Extensions not in the `standard`
 operand images are mounted as image volumes: these need PostgreSQL **18** and Kubernetes
 [ImageVolume](https://kubernetes.io/docs/concepts/storage/volumes/#image) (1.35+, or 1.33/1.34 + feature gate), and adding one restarts the instances. See also CloudNativePG
 [ImageVolume extensions](https://cloudnative-pg.io/docs/current/imagevolume_extensions/).
 
 The image-volume images come from a CloudNativePG
 [`ClusterImageCatalog`](https://cloudnative-pg.io/docs/current/image_catalog/) that the chart renders
-from `extensionCatalog` in its values (default: the official CloudNativePG
-[trixie operand images](https://cloudnative-pg.io/docs/current/container_images/) plus
-AGE, TimescaleDB Community, pg_cron, pg_repack and pg_partman from
-[solanicaio/postgresql-extensions](https://github.com/solanicaio/postgresql-extensions)). The provider copies the
+from `extensionCatalog` in its values. The provider-owned default catalog combines
+managed first-class extensions with the PostgreSQL 18 entries from the official CloudNativePG
+[`cnpg-extensions`](https://github.com/cloudnative-pg/artifacts/tree/main/image-catalogs-extensions)
+catalog and ABI-specific builds maintained in
+[`solanicaio/postgresql-extensions`](https://github.com/solanicaio/postgresql-extensions).
+The provider copies the
 catalog entry of each enabled extension (image,
 paths, env) into the Cluster and passes the `sqlVersion` value to
 [`CREATE EXTENSION`](https://www.postgresql.org/docs/current/sql-createextension.html), so admins
@@ -73,7 +81,7 @@ the source identifies the repository responsible for the image. The full cnpg-ex
 inventory is also present with support level `available`; available entries are not exposed as
 provider controls until OpenEverest defines and tests their extension semantics.
 
-GitOps users can opt into a catalog entry without waiting for a first-class toggle:
+GitOps users can opt into a catalog-only entry without waiting for a first-class toggle:
 
 ```yaml
 parameters:
@@ -101,8 +109,9 @@ parameters:
           - company_extension
 ```
 
-Custom image-volume extensions require PostgreSQL 18 and ImageVolume support. They are not
-rendered in the UI. A custom extension with `preloadLibraries` can only be added at instance
+Custom image-volume extensions require PostgreSQL 18 and ImageVolume support. They are
+API/GitOps primitives and are not rendered in the UI. A custom extension with
+`preloadLibraries` can only be added at instance
 creation, and an installed SQL extension cannot be removed.
 
 PostgreSQL minor releases can break the extension ABI (18.7 did), so one extension can have
