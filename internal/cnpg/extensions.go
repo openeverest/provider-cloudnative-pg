@@ -290,6 +290,34 @@ var firstClassExtensions = []extension{
 		sqlExtension:       "q3c",
 		minPostgresVersion: "18.7",
 	},
+	{
+		field:              "asn1oid",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.ASN1OID },
+		catalogEntry:       "asn1oid",
+		sqlExtension:       "asn1oid",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "debversion",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.DebVersion },
+		catalogEntry:       "debversion",
+		sqlExtension:       "debversion",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "numeral",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.Numeral },
+		catalogEntry:       "numeral",
+		sqlExtension:       "numeral",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "rational",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.Rational },
+		catalogEntry:       "rational",
+		sqlExtension:       "pg_rational",
+		minPostgresVersion: "18.7",
+	},
 }
 
 // partmanSchema is the schema pg_partman is created in, as upstream recommends.

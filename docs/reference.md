@@ -1491,6 +1491,32 @@ ag_catalog. Can only be enabled at creation; cannot be turned off.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.asn1oid`
+
+`object`
+
+ASN1OID adds an ASN.1 object identifier type. Requires PostgreSQL 18.7+.
+
+#### `extensions.asn1oid.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.debversion`
+
+`object`
+
+DebVersion adds Debian package version values. Requires PostgreSQL 18.7+.
+
+#### `extensions.debversion.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.extraWindowFunctions`
 
 `object`
@@ -1555,6 +1581,19 @@ IP4R provides IPv4 and IPv6 range types. Requires PostgreSQL 18.7+.
 Cannot be turned off once enabled.
 
 #### `extensions.ip4r.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.numeral`
+
+`object`
+
+Numeral adds word and Roman numeral types. Requires PostgreSQL 18.7+.
+
+#### `extensions.numeral.enabled`
 
 `boolean` · required
 
@@ -1773,6 +1812,19 @@ Q3C provides spherical coordinate indexes for sky-survey data. Requires
 PostgreSQL 18.7+. Cannot be turned off once enabled.
 
 #### `extensions.q3c.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.rational`
+
+`object`
+
+Rational adds exact rational-number values. Requires PostgreSQL 18.7+.
+
+#### `extensions.rational.enabled`
 
 `boolean` · required
 
