@@ -43,6 +43,30 @@ spec:
             enabled: true
           q3c:
             enabled: true
+          asn1oid:
+            enabled: true
+          debversion:
+            enabled: true
+          numeral:
+            enabled: true
+          rational:
+            enabled: true
+          tdigest:
+            enabled: true
+          timestamp9:
+            enabled: true
+          unit:
+            enabled: true
+          tablelog:
+            enabled: true
+          pgjsonschema:
+            enabled: true
+          pgcsv:
+            enabled: true
+          prefix:
+            enabled: true
+          toastinfo:
+            enabled: true
         postgresql:
           parameters:
             # Well below the memory limit: DuckDB's default is 4 GB per connection.

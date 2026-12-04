@@ -57,3 +57,17 @@ spec:
               [ "$(q "SELECT pgtap_version() IS NOT NULL")" = "t" ]
               [ "$(q "SELECT extversion FROM pg_extension WHERE extname = 'pg_dirtyread'")" = "2" ]
               [ "$(q "SELECT q3c_dist(0, 0, 1, 0) > 0")" = "t" ]
+              [ "$(q "SELECT '2.16.840.1.101.3.4.2.1'::asn1oid::text = '2.16.840.1.101.3.4.2.1'")" = "t" ]
+              [ "$(q "SELECT '1.2'::debversion < '1.10'::debversion")" = "t" ]
+              [ "$(q "SELECT ('40'::numeral + '2'::numeral) = '42'::numeral")" = "t" ]
+              [ "$(q "SELECT '1/2'::rational + '1/3'::rational = '5/6'::rational")" = "t" ]
+              [ "$(q "SELECT tdigest_percentile(id::float8, 100, 0.5::float8) BETWEEN 45 AND 55 FROM generate_series(1, 100) AS s(id)")" = "t" ]
+              [ "$(q "SELECT '2026-09-29 00:00:00.000000001'::timestamp9 < '2026-09-29 00:00:00.000000002'::timestamp9")" = "t" ]
+              [ "$(q "SELECT '1 m'::unit = '100 cm'::unit")" = "t" ]
+              [ "$(q "SELECT extversion FROM pg_extension WHERE extname = 'table_log'")" = "0.6.1" ]
+              [ "$(q "SELECT json_matches_schema('{\"type\":\"integer\"}'::json, '42'::json)")" = "t" ]
+              [ "$(q "SELECT csv_agg(sample) IS NOT NULL FROM (VALUES (1, 'hello'), (2, 'world')) AS sample(id, label)")" = "t" ]
+              [ "$(q "SELECT prefix_range('foo') @> prefix_range('foobar')")" = "t" ]
+              q "CREATE TABLE toast_probe (value text)"
+              q "INSERT INTO toast_probe VALUES (repeat('x', 10000))"
+              [ "$(q "SELECT pg_toastinfo(value) IS NOT NULL FROM toast_probe")" = "t" ]
