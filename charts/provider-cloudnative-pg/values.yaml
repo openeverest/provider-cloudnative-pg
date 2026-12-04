@@ -288,12 +288,12 @@ extensionCatalog:
           image:
             reference: ghcr.io/solanicaio/age:1.8.0-202610141050-18-trixie@sha256:2fb13aed71690dc127fb8ecb0eb1145c2acf8d4fe8fe25467818f484570f3601
         - name: pg-cron
-          source: solanicaio/postgresql-extensions
+          source: cnpg-extensions/postgres-extensions-containers
           supportLevel: managed
           minVersion: "18.7"
           sqlVersion: "1.6"
           image:
-            reference: ghcr.io/solanicaio/pg-cron:1.6.8-202611161250-18-trixie@sha256:8c41e15a135dae0c9dd1ff08d675d598b365af859995cbf38b52ea8bcbf38b0a
+            reference: ghcr.io/cnpg-extensions/pg-cron:1.6.8-202612012126-18-trixie@sha256:2bcf8e8c2c3a88ac200ab3207970fa6c3d1f39d3d8023115e02a88ec233476c0
         - name: pg-cron-pre-18-7
           source: solanicaio/postgresql-extensions
           supportLevel: managed
@@ -318,19 +318,21 @@ extensionCatalog:
           image:
             reference: ghcr.io/solanicaio/pg-repack:1.5.3-202611071500-18-trixie@sha256:40c3ab6c3497e7db91211be9c63a2a66ecb4f4431ebc08acb72268cc5c861872
         - name: pg-partman
-          source: solanicaio/postgresql-extensions
+          source: cnpg-extensions/postgres-extensions-containers
           supportLevel: managed
           minVersion: "18.7"
-          sqlVersion: "5.5.0"
+          sqlVersion: "5.5.1"
           image:
-            reference: ghcr.io/solanicaio/pg-partman:5.5.0-202611171122-18-trixie@sha256:aec9d402493fb6cd0cbb21e5ef4db3ae9ada6862a49c49b9d2fb0fbf4720aa80
+            reference: ghcr.io/cnpg-extensions/pg-partman:5.5.1-202611250354-18-trixie@sha256:3ecf488d2921c2171c1e3f9793c7610ae3aa33a5fffc70e858348f229323faf2
         - name: pg-duckdb
-          source: solanicaio/postgresql-extensions
+          source: cnpg-extensions/postgres-extensions-containers
           supportLevel: managed
           minVersion: "18.7"
           sqlVersion: "1.2.2"
           image:
-            reference: ghcr.io/solanicaio/pg-duckdb-testing:1.2.2-202612010518-18.7-trixie@sha256:77fffeadb356a94fa4c25c10f136c85f513ad41b9ca0105f2b193bd93bf2f598
+            reference: ghcr.io/cnpg-extensions/pg-duckdb:1.2.2-202611241557-18-trixie@sha256:52917d76360c034efe93da5ee3ec10d3ea56a27d40d2885b5a39433bc22d7f08
+          ld_library_path:
+            - system
 
 # -- Additional environment variables to set on the provider container
 extraEnv: []
