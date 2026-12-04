@@ -1491,6 +1491,34 @@ ag_catalog. Can only be enabled at creation; cannot be turned off.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.extraWindowFunctions`
+
+`object`
+
+ExtraWindowFunctions adds window functions that skip null values.
+Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+
+#### `extensions.extraWindowFunctions.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.firstLastAgg`
+
+`object`
+
+FirstLastAgg adds first() and last() ordered aggregates. Requires
+PostgreSQL 18.7+. Cannot be turned off once enabled.
+
+#### `extensions.firstLastAgg.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.hll`
 
 `object`
@@ -1513,6 +1541,20 @@ HypoPG creates hypothetical indexes for EXPLAIN planning. Requires
 PostgreSQL 18.7+. Cannot be turned off once enabled.
 
 #### `extensions.hypopg.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.ip4r`
+
+`object`
+
+IP4R provides IPv4 and IPv6 range types. Requires PostgreSQL 18.7+.
+Cannot be turned off once enabled.
+
+#### `extensions.ip4r.enabled`
 
 `boolean` · required
 
@@ -1689,6 +1731,20 @@ PostGIS (image volume) runs CREATE EXTENSION postgis in the application
 database. Cannot be turned off once enabled.
 
 #### `extensions.postgis.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.roaringbitmap`
+
+`object`
+
+RoaringBitmap provides compressed integer sets. Requires PostgreSQL
+18.7+. Cannot be turned off once enabled.
+
+#### `extensions.roaringbitmap.enabled`
 
 `boolean` · required
 

@@ -237,11 +237,51 @@ ui:
                         celExpressions:
                           - celExpr: '!(has(original.spec.components.engine.parameters.extensions.hll.enabled) && original.spec.components.engine.parameters.extensions.hll.enabled) || (has(spec.components.engine.parameters.extensions.hll.enabled) && spec.components.engine.parameters.extensions.hll.enabled)'
                             message: "HLL cannot be disabled once enabled"
+                extraWindowFunctions:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.extraWindowFunctions.enabled
+                  fieldParams:
+                    label: "Extra window functions"
+                    helperText: "Window functions such as lag_ignore_nulls and lead_ignore_nulls. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) && spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "Extra window functions requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) && original.spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) || (has(spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) && spec.components.engine.parameters.extensions.extraWindowFunctions.enabled)'
+                            message: "Extra window functions cannot be disabled once enabled"
+                firstLastAgg:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.firstLastAgg.enabled
+                  fieldParams:
+                    label: "First/last aggregates"
+                    helperText: "Ordered first() and last() aggregate functions. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.firstLastAgg.enabled) && spec.components.engine.parameters.extensions.firstLastAgg.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "First/last aggregates requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.firstLastAgg.enabled) && original.spec.components.engine.parameters.extensions.firstLastAgg.enabled) || (has(spec.components.engine.parameters.extensions.firstLastAgg.enabled) && spec.components.engine.parameters.extensions.firstLastAgg.enabled)'
+                            message: "First/last aggregates cannot be disabled once enabled"
               componentsOrder:
                 - timescaledb
                 - timescaledbCommunity
                 - pgduckdb
                 - hll
+                - extraWindowFunctions
+                - firstLastAgg
           componentsOrder:
             - extensionToggles
         geospatial:
@@ -473,10 +513,50 @@ ui:
                         celExpressions:
                           - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pguuidv7.enabled) && original.spec.components.engine.parameters.extensions.pguuidv7.enabled) || (has(spec.components.engine.parameters.extensions.pguuidv7.enabled) && spec.components.engine.parameters.extensions.pguuidv7.enabled)'
                             message: "pg_uuidv7 cannot be disabled once enabled"
+                ip4r:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.ip4r.enabled
+                  fieldParams:
+                    label: "ip4r"
+                    helperText: "IPv4 and IPv6 address/range types with index support. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.ip4r.enabled) && spec.components.engine.parameters.extensions.ip4r.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "ip4r requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.ip4r.enabled) && original.spec.components.engine.parameters.extensions.ip4r.enabled) || (has(spec.components.engine.parameters.extensions.ip4r.enabled) && spec.components.engine.parameters.extensions.ip4r.enabled)'
+                            message: "ip4r cannot be disabled once enabled"
+                roaringbitmap:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.roaringbitmap.enabled
+                  fieldParams:
+                    label: "Roaring bitmap"
+                    helperText: "Compressed integer sets and set operations. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.roaringbitmap.enabled) && spec.components.engine.parameters.extensions.roaringbitmap.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "Roaring bitmap requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.roaringbitmap.enabled) && original.spec.components.engine.parameters.extensions.roaringbitmap.enabled) || (has(spec.components.engine.parameters.extensions.roaringbitmap.enabled) && spec.components.engine.parameters.extensions.roaringbitmap.enabled)'
+                            message: "Roaring bitmap cannot be disabled once enabled"
               componentsOrder:
                 - pgivm
                 - age
                 - pguuidv7
+                - ip4r
+                - roaringbitmap
           componentsOrder:
             - extensionToggles
       componentsOrder:

@@ -113,6 +113,10 @@ Upstream documentation for using each extension (not how this provider enables i
 - [HLL](https://github.com/citusdata/postgresql-hll)
 - [HypoPG](https://github.com/HypoPG/hypopg)
 - [pg_uuidv7](https://github.com/fboulnois/pg_uuidv7)
+- [Extra window functions](https://github.com/xocolatl/extra_window_functions)
+- [first_last_agg](https://github.com/wulczer/first_last_agg)
+- [ip4r](https://github.com/RhodiumToad/ip4r)
+- [Roaring bitmap](https://github.com/ChenHuajun/pg_roaringbitmap)
 
 Extensions that are created in the database (everything but pgAudit and wal2json) cannot be
 disabled: dropping them would fail or destroy data, so the provider rejects it.

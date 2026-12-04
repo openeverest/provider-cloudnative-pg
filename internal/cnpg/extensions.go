@@ -241,6 +241,34 @@ var firstClassExtensions = []extension{
 		sqlExtension:       "pg_uuidv7",
 		minPostgresVersion: "18.7",
 	},
+	{
+		field:              "extraWindowFunctions",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.ExtraWindowFunctions },
+		catalogEntry:       "extra-window-functions",
+		sqlExtension:       "extra_window_functions",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "firstLastAgg",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.FirstLastAgg },
+		catalogEntry:       "first-last-agg",
+		sqlExtension:       "first_last_agg",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "ip4r",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.IP4R },
+		catalogEntry:       "ip4r",
+		sqlExtension:       "ip4r",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "roaringbitmap",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.RoaringBitmap },
+		catalogEntry:       "roaringbitmap",
+		sqlExtension:       "roaringbitmap",
+		minPostgresVersion: "18.7",
+	},
 }
 
 // partmanSchema is the schema pg_partman is created in, as upstream recommends.

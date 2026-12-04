@@ -32,5 +32,9 @@ spec:
     - name: hll
     - name: hypopg
     - name: pg_uuidv7
+    - name: extra_window_functions
+    - name: first_last_agg
+    - name: ip4r
+    - name: roaringbitmap
 status:
   applied: true

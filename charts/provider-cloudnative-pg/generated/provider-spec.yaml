@@ -1402,6 +1402,32 @@ spec:
                   required:
                     - enabled
                   type: object
+                extraWindowFunctions:
+                  description: |-
+                    ExtraWindowFunctions adds window functions that skip null values.
+                    Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                firstLastAgg:
+                  description: |-
+                    FirstLastAgg adds first() and last() ordered aggregates. Requires
+                    PostgreSQL 18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 hll:
                   description: |-
                     HLL provides HyperLogLog sketching data types for approximate distinct
@@ -1419,6 +1445,19 @@ spec:
                   description: |-
                     HypoPG creates hypothetical indexes for EXPLAIN planning. Requires
                     PostgreSQL 18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                ip4r:
+                  description: |-
+                    IP4R provides IPv4 and IPv6 range types. Requires PostgreSQL 18.7+.
+                    Cannot be turned off once enabled.
                   properties:
                     enabled:
                       description: |-
@@ -1584,6 +1623,19 @@ spec:
                   description: |-
                     PostGIS (image volume) runs CREATE EXTENSION postgis in the application
                     database. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                roaringbitmap:
+                  description: |-
+                    RoaringBitmap provides compressed integer sets. Requires PostgreSQL
+                    18.7+. Cannot be turned off once enabled.
                   properties:
                     enabled:
                       description: |-
@@ -3672,6 +3724,25 @@ spec:
                         celExpressions:
                           - celExpr: '!(has(spec.components.engine.parameters.extensions.age.enabled) && spec.components.engine.parameters.extensions.age.enabled) || (spec.version >= "18." && spec.version < "19.")'
                             message: Apache AGE requires PostgreSQL 18. Select a 18.x database version to enable it.
+                    ip4r:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: IPv4 and IPv6 address/range types with index support. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: ip4r
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.ip4r.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.ip4r.enabled) && spec.components.engine.parameters.extensions.ip4r.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: ip4r requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.ip4r.enabled) && original.spec.components.engine.parameters.extensions.ip4r.enabled) || (has(spec.components.engine.parameters.extensions.ip4r.enabled) && spec.components.engine.parameters.extensions.ip4r.enabled)'
+                                message: ip4r cannot be disabled once enabled
                     pgivm:
                       fieldParams:
                         defaultValue: false
@@ -3707,10 +3778,31 @@ spec:
                             celExpressions:
                               - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pguuidv7.enabled) && original.spec.components.engine.parameters.extensions.pguuidv7.enabled) || (has(spec.components.engine.parameters.extensions.pguuidv7.enabled) && spec.components.engine.parameters.extensions.pguuidv7.enabled)'
                                 message: pg_uuidv7 cannot be disabled once enabled
+                    roaringbitmap:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Compressed integer sets and set operations. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: Roaring bitmap
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.roaringbitmap.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.roaringbitmap.enabled) && spec.components.engine.parameters.extensions.roaringbitmap.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: Roaring bitmap requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.roaringbitmap.enabled) && original.spec.components.engine.parameters.extensions.roaringbitmap.enabled) || (has(spec.components.engine.parameters.extensions.roaringbitmap.enabled) && spec.components.engine.parameters.extensions.roaringbitmap.enabled)'
+                                message: Roaring bitmap cannot be disabled once enabled
                   componentsOrder:
                     - pgivm
                     - age
                     - pguuidv7
+                    - ip4r
+                    - roaringbitmap
                   uiType: group
               componentsOrder:
                 - extensionToggles
@@ -3861,6 +3953,44 @@ spec:
               components:
                 extensionToggles:
                   components:
+                    extraWindowFunctions:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Window functions such as lag_ignore_nulls and lead_ignore_nulls. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: Extra window functions
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.extraWindowFunctions.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) && spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: Extra window functions requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) && original.spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) || (has(spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) && spec.components.engine.parameters.extensions.extraWindowFunctions.enabled)'
+                                message: Extra window functions cannot be disabled once enabled
+                    firstLastAgg:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Ordered first() and last() aggregate functions. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: First/last aggregates
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.firstLastAgg.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.firstLastAgg.enabled) && spec.components.engine.parameters.extensions.firstLastAgg.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: First/last aggregates requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.firstLastAgg.enabled) && original.spec.components.engine.parameters.extensions.firstLastAgg.enabled) || (has(spec.components.engine.parameters.extensions.firstLastAgg.enabled) && spec.components.engine.parameters.extensions.firstLastAgg.enabled)'
+                                message: First/last aggregates cannot be disabled once enabled
                     hll:
                       fieldParams:
                         defaultValue: false
@@ -3935,6 +4065,8 @@ spec:
                     - timescaledbCommunity
                     - pgduckdb
                     - hll
+                    - extraWindowFunctions
+                    - firstLastAgg
                   uiType: group
               componentsOrder:
                 - extensionToggles

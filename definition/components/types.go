@@ -215,6 +215,22 @@ type ExtensionsSpec struct {
 	// PgUUIDv7 provides functions for UUIDv7 values. Requires PostgreSQL
 	// 18.7+. Cannot be turned off once enabled.
 	PgUUIDv7 *ExtensionToggle `json:"pguuidv7,omitempty"`
+
+	// ExtraWindowFunctions adds window functions that skip null values.
+	// Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+	ExtraWindowFunctions *ExtensionToggle `json:"extraWindowFunctions,omitempty"`
+
+	// FirstLastAgg adds first() and last() ordered aggregates. Requires
+	// PostgreSQL 18.7+. Cannot be turned off once enabled.
+	FirstLastAgg *ExtensionToggle `json:"firstLastAgg,omitempty"`
+
+	// IP4R provides IPv4 and IPv6 range types. Requires PostgreSQL 18.7+.
+	// Cannot be turned off once enabled.
+	IP4R *ExtensionToggle `json:"ip4r,omitempty"`
+
+	// RoaringBitmap provides compressed integer sets. Requires PostgreSQL
+	// 18.7+. Cannot be turned off once enabled.
+	RoaringBitmap *ExtensionToggle `json:"roaringbitmap,omitempty"`
 }
 
 // ExtensionToggle switches a first-class extension on.
