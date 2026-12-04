@@ -69,7 +69,9 @@ The rendered catalog also records the image `source` and `supportLevel` in
 `source.extensions.openeverest.io/<major>.<name>` and
 `support-level.extensions.openeverest.io/<major>.<name>` annotations. These are provider
 inventory metadata; CloudNativePG ignores them. Current shipped entries are `managed`, while
-the source identifies the repository responsible for the image.
+the source identifies the repository responsible for the image. The full cnpg-extensions
+inventory is also present with support level `available`; available entries are not exposed as
+provider controls until OpenEverest defines and tests their extension semantics.
 
 PostgreSQL minor releases can break the extension ABI (18.7 did), so one extension can have
 several builds per major. Give each one a `minVersion` (inclusive) and/or `maxVersion` (exclusive)
