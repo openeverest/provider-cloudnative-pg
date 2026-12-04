@@ -3,6 +3,8 @@ kind: Test
 metadata:
   name: wal-storage
 spec:
+  timeouts:
+    cleanup: 3m
   steps:
     # WAL expansion needs an expandable StorageClass. Use the default one when it
     # allows expansion (e.g. a CSI driver with a resizer, as on LKE). Otherwise
