@@ -93,11 +93,9 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 	}
 
 	if in.Old != nil {
-		oldEngine := in.Old.Spec.Components[common.ComponentEngine]
-		versionErrs, versionWarnings := cnpg.ValidateMajorVersionChange(versionPath(instance), postgresVersion(in.Old), postgresVersion(instance))
-		errs = append(errs, versionErrs...)
-		warnings = append(warnings, versionWarnings...)
+		errs = append(errs, cnpg.ValidateVersionChange(versionPath(instance), postgresVersion(in.Old), postgresVersion(instance))...)
 		warnings = append(warnings, cnpg.BackupChangeWarnings(in.Old.Spec.Backup, instance.Spec.Backup)...)
+		oldEngine := in.Old.Spec.Components[common.ComponentEngine]
 		old, err := engineCustomSpec(oldEngine)
 		if err == nil {
 			_ = cnpg.ApplyConfiguration(&old)

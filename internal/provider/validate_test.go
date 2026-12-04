@@ -373,16 +373,27 @@ func TestValidateDestructiveUpdate(t *testing.T) {
 			want:    []string{"spec.components[engine].parameters.walStorage"},
 		},
 		{
-			name:         "major upgrade",
-			old:          func(in *corev1alpha1.Instance) { in.Spec.Version = "17.10" },
-			updated:      func(in *corev1alpha1.Instance) { in.Spec.Version = "18.7" },
-			wantWarnings: []string{"spec.version"},
+			name:    "major upgrade",
+			old:     func(in *corev1alpha1.Instance) { in.Spec.Version = "17.10" },
+			updated: func(in *corev1alpha1.Instance) { in.Spec.Version = "18.7" },
+			want:    []string{"spec.version"},
 		},
 		{
 			name:    "major downgrade",
 			old:     func(in *corev1alpha1.Instance) { in.Spec.Version = "18.7" },
 			updated: func(in *corev1alpha1.Instance) { in.Spec.Version = "17.10" },
 			want:    []string{"spec.version"},
+		},
+		{
+			name:    "minor downgrade",
+			old:     func(in *corev1alpha1.Instance) { in.Spec.Version = "18.7" },
+			updated: func(in *corev1alpha1.Instance) { in.Spec.Version = "18.6" },
+			want:    []string{"spec.version"},
+		},
+		{
+			name:    "minor upgrade",
+			old:     func(in *corev1alpha1.Instance) { in.Spec.Version = "18.6" },
+			updated: func(in *corev1alpha1.Instance) { in.Spec.Version = "18.7" },
 		},
 		{
 			name:    "version left to the applied bundle",

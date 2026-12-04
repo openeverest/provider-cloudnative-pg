@@ -652,12 +652,13 @@ The Instance "orders" is invalid: spec.components[engine].parameters.postgresql.
   Rules about changes are checked against the stored `Instance`: an extension created in the
   database cannot be turned off, creation-only extensions cannot be turned on later, the data
   and WAL volumes cannot shrink or change `storageClass`, WAL storage cannot be removed, and
-  PostgreSQL cannot go back to an older major, or upgrade to a major below 16.
+  PostgreSQL cannot be downgraded. Minor upgrades are allowed; major upgrades are rejected until
+  the provider supports an approved in-place upgrade flow. CloudNativePG cannot upgrade to a major
+  below 16.
 - **Destructive changes** (losing data or impossible to undo) start their detail with
   `destructive change:`, so tooling can tell them from invalid values. Rejected ones are
   `Forbidden` errors (shrinking a volume, removing WAL storage, turning off an extension created
-  in the database); admitted ones are warnings (a PostgreSQL major upgrade, turning backups off):
-  `Warning: spec.version: destructive change: upgrading PostgreSQL from major 17 to 18 cannot be undone: ...`.
+  in the database); admitted ones are warnings when turning backups off.
 - **Minimums on existing Instances:** an `Instance` the provider already reconciled keeps syncing
   below the minimums, with a warning Event, and stays editable: like every error the stored
   `Instance` already has, a minimum it already misses does not block an update.
