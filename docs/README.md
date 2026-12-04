@@ -140,6 +140,7 @@ Upstream documentation for using each extension (not how this provider enables i
 - [pg_ivm](https://github.com/sraoss/pg_ivm)
 - [wal2json](https://github.com/eulerto/wal2json)
 - [Apache AGE](https://github.com/apache/age)
+- [DocumentDB](https://documentdb.io/)
 - [pg_cron](https://github.com/citusdata/pg_cron)
 - [pg_repack](https://reorg.github.io/pg_repack/)
 - [pg_partman](https://github.com/pgpartman/pg_partman/blob/development/doc/pg_partman.md)

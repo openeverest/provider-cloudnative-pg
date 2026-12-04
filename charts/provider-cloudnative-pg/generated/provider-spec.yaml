@@ -1531,6 +1531,20 @@ spec:
                   required:
                     - enabled
                   type: object
+                documentdb:
+                  description: |-
+                    DocumentDB provides BSON documents and MongoDB-compatible data APIs.
+                    Requires PostgreSQL 18.7+ and automatically enables its image and SQL
+                    dependencies.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 extraWindowFunctions:
                   description: |-
                     ExtraWindowFunctions adds window functions that skip null values.
@@ -4193,6 +4207,22 @@ spec:
                             celExpressions:
                               - celExpr: '!(has(original.spec.components.engine.parameters.extensions.debversion.enabled) && original.spec.components.engine.parameters.extensions.debversion.enabled) || (has(spec.components.engine.parameters.extensions.debversion.enabled) && spec.components.engine.parameters.extensions.debversion.enabled)'
                                 message: debversion cannot be disabled once enabled
+                    documentdb:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: BSON documents and MongoDB-compatible data APIs for SQL access; this provider does not install the MongoDB gateway. Automatically enables pg_cron, pgvector, PostGIS, RUM and the DocumentDB dependencies. PostgreSQL 18.7+ only; preloaded, so it can only be enabled at creation and cannot be disabled.
+                        label: DocumentDB
+                        modes:
+                          edit:
+                            disabled: true
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.documentdb.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.documentdb.enabled) && spec.components.engine.parameters.extensions.documentdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: DocumentDB requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                     ip4r:
                       fieldParams:
                         defaultValue: false
@@ -4345,6 +4375,7 @@ spec:
                   componentsOrder:
                     - pgivm
                     - age
+                    - documentdb
                     - pguuidv7
                     - ip4r
                     - roaringbitmap

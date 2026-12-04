@@ -1634,6 +1634,21 @@ DebVersion adds Debian package version values. Requires PostgreSQL 18.7+.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.documentdb`
+
+`object`
+
+DocumentDB provides BSON documents and MongoDB-compatible data APIs.
+Requires PostgreSQL 18.7+ and automatically enables its image and SQL
+dependencies.
+
+#### `extensions.documentdb.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.extraWindowFunctions`
 
 `object`

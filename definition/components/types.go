@@ -278,6 +278,10 @@ type ExtensionsSpec struct {
 	PgCSV        *ExtensionToggle `json:"pgcsv,omitempty"`
 	Prefix       *ExtensionToggle `json:"prefix,omitempty"`
 	ToastInfo    *ExtensionToggle `json:"toastinfo,omitempty"`
+	// DocumentDB provides BSON documents and MongoDB-compatible data APIs.
+	// Requires PostgreSQL 18.7+ and automatically enables its image and SQL
+	// dependencies.
+	DocumentDB *ExtensionToggle `json:"documentdb,omitempty"`
 }
 
 // CustomExtension configures a catalog-backed or direct image-volume extension.

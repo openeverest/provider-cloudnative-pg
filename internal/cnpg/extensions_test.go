@@ -148,6 +148,8 @@ func TestValidateExtensions(t *testing.T) {
 		{name: "custom extension missing name", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{}}}), engineVersion: "18.7", wantErr: true},
 		{name: "custom direct image missing reference", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom", Image: &corev1.ImageVolumeSource{}}}}), engineVersion: "18.7", wantErr: true},
 		{name: "custom duplicate first-class image", custom: withExtensions(components.ExtensionsSpec{PostGIS: on, Custom: []components.CustomExtension{{Name: "postgis"}}}), engineVersion: "18.7", wantErr: true},
+		{name: "documentdb on PG 18.7", custom: withExtensions(components.ExtensionsSpec{DocumentDB: on}), engineVersion: "18.7"},
+		{name: "documentdb on PG 18.6", custom: withExtensions(components.ExtensionsSpec{DocumentDB: on}), engineVersion: "18.6", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -542,6 +544,9 @@ func TestResolveExtensionImages(t *testing.T) {
 				{Name: "pg-cron-pre-18-7", ImageVolumeSource: corev1.ImageVolumeSource{Reference: "registry.example/pg-cron:old"}},
 				{Name: "pg-repack-a"},
 				{Name: "pg-repack-b"},
+				{Name: "postgis"},
+				{Name: "rum"},
+				{Name: "documentdb"},
 			}},
 		}},
 	}
@@ -614,6 +619,17 @@ func TestResolveExtensionImages(t *testing.T) {
 				}, SQLVersion: "1.2"},
 			},
 		},
+		{
+			name:    "documentdb resolves dependency images",
+			custom:  withExtensions(components.ExtensionsSpec{DocumentDB: on}),
+			version: "18.7",
+			want: ExtensionImages{
+				"documentdb": {Config: cnpgv1.ExtensionConfiguration{Name: "documentdb"}},
+				"pg-cron":    {Config: cnpgv1.ExtensionConfiguration{Name: "pg-cron", ImageVolumeSource: corev1.ImageVolumeSource{Reference: "registry.example/pg-cron:new"}}, SQLVersion: "1.6"},
+				"postgis":    {Config: cnpgv1.ExtensionConfiguration{Name: "postgis"}},
+				"rum":        {Config: cnpgv1.ExtensionConfiguration{Name: "rum"}},
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -671,6 +687,44 @@ func TestApplyAndBuildCustomExtensions(t *testing.T) {
 	got := db.Spec.Extensions[0]
 	if got.Name != "catalog_sql" || got.Version != "2.1" || got.Schema != "public" {
 		t.Fatalf("custom extension spec = %+v", got)
+	}
+}
+
+func TestApplyAndBuildDocumentDB(t *testing.T) {
+	custom := withExtensions(components.ExtensionsSpec{DocumentDB: on})
+	images := ExtensionImages{
+		"documentdb": {Config: cnpgv1.ExtensionConfiguration{Name: "documentdb"}, SQLVersion: "1.2-0"},
+		"pg-cron":    {Config: cnpgv1.ExtensionConfiguration{Name: "pg-cron"}, SQLVersion: "1.6"},
+		"postgis":    {Config: cnpgv1.ExtensionConfiguration{Name: "postgis"}, SQLVersion: "3.7.0"},
+		"rum":        {Config: cnpgv1.ExtensionConfiguration{Name: "rum"}, SQLVersion: "1.3"},
+	}
+
+	pg := &cnpgv1.Cluster{}
+	ApplyExtensions(pg, custom, images)
+	wantImages := []string{"documentdb", "pg-cron", "postgis", "rum"}
+	for _, name := range wantImages {
+		if !slices.ContainsFunc(pg.Spec.PostgresConfiguration.Extensions, func(config cnpgv1.ExtensionConfiguration) bool { return config.Name == name }) {
+			t.Errorf("DocumentDB did not mount %s: %+v", name, pg.Spec.PostgresConfiguration.Extensions)
+		}
+	}
+	for _, library := range []string{"pg_cron", "pg_documentdb_core", "pg_documentdb", "pg_documentdb_extended_rum"} {
+		if !slices.Contains(pg.Spec.PostgresConfiguration.AdditionalLibraries, library) {
+			t.Errorf("DocumentDB did not preload %s", library)
+		}
+	}
+
+	db := BuildExtensionsDatabase("pg", custom, images)
+	wantSQL := []string{"pg_cron", "tsm_system_rows", "vector", "postgis", "rum", "documentdb_core", "documentdb_extended_rum", "documentdb"}
+	if len(db.Spec.Extensions) != len(wantSQL) {
+		t.Fatalf("DocumentDB SQL extensions = %+v", db.Spec.Extensions)
+	}
+	for i, name := range wantSQL {
+		if db.Spec.Extensions[i].Name != name {
+			t.Errorf("DocumentDB extension %d = %q, want %q", i, db.Spec.Extensions[i].Name, name)
+		}
+	}
+	if db.Spec.Extensions[4].Schema != "public" || db.Spec.Extensions[5].Version != "1.2-0" {
+		t.Errorf("DocumentDB SQL metadata = %+v", db.Spec.Extensions)
 	}
 }
 

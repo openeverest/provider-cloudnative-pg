@@ -685,6 +685,22 @@ ui:
                     celExpressions:
                       - celExpr: '!(has(spec.components.engine.parameters.extensions.age.enabled) && spec.components.engine.parameters.extensions.age.enabled) || (spec.version >= "18." && spec.version < "19.")'
                         message: "Apache AGE requires PostgreSQL 18. Select a 18.x database version to enable it."
+                documentdb:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.documentdb.enabled
+                  fieldParams:
+                    label: "DocumentDB"
+                    helperText: "BSON documents and MongoDB-compatible data APIs for SQL access; this provider does not install the MongoDB gateway. Automatically enables pg_cron, pgvector, PostGIS, RUM and the DocumentDB dependencies. PostgreSQL 18.7+ only; preloaded, so it can only be enabled at creation and cannot be disabled."
+                    defaultValue: false
+                    modes:
+                      edit:
+                        disabled: true
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.documentdb.enabled) && spec.components.engine.parameters.extensions.documentdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "DocumentDB requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
                 pguuidv7:
                   uiType: toggle
                   path: spec.components.engine.parameters.extensions.pguuidv7.enabled
@@ -859,6 +875,7 @@ ui:
               componentsOrder:
                 - pgivm
                 - age
+                - documentdb
                 - pguuidv7
                 - ip4r
                 - roaringbitmap
