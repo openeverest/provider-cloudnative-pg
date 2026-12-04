@@ -431,6 +431,34 @@ extensionCatalog:
           sqlVersion: "0.0.3"
           image:
             reference: ghcr.io/cnpg-extensions/rational:0.0.3-202612020328-18-trixie@sha256:8f64c1829d47f246ce70a9e88fa482870cf3dfc86533633da8e4a6b86eb10b93
+        - name: tdigest
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          minVersion: "18.7"
+          sqlVersion: "1.4.7"
+          image:
+            reference: ghcr.io/cnpg-extensions/tdigest:1.4.7-202612020648-18-trixie@sha256:c116b3f25e7f1f4fc052ee0a4b73e79a4e501eeebfc86d58f61d347ebc0f041d
+        - name: timestamp9
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          minVersion: "18.7"
+          sqlVersion: "1.4.0"
+          image:
+            reference: ghcr.io/cnpg-extensions/timestamp9:1.4.0-202612020608-18-trixie@sha256:2a1379e045aedf90db211ca003792ece44291cb76e885078395959ea18c83ddd
+        - name: unit
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          minVersion: "18.7"
+          sqlVersion: "7"
+          image:
+            reference: ghcr.io/cnpg-extensions/unit:7.11-202612020721-18-trixie@sha256:578c919a57142255893a28fd68bca8df99f24ca93eee0fc6d9f27f25d0ca2a41
+        - name: table-log
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          minVersion: "18.7"
+          sqlVersion: "0.6.1"
+          image:
+            reference: ghcr.io/cnpg-extensions/table-log:0.6.4-202612020608-18-trixie@sha256:f98b108ffe368abe5c64210b6ef23b4cfb93982b71498fd98eac5a3cd04eef68
 
 # -- Additional environment variables to set on the provider container
 extraEnv: []

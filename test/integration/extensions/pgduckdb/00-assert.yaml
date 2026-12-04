@@ -43,5 +43,9 @@ spec:
     - name: debversion
     - name: numeral
     - name: pg_rational
+    - name: tdigest
+    - name: timestamp9
+    - name: unit
+    - name: table_log
 status:
   applied: true

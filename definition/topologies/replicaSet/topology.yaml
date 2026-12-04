@@ -275,6 +275,25 @@ ui:
                         celExpressions:
                           - celExpr: '!(has(original.spec.components.engine.parameters.extensions.firstLastAgg.enabled) && original.spec.components.engine.parameters.extensions.firstLastAgg.enabled) || (has(spec.components.engine.parameters.extensions.firstLastAgg.enabled) && spec.components.engine.parameters.extensions.firstLastAgg.enabled)'
                             message: "First/last aggregates cannot be disabled once enabled"
+                tdigest:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.tdigest.enabled
+                  fieldParams:
+                    label: "t-digest"
+                    helperText: "Approximate quantiles and percentiles. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.tdigest.enabled) && spec.components.engine.parameters.extensions.tdigest.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "t-digest requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.tdigest.enabled) && original.spec.components.engine.parameters.extensions.tdigest.enabled) || (has(spec.components.engine.parameters.extensions.tdigest.enabled) && spec.components.engine.parameters.extensions.tdigest.enabled)'
+                            message: "t-digest cannot be disabled once enabled"
               componentsOrder:
                 - timescaledb
                 - timescaledbCommunity
@@ -282,6 +301,7 @@ ui:
                 - hll
                 - extraWindowFunctions
                 - firstLastAgg
+                - tdigest
           componentsOrder:
             - extensionToggles
         geospatial:
@@ -520,9 +540,29 @@ ui:
                         celExpressions:
                           - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgdirtyread.enabled) && original.spec.components.engine.parameters.extensions.pgdirtyread.enabled) || (has(spec.components.engine.parameters.extensions.pgdirtyread.enabled) && spec.components.engine.parameters.extensions.pgdirtyread.enabled)'
                             message: "pg_dirtyread cannot be disabled once enabled"
+                tablelog:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.tablelog.enabled
+                  fieldParams:
+                    label: "table_log"
+                    helperText: "Records table changes for later inspection or restoration. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.tablelog.enabled) && spec.components.engine.parameters.extensions.tablelog.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "table_log requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.tablelog.enabled) && original.spec.components.engine.parameters.extensions.tablelog.enabled) || (has(spec.components.engine.parameters.extensions.tablelog.enabled) && spec.components.engine.parameters.extensions.tablelog.enabled)'
+                            message: "table_log cannot be disabled once enabled"
               componentsOrder:
                 - pgtap
                 - pgdirtyread
+                - tablelog
           componentsOrder:
             - extensionToggles
         graphMaterializedViews:
@@ -698,6 +738,44 @@ ui:
                         celExpressions:
                           - celExpr: '!(has(original.spec.components.engine.parameters.extensions.rational.enabled) && original.spec.components.engine.parameters.extensions.rational.enabled) || (has(spec.components.engine.parameters.extensions.rational.enabled) && spec.components.engine.parameters.extensions.rational.enabled)'
                             message: "Rational cannot be disabled once enabled"
+                timestamp9:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.timestamp9.enabled
+                  fieldParams:
+                    label: "timestamp9"
+                    helperText: "Nanosecond-precision timestamp values. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.timestamp9.enabled) && spec.components.engine.parameters.extensions.timestamp9.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "timestamp9 requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.timestamp9.enabled) && original.spec.components.engine.parameters.extensions.timestamp9.enabled) || (has(spec.components.engine.parameters.extensions.timestamp9.enabled) && spec.components.engine.parameters.extensions.timestamp9.enabled)'
+                            message: "timestamp9 cannot be disabled once enabled"
+                unit:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.unit.enabled
+                  fieldParams:
+                    label: "SI unit"
+                    helperText: "SI unit values, conversions and arithmetic. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.unit.enabled) && spec.components.engine.parameters.extensions.unit.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "SI unit requires PostgreSQL 18.7 or later."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.unit.enabled) && original.spec.components.engine.parameters.extensions.unit.enabled) || (has(spec.components.engine.parameters.extensions.unit.enabled) && spec.components.engine.parameters.extensions.unit.enabled)'
+                            message: "SI unit cannot be disabled once enabled"
               componentsOrder:
                 - pgivm
                 - age
@@ -708,6 +786,8 @@ ui:
                 - debversion
                 - numeral
                 - rational
+                - timestamp9
+                - unit
           componentsOrder:
             - extensionToggles
       componentsOrder:

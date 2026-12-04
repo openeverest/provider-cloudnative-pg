@@ -1845,6 +1845,33 @@ RoaringBitmap provides compressed integer sets. Requires PostgreSQL
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.tablelog`
+
+`object`
+
+TableLog records table changes for point-in-time inspection. Requires
+PostgreSQL 18.7+.
+
+#### `extensions.tablelog.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.tdigest`
+
+`object`
+
+TDigest provides approximate quantile aggregates. Requires PostgreSQL 18.7+.
+
+#### `extensions.tdigest.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.timescaledb`
 
 `object`
@@ -1872,6 +1899,32 @@ matched to the database version); cannot be combined with timescaledb. Can
 only be enabled at creation; cannot be turned off.
 
 #### `extensions.timescaledbCommunity.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.timestamp9`
+
+`object`
+
+Timestamp9 provides nanosecond timestamp values. Requires PostgreSQL 18.7+.
+
+#### `extensions.timestamp9.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.unit`
+
+`object`
+
+Unit provides SI units and conversions. Requires PostgreSQL 18.7+.
+
+#### `extensions.unit.enabled`
 
 `boolean` · required
 
