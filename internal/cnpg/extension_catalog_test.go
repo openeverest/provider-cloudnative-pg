@@ -70,6 +70,9 @@ func TestChartExtensionCatalogContract(t *testing.T) {
 		case "solanicaio/postgresql-extensions":
 			assert.True(t, strings.HasPrefix(entry.Image.Reference, "ghcr.io/solanicaio/"),
 				"entry %q reference does not match source %q", entry.Name, entry.Source)
+		case "cnpg-extensions/postgres-extensions-containers":
+			assert.True(t, strings.HasPrefix(entry.Image.Reference, "ghcr.io/cnpg-extensions/"),
+				"entry %q reference does not match source %q", entry.Name, entry.Source)
 		default:
 			t.Errorf("entry %q has unknown source %q", entry.Name, entry.Source)
 		}

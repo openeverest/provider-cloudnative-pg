@@ -48,7 +48,12 @@ check_coverage() {
 }
 
 official_expected=$(provider_extensions "cloudnative-pg/postgres-extensions-containers")
-community_expected=$(provider_extensions "solanicaio/postgresql-extensions" "timescaledb")
+community_expected=$(
+  {
+    provider_extensions "solanicaio/postgresql-extensions" "timescaledb"
+    provider_extensions "cnpg-extensions/postgres-extensions-containers"
+  } | sort -u
+)
 official_actual=$(catalog_extensions "$official_catalog")
 community_actual=$(catalog_extensions "$community_catalog")
 

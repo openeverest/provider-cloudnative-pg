@@ -273,12 +273,12 @@ extensionCatalog:
           image:
             reference: ghcr.io/cloudnative-pg/wal2json:2.6-202610110422-18-trixie@sha256:298e20b7e9a75553a7b0070237ff09af9122d5cae2689255c8203283aaf430d0
         - name: age
-          source: solanicaio/postgresql-extensions
+          source: cnpg-extensions/postgres-extensions-containers
           supportLevel: managed
           minVersion: "18.7"
           sqlVersion: "1.8.0"
           image:
-            reference: ghcr.io/solanicaio/age:1.8.0-202611161250-18-trixie@sha256:9ef552a94cb88b53fe0db2d6cd35a014562371532bb4c3ebb020c6757aae5b3a
+            reference: ghcr.io/cnpg-extensions/age:1.8.0-202611130356-18-trixie@sha256:41588256f434bd5c3e4837c42b9da9c4d95fb935b24f0e04dbe2036b5206a71d
         - name: age-pre-18-7
           source: solanicaio/postgresql-extensions
           supportLevel: managed
