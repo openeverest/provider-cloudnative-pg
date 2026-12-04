@@ -39,5 +39,9 @@ spec:
     - name: pgtap
     - name: pg_dirtyread
     - name: q3c
+    - name: asn1oid
+    - name: debversion
+    - name: numeral
+    - name: pg_rational
 status:
   applied: true

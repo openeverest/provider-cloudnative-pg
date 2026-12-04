@@ -57,3 +57,7 @@ spec:
               [ "$(q "SELECT pgtap_version() IS NOT NULL")" = "t" ]
               [ "$(q "SELECT extversion FROM pg_extension WHERE extname = 'pg_dirtyread'")" = "2" ]
               [ "$(q "SELECT q3c_dist(0, 0, 1, 0) > 0")" = "t" ]
+              [ "$(q "SELECT '2.16.840.1.101.3.4.2.1'::asn1oid::text = '2.16.840.1.101.3.4.2.1'")" = "t" ]
+              [ "$(q "SELECT '1.2'::debversion < '1.10'::debversion")" = "t" ]
+              [ "$(q "SELECT ('40'::numeral + '2'::numeral) = '42'::numeral")" = "t" ]
+              [ "$(q "SELECT '1/2'::rational + '1/3'::rational = '5/6'::rational")" = "t" ]

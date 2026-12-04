@@ -243,6 +243,18 @@ type ExtensionsSpec struct {
 	// Q3C provides spherical coordinate indexes for sky-survey data. Requires
 	// PostgreSQL 18.7+. Cannot be turned off once enabled.
 	Q3C *ExtensionToggle `json:"q3c,omitempty"`
+
+	// ASN1OID adds an ASN.1 object identifier type. Requires PostgreSQL 18.7+.
+	ASN1OID *ExtensionToggle `json:"asn1oid,omitempty"`
+
+	// DebVersion adds Debian package version values. Requires PostgreSQL 18.7+.
+	DebVersion *ExtensionToggle `json:"debversion,omitempty"`
+
+	// Numeral adds word and Roman numeral types. Requires PostgreSQL 18.7+.
+	Numeral *ExtensionToggle `json:"numeral,omitempty"`
+
+	// Rational adds exact rational-number values. Requires PostgreSQL 18.7+.
+	Rational *ExtensionToggle `json:"rational,omitempty"`
 }
 
 // ExtensionToggle switches a first-class extension on.

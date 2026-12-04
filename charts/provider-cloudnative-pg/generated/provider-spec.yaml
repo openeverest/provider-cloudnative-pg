@@ -1402,6 +1402,28 @@ spec:
                   required:
                     - enabled
                   type: object
+                asn1oid:
+                  description: ASN1OID adds an ASN.1 object identifier type. Requires PostgreSQL 18.7+.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                debversion:
+                  description: DebVersion adds Debian package version values. Requires PostgreSQL 18.7+.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 extraWindowFunctions:
                   description: |-
                     ExtraWindowFunctions adds window functions that skip null values.
@@ -1458,6 +1480,17 @@ spec:
                   description: |-
                     IP4R provides IPv4 and IPv6 range types. Requires PostgreSQL 18.7+.
                     Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                numeral:
+                  description: Numeral adds word and Roman numeral types. Requires PostgreSQL 18.7+.
                   properties:
                     enabled:
                       description: |-
@@ -1662,6 +1695,17 @@ spec:
                   description: |-
                     Q3C provides spherical coordinate indexes for sky-survey data. Requires
                     PostgreSQL 18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                rational:
+                  description: Rational adds exact rational-number values. Requires PostgreSQL 18.7+.
                   properties:
                     enabled:
                       description: |-
@@ -3834,6 +3878,44 @@ spec:
                         celExpressions:
                           - celExpr: '!(has(spec.components.engine.parameters.extensions.age.enabled) && spec.components.engine.parameters.extensions.age.enabled) || (spec.version >= "18." && spec.version < "19.")'
                             message: Apache AGE requires PostgreSQL 18. Select a 18.x database version to enable it.
+                    asn1oid:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: ASN.1 object identifier type. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: asn1oid
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.asn1oid.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.asn1oid.enabled) && spec.components.engine.parameters.extensions.asn1oid.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: asn1oid requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.asn1oid.enabled) && original.spec.components.engine.parameters.extensions.asn1oid.enabled) || (has(spec.components.engine.parameters.extensions.asn1oid.enabled) && spec.components.engine.parameters.extensions.asn1oid.enabled)'
+                                message: asn1oid cannot be disabled once enabled
+                    debversion:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Debian package version type. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: debversion
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.debversion.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.debversion.enabled) && spec.components.engine.parameters.extensions.debversion.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: debversion requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.debversion.enabled) && original.spec.components.engine.parameters.extensions.debversion.enabled) || (has(spec.components.engine.parameters.extensions.debversion.enabled) && spec.components.engine.parameters.extensions.debversion.enabled)'
+                                message: debversion cannot be disabled once enabled
                     ip4r:
                       fieldParams:
                         defaultValue: false
@@ -3853,6 +3935,25 @@ spec:
                             celExpressions:
                               - celExpr: '!(has(original.spec.components.engine.parameters.extensions.ip4r.enabled) && original.spec.components.engine.parameters.extensions.ip4r.enabled) || (has(spec.components.engine.parameters.extensions.ip4r.enabled) && spec.components.engine.parameters.extensions.ip4r.enabled)'
                                 message: ip4r cannot be disabled once enabled
+                    numeral:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Number words and Roman numeral types. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: Numeral
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.numeral.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.numeral.enabled) && spec.components.engine.parameters.extensions.numeral.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: Numeral requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.numeral.enabled) && original.spec.components.engine.parameters.extensions.numeral.enabled) || (has(spec.components.engine.parameters.extensions.numeral.enabled) && spec.components.engine.parameters.extensions.numeral.enabled)'
+                                message: Numeral cannot be disabled once enabled
                     pgivm:
                       fieldParams:
                         defaultValue: false
@@ -3888,6 +3989,25 @@ spec:
                             celExpressions:
                               - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pguuidv7.enabled) && original.spec.components.engine.parameters.extensions.pguuidv7.enabled) || (has(spec.components.engine.parameters.extensions.pguuidv7.enabled) && spec.components.engine.parameters.extensions.pguuidv7.enabled)'
                                 message: pg_uuidv7 cannot be disabled once enabled
+                    rational:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Exact integer-fraction arithmetic. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: Rational
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.rational.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.rational.enabled) && spec.components.engine.parameters.extensions.rational.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: Rational requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.rational.enabled) && original.spec.components.engine.parameters.extensions.rational.enabled) || (has(spec.components.engine.parameters.extensions.rational.enabled) && spec.components.engine.parameters.extensions.rational.enabled)'
+                                message: Rational cannot be disabled once enabled
                     roaringbitmap:
                       fieldParams:
                         defaultValue: false
@@ -3913,6 +4033,10 @@ spec:
                     - pguuidv7
                     - ip4r
                     - roaringbitmap
+                    - asn1oid
+                    - debversion
+                    - numeral
+                    - rational
                   uiType: group
               componentsOrder:
                 - extensionToggles

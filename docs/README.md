@@ -120,6 +120,10 @@ Upstream documentation for using each extension (not how this provider enables i
 - [pgTAP](https://pgtap.org/)
 - [pg_dirtyread](https://github.com/df7cb/pg_dirtyread)
 - [Q3C](https://github.com/segasai/q3c)
+- [asn1oid](https://github.com/df7cb/pgsql-asn1oid)
+- [debversion](https://salsa.debian.org/postgresql/postgresql-debversion)
+- [Numeral](https://github.com/df7cb/postgresql-numeral)
+- [Rational](https://github.com/begriffs/pg_rational)
 
 Extensions that are created in the database (everything but pgAudit and wal2json) cannot be
 disabled: dropping them would fail or destroy data, so the provider rejects it.
