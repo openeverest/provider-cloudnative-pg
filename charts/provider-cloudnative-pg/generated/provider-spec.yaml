@@ -1402,6 +1402,32 @@ spec:
                   required:
                     - enabled
                   type: object
+                hll:
+                  description: |-
+                    HLL provides HyperLogLog sketching data types for approximate distinct
+                    counts. Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                hypopg:
+                  description: |-
+                    HypoPG creates hypothetical indexes for EXPLAIN planning. Requires
+                    PostgreSQL 18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 pgStatStatements:
                   description: |-
                     PgStatStatements tracks planning and execution statistics of all SQL
@@ -1518,6 +1544,19 @@ spec:
                   description: |-
                     PgRouting (image volume) runs CREATE EXTENSION pgrouting in the application
                     database. Requires postgis. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                pguuidv7:
+                  description: |-
+                    PgUUIDv7 provides functions for UUIDv7 values. Requires PostgreSQL
+                    18.7+. Cannot be turned off once enabled.
                   properties:
                     enabled:
                       description: |-
@@ -3649,19 +3688,58 @@ spec:
                         celExpressions:
                           - celExpr: '!(has(spec.components.engine.parameters.extensions.pgivm.enabled) && spec.components.engine.parameters.extensions.pgivm.enabled) || (spec.version >= "18." && spec.version < "19.")'
                             message: pg_ivm requires PostgreSQL 18. Select a 18.x database version to enable it.
+                    pguuidv7:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Generates time-ordered UUIDv7 values. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: pg_uuidv7
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pguuidv7.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pguuidv7.enabled) && spec.components.engine.parameters.extensions.pguuidv7.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: pg_uuidv7 requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pguuidv7.enabled) && original.spec.components.engine.parameters.extensions.pguuidv7.enabled) || (has(spec.components.engine.parameters.extensions.pguuidv7.enabled) && spec.components.engine.parameters.extensions.pguuidv7.enabled)'
+                                message: pg_uuidv7 cannot be disabled once enabled
                   componentsOrder:
                     - pgivm
                     - age
+                    - pguuidv7
                   uiType: group
               componentsOrder:
                 - extensionToggles
               groupType: accordion
-              label: Graph and materialized views
+              label: Graph, views, and data types
               uiType: group
             observability:
               components:
                 extensionToggles:
                   components:
+                    hypopg:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Creates hypothetical indexes for EXPLAIN planning without building them. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: HypoPG
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.hypopg.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.hypopg.enabled) && spec.components.engine.parameters.extensions.hypopg.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: HypoPG requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.hypopg.enabled) && original.spec.components.engine.parameters.extensions.hypopg.enabled) || (has(spec.components.engine.parameters.extensions.hypopg.enabled) && spec.components.engine.parameters.extensions.hypopg.enabled)'
+                                message: HypoPG cannot be disabled once enabled
                     pgStatStatements:
                       fieldParams:
                         defaultValue: true
@@ -3682,6 +3760,7 @@ spec:
                   componentsOrder:
                     - pgaudit
                     - pgStatStatements
+                    - hypopg
                   uiType: group
               componentsOrder:
                 - extensionToggles
@@ -3782,6 +3861,25 @@ spec:
               components:
                 extensionToggles:
                   components:
+                    hll:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: HyperLogLog sketches for approximate distinct counts. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: HLL
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.hll.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.hll.enabled) && spec.components.engine.parameters.extensions.hll.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: HLL requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.hll.enabled) && original.spec.components.engine.parameters.extensions.hll.enabled) || (has(spec.components.engine.parameters.extensions.hll.enabled) && spec.components.engine.parameters.extensions.hll.enabled)'
+                                message: HLL cannot be disabled once enabled
                     pgduckdb:
                       fieldParams:
                         defaultValue: false
@@ -3836,6 +3934,7 @@ spec:
                     - timescaledb
                     - timescaledbCommunity
                     - pgduckdb
+                    - hll
                   uiType: group
               componentsOrder:
                 - extensionToggles

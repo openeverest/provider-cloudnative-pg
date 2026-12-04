@@ -109,6 +109,10 @@ Upstream documentation for using each extension (not how this provider enables i
 - [pg_cron](https://github.com/citusdata/pg_cron)
 - [pg_repack](https://reorg.github.io/pg_repack/)
 - [pg_partman](https://github.com/pgpartman/pg_partman/blob/development/doc/pg_partman.md)
+- [pg_duckdb](https://github.com/duckdb/pg_duckdb)
+- [HLL](https://github.com/citusdata/postgresql-hll)
+- [HypoPG](https://github.com/HypoPG/hypopg)
+- [pg_uuidv7](https://github.com/fboulnois/pg_uuidv7)
 
 Extensions that are created in the database (everything but pgAudit and wal2json) cannot be
 disabled: dropping them would fail or destroy data, so the provider rejects it.

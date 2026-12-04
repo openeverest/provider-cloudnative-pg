@@ -220,6 +220,27 @@ var firstClassExtensions = []extension{
 		// Only superusers and members of this role can run queries in DuckDB.
 		ownerParameters: []string{"duckdb.postgres_role"},
 	},
+	{
+		field:              "hll",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.HLL },
+		catalogEntry:       "hll",
+		sqlExtension:       "hll",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "hypopg",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.HypoPG },
+		catalogEntry:       "hypopg",
+		sqlExtension:       "hypopg",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "pguuidv7",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgUUIDv7 },
+		catalogEntry:       "pg-uuidv7",
+		sqlExtension:       "pg_uuidv7",
+		minPostgresVersion: "18.7",
+	},
 }
 
 // partmanSchema is the schema pg_partman is created in, as upstream recommends.

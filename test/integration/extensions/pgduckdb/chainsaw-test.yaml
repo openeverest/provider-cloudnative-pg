@@ -43,3 +43,10 @@ spec:
               [ "$(q "SET duckdb.force_execution = true" "SELECT count(*) || '|' || sum(id) FROM facts")" = "1000|500500" ]
               q "SET duckdb.force_execution = true" "EXPLAIN SELECT count(*) FROM facts" | grep -q DuckDBScan
               [ "$(q "CREATE TEMP TABLE scratch USING duckdb AS SELECT g AS id FROM generate_series(1, 10) g" "SELECT count(*) FROM scratch")" = "10" ]
+
+              # Simple cnpg-extensions images are mounted and usable through CREATE EXTENSION.
+              [ "$(q "SELECT count(*) FROM pg_extension WHERE extname IN ('hll', 'hypopg', 'pg_uuidv7')")" = "3" ]
+              q "CREATE TABLE events (id int, tag text)"
+              [ "$(q "SELECT hll_cardinality(hll_add_agg(hll_hash_integer(id))) BETWEEN 95 AND 105 FROM generate_series(1, 100) AS s(id)")" = "t" ]
+              [ "$(q "SELECT count(*) FROM hypopg_create_index('CREATE INDEX ON events (id)')")" = "1" ]
+              [ "$(q "SELECT uuid_generate_v7() IS NOT NULL")" = "t" ]

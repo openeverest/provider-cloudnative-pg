@@ -1491,6 +1491,34 @@ ag_catalog. Can only be enabled at creation; cannot be turned off.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.hll`
+
+`object`
+
+HLL provides HyperLogLog sketching data types for approximate distinct
+counts. Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+
+#### `extensions.hll.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.hypopg`
+
+`object`
+
+HypoPG creates hypothetical indexes for EXPLAIN planning. Requires
+PostgreSQL 18.7+. Cannot be turned off once enabled.
+
+#### `extensions.hypopg.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.pgStatStatements`
 
 `object`
@@ -1618,6 +1646,20 @@ PgRouting (image volume) runs CREATE EXTENSION pgrouting in the application
 database. Requires postgis. Cannot be turned off once enabled.
 
 #### `extensions.pgrouting.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.pguuidv7`
+
+`object`
+
+PgUUIDv7 provides functions for UUIDv7 values. Requires PostgreSQL
+18.7+. Cannot be turned off once enabled.
+
+#### `extensions.pguuidv7.enabled`
 
 `boolean` · required
 

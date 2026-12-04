@@ -75,13 +75,13 @@ func TestUIExtensionsUseCategoryAccordions(t *testing.T) {
 	require.True(t, ok)
 
 	want := map[string][]string{
-		"observability":          {"pgaudit", "pgStatStatements"},
-		"timeSeriesAnalytics":    {"timescaledb", "timescaledbCommunity", "pgduckdb"},
+		"observability":          {"pgaudit", "pgStatStatements", "hypopg"},
+		"timeSeriesAnalytics":    {"timescaledb", "timescaledbCommunity", "pgduckdb", "hll"},
 		"geospatial":             {"postgis", "pgrouting"},
 		"searchAI":               {"pgvector"},
 		"dataIntegration":        {"wal2json"},
 		"schedulingMaintenance":  {"pgcron", "pgrepack", "pgpartman"},
-		"graphMaterializedViews": {"pgivm", "age"},
+		"graphMaterializedViews": {"pgivm", "age", "pguuidv7"},
 	}
 	require.Len(t, categories, len(want))
 

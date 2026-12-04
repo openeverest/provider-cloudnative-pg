@@ -133,9 +133,29 @@ ui:
                         # true and saving the section would restart instances created before this
                         # toggle existed to turn it on.
                         defaultValue: false
+                hypopg:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.hypopg.enabled
+                  fieldParams:
+                    label: "HypoPG"
+                    helperText: "Creates hypothetical indexes for EXPLAIN planning without building them. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.hypopg.enabled) && spec.components.engine.parameters.extensions.hypopg.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "HypoPG requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.hypopg.enabled) && original.spec.components.engine.parameters.extensions.hypopg.enabled) || (has(spec.components.engine.parameters.extensions.hypopg.enabled) && spec.components.engine.parameters.extensions.hypopg.enabled)'
+                            message: "HypoPG cannot be disabled once enabled"
               componentsOrder:
                 - pgaudit
                 - pgStatStatements
+                - hypopg
           componentsOrder:
             - extensionToggles
         timeSeriesAnalytics:
@@ -198,10 +218,30 @@ ui:
                       # Parenthesized so the UI path linter does not read .matches as a field.
                       - celExpr: '!(has(spec.components.engine.parameters.extensions.pgduckdb.enabled) && spec.components.engine.parameters.extensions.pgduckdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                         message: "pg_duckdb requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+                hll:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.hll.enabled
+                  fieldParams:
+                    label: "HLL"
+                    helperText: "HyperLogLog sketches for approximate distinct counts. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.hll.enabled) && spec.components.engine.parameters.extensions.hll.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "HLL requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.hll.enabled) && original.spec.components.engine.parameters.extensions.hll.enabled) || (has(spec.components.engine.parameters.extensions.hll.enabled) && spec.components.engine.parameters.extensions.hll.enabled)'
+                            message: "HLL cannot be disabled once enabled"
               componentsOrder:
                 - timescaledb
                 - timescaledbCommunity
                 - pgduckdb
+                - hll
           componentsOrder:
             - extensionToggles
         geospatial:
@@ -377,7 +417,7 @@ ui:
         graphMaterializedViews:
           uiType: group
           groupType: accordion
-          label: "Graph and materialized views"
+          label: "Graph, views, and data types"
           components:
             extensionToggles:
               uiType: group
@@ -414,9 +454,29 @@ ui:
                     celExpressions:
                       - celExpr: '!(has(spec.components.engine.parameters.extensions.age.enabled) && spec.components.engine.parameters.extensions.age.enabled) || (spec.version >= "18." && spec.version < "19.")'
                         message: "Apache AGE requires PostgreSQL 18. Select a 18.x database version to enable it."
+                pguuidv7:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.pguuidv7.enabled
+                  fieldParams:
+                    label: "pg_uuidv7"
+                    helperText: "Generates time-ordered UUIDv7 values. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.pguuidv7.enabled) && spec.components.engine.parameters.extensions.pguuidv7.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "pg_uuidv7 requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pguuidv7.enabled) && original.spec.components.engine.parameters.extensions.pguuidv7.enabled) || (has(spec.components.engine.parameters.extensions.pguuidv7.enabled) && spec.components.engine.parameters.extensions.pguuidv7.enabled)'
+                            message: "pg_uuidv7 cannot be disabled once enabled"
               componentsOrder:
                 - pgivm
                 - age
+                - pguuidv7
           componentsOrder:
             - extensionToggles
       componentsOrder:

@@ -203,6 +203,18 @@ type ExtensionsSpec struct {
 	// it to the application owner. Requires PostgreSQL 18.7+. Can only be
 	// enabled at creation; cannot be turned off.
 	PgDuckDB *ExtensionToggle `json:"pgduckdb,omitempty"`
+
+	// HLL provides HyperLogLog sketching data types for approximate distinct
+	// counts. Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+	HLL *ExtensionToggle `json:"hll,omitempty"`
+
+	// HypoPG creates hypothetical indexes for EXPLAIN planning. Requires
+	// PostgreSQL 18.7+. Cannot be turned off once enabled.
+	HypoPG *ExtensionToggle `json:"hypopg,omitempty"`
+
+	// PgUUIDv7 provides functions for UUIDv7 values. Requires PostgreSQL
+	// 18.7+. Cannot be turned off once enabled.
+	PgUUIDv7 *ExtensionToggle `json:"pguuidv7,omitempty"`
 }
 
 // ExtensionToggle switches a first-class extension on.

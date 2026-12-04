@@ -333,6 +333,27 @@ extensionCatalog:
             reference: ghcr.io/cnpg-extensions/pg-duckdb:1.2.2-202611241557-18-trixie@sha256:52917d76360c034efe93da5ee3ec10d3ea56a27d40d2885b5a39433bc22d7f08
           ld_library_path:
             - system
+        - name: hll
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          minVersion: "18.7"
+          sqlVersion: "2.21"
+          image:
+            reference: ghcr.io/cnpg-extensions/hll:2.21-202612020036-18-trixie@sha256:37fb5d1146f741956efb043de844054c70ee290d0da453e295eebb24469095ef
+        - name: hypopg
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          minVersion: "18.7"
+          sqlVersion: "1.4.5"
+          image:
+            reference: ghcr.io/cnpg-extensions/hypopg:1.4.5-202612020033-18-trixie@sha256:cd207e81ba20ab89fe780add086bd630420e33c6213a7f0a245819fdebc9c199
+        - name: pg-uuidv7
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          minVersion: "18.7"
+          sqlVersion: "1.8"
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-uuidv7:1.8.0-202612020648-18-trixie@sha256:3217b6373d3f8873a9562a16492e34397f1bc99548f26a1f5d3add878b7a8be4
 
 # -- Additional environment variables to set on the provider container
 extraEnv: []
