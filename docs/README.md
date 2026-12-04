@@ -73,6 +73,38 @@ the source identifies the repository responsible for the image. The full cnpg-ex
 inventory is also present with support level `available`; available entries are not exposed as
 provider controls until OpenEverest defines and tests their extension semantics.
 
+GitOps users can opt into a catalog entry without waiting for a first-class toggle:
+
+```yaml
+parameters:
+  extensions:
+    custom:
+      - name: h3
+        sqlName: h3
+```
+
+`name` resolves the image from the configured `ClusterImageCatalog`. `sqlName` is optional;
+when set, the provider also reconciles `CREATE EXTENSION` in the application database and
+honors `sqlVersion` and `sqlSchema` when provided. For an image outside the provider catalog,
+set `image.reference` (prefer a digest) and optionally the CloudNativePG path, environment and
+preload fields:
+
+```yaml
+parameters:
+  extensions:
+    custom:
+      - name: company-extension
+        image:
+          reference: registry.example/company-extension@sha256:...
+        sqlName: company_extension
+        preloadLibraries:
+          - company_extension
+```
+
+Custom image-volume extensions require PostgreSQL 18 and ImageVolume support. They are not
+rendered in the UI. A custom extension with `preloadLibraries` can only be added at instance
+creation, and an installed SQL extension cannot be removed.
+
 PostgreSQL minor releases can break the extension ABI (18.7 did), so one extension can have
 several builds per major. Give each one a `minVersion` (inclusive) and/or `maxVersion` (exclusive)
 PostgreSQL release, and set `extension` on entries whose `name` differs from the extension they
@@ -108,6 +140,7 @@ Upstream documentation for using each extension (not how this provider enables i
 - [pg_ivm](https://github.com/sraoss/pg_ivm)
 - [wal2json](https://github.com/eulerto/wal2json)
 - [Apache AGE](https://github.com/apache/age)
+- [DocumentDB](https://documentdb.io/)
 - [pg_cron](https://github.com/citusdata/pg_cron)
 - [pg_repack](https://reorg.github.io/pg_repack/)
 - [pg_partman](https://github.com/pgpartman/pg_partman/blob/development/doc/pg_partman.md)

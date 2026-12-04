@@ -120,6 +120,11 @@ type CNPGCustomSpec struct {
 // PostgreSQL 18 plus Kubernetes ImageVolume support (1.35+, or 1.33/1.34 with
 // the ImageVolume feature gate); adding one rolls the instance pods.
 type ExtensionsSpec struct {
+	// Custom adds image-volume extensions without requiring a provider release.
+	// An entry with image.reference mounts that image directly; otherwise the
+	// provider resolves name from the configured ClusterImageCatalog.
+	Custom []CustomExtension `json:"custom,omitempty"`
+
 	// TimescaleDB (image volume, Apache-2.0 edition) runs CREATE EXTENSION
 	// timescaledb in the application database. Cannot be turned off once enabled.
 	TimescaleDB *ExtensionToggle `json:"timescaledb,omitempty"`
@@ -273,6 +278,39 @@ type ExtensionsSpec struct {
 	PgCSV        *ExtensionToggle `json:"pgcsv,omitempty"`
 	Prefix       *ExtensionToggle `json:"prefix,omitempty"`
 	ToastInfo    *ExtensionToggle `json:"toastinfo,omitempty"`
+	// DocumentDB provides BSON documents and MongoDB-compatible data APIs.
+	// Requires PostgreSQL 18.7+ and automatically enables its image and SQL
+	// dependencies.
+	DocumentDB *ExtensionToggle `json:"documentdb,omitempty"`
+}
+
+// CustomExtension configures a catalog-backed or direct image-volume extension.
+// SQLName is optional for images that provide plugins or client tools only.
+type CustomExtension struct {
+	// Name is the extension image/configuration name in the CNPG Cluster.
+	Name string `json:"name"`
+	// Image mounts this OCI image directly instead of resolving Name from the
+	// provider's ClusterImageCatalog.
+	Image *corev1.ImageVolumeSource `json:"image,omitempty"`
+	// SQLName runs CREATE EXTENSION with this name in the application database.
+	// Empty mounts the image without creating a SQL extension.
+	SQLName string `json:"sqlName,omitempty"`
+	// SQLVersion selects the extension control-file version.
+	SQLVersion string `json:"sqlVersion,omitempty"`
+	// SQLSchema is the optional schema passed to CREATE EXTENSION.
+	SQLSchema string `json:"sqlSchema,omitempty"`
+	// PreloadLibraries lists libraries appended to shared_preload_libraries.
+	PreloadLibraries []string `json:"preloadLibraries,omitempty"`
+	// ExtensionControlPath adds directories to extension_control_path.
+	ExtensionControlPath []string `json:"extension_control_path,omitempty"`
+	// DynamicLibraryPath adds directories to dynamic_library_path.
+	DynamicLibraryPath []string `json:"dynamic_library_path,omitempty"`
+	// LDLibraryPath adds directories to ld_library_path.
+	LDLibraryPath []string `json:"ld_library_path,omitempty"`
+	// BinPath adds directories to the PostgreSQL process PATH.
+	BinPath []string `json:"bin_path,omitempty"`
+	// Env adds environment variables to the PostgreSQL process.
+	Env []cnpgv1.ExtensionEnvVar `json:"env,omitempty"`
 }
 
 // ExtensionToggle switches a first-class extension on.

@@ -82,7 +82,7 @@ func TestUIExtensionsUseCategoryAccordions(t *testing.T) {
 		"dataIntegration":        {"wal2json", "pgjsonschema", "pgcsv"},
 		"schedulingMaintenance":  {"pgcron", "pgrepack", "pgpartman"},
 		"developmentDiagnostics": {"pgtap", "pgdirtyread", "tablelog", "toastinfo"},
-		"graphMaterializedViews": {"pgivm", "age", "pguuidv7", "ip4r", "roaringbitmap", "asn1oid", "debversion", "numeral", "rational", "timestamp9", "unit"},
+		"graphMaterializedViews": {"pgivm", "age", "documentdb", "pguuidv7", "ip4r", "roaringbitmap", "asn1oid", "debversion", "numeral", "rational", "timestamp9", "unit"},
 	}
 	require.Len(t, categories, len(want))
 

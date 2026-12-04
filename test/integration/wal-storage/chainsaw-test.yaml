@@ -3,6 +3,8 @@ kind: Test
 metadata:
   name: wal-storage
 spec:
+  timeouts:
+    cleanup: 3m
   steps:
     # WAL expansion needs an expandable StorageClass. Use the default one when it
     # allows expansion (e.g. a CSI driver with a resizer, as on LKE). Otherwise
@@ -118,3 +120,15 @@ spec:
             timeout: 120s
             content: |
               kubectl delete instance/wal-test -n "$NAMESPACE" --wait=true --timeout=110s
+                # Namespace deletion can otherwise wait indefinitely on PVC protection
+                # after CNPG has removed the pods. Remove only this test's volume claims
+                # and, if needed, clear their protection finalizer after the owner has
+                # gone.
+                kubectl delete pvc -n "$NAMESPACE" --all --ignore-not-found --wait=false
+                for _ in $(seq 1 30); do
+                  [ -z "$(kubectl get pvc -n "$NAMESPACE" -o name 2>/dev/null)" ] && exit 0
+                  sleep 2
+                done
+                for pvc in $(kubectl get pvc -n "$NAMESPACE" -o name 2>/dev/null); do
+                  kubectl patch "$pvc" -n "$NAMESPACE" --type=merge -p '{"metadata":{"finalizers":[]}}' || true
+                done
