@@ -45,6 +45,7 @@ spec:
               [ "$(q "CREATE TEMP TABLE scratch USING duckdb AS SELECT g AS id FROM generate_series(1, 10) g" "SELECT count(*) FROM scratch")" = "10" ]
 
               # Simple cnpg-extensions images are mounted and usable through CREATE EXTENSION.
+              [ "$(q "SELECT h3_get_extension_version() IS NOT NULL")" = "t" ]
               [ "$(q "SELECT count(*) FROM pg_extension WHERE extname IN ('hll', 'hypopg', 'pg_uuidv7', 'extra_window_functions', 'first_last_agg', 'ip4r', 'roaringbitmap', 'pgtap', 'pg_dirtyread', 'q3c')")" = "10" ]
               q "CREATE TABLE events (id int, tag text)"
               [ "$(q "SELECT hll_cardinality(hll_add_agg(hll_hash_integer(id))) BETWEEN 95 AND 105 FROM generate_series(1, 100) AS s(id)")" = "t" ]

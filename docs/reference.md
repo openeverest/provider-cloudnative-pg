@@ -1504,6 +1504,123 @@ ASN1OID adds an ASN.1 object identifier type. Requires PostgreSQL 18.7+.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.custom`
+
+`[]object`
+
+Custom adds image-volume extensions without requiring a provider release.
+An entry with image.reference mounts that image directly; otherwise the
+provider resolves name from the configured ClusterImageCatalog.
+
+#### `extensions.custom[].bin_path`
+
+`[]string`
+
+BinPath adds directories to the PostgreSQL process PATH.
+
+#### `extensions.custom[].dynamic_library_path`
+
+`[]string`
+
+DynamicLibraryPath adds directories to dynamic_library_path.
+
+#### `extensions.custom[].env`
+
+`[]object`
+
+Env adds environment variables to the PostgreSQL process.
+
+#### `extensions.custom[].env[].name`
+
+`string` · required · at least 1 characters · pattern `^[a-zA-Z_][a-zA-Z0-9_]*$`
+
+Name of the environment variable to be injected into the
+PostgreSQL process.
+
+#### `extensions.custom[].env[].value`
+
+`string` · required · at least 1 characters
+
+Value of the environment variable. CloudNativePG performs a direct
+replacement of this value, with support for placeholder expansion.
+The ${`image_root`} placeholder resolves to the absolute mount path
+of the extension's volume (e.g., `/extensions/my-extension`). This
+is particularly useful for allowing applications or libraries to
+locate specific directories within the mounted image.
+Unrecognized placeholders are rejected. To include a literal ${...}
+in the value, escape it as $${...}.
+
+#### `extensions.custom[].extension_control_path`
+
+`[]string`
+
+ExtensionControlPath adds directories to extension_control_path.
+
+#### `extensions.custom[].image`
+
+`object`
+
+Image mounts this OCI image directly instead of resolving Name from the
+provider's ClusterImageCatalog.
+
+#### `extensions.custom[].image.pullPolicy`
+
+`string`
+
+Policy for pulling OCI objects. Possible values are:
+Always: the kubelet always attempts to pull the reference. Container creation will fail If the pull fails.
+Never: the kubelet never pulls the reference and only uses a local image or artifact. Container creation will fail if the reference isn't present.
+IfNotPresent: the kubelet pulls if the reference isn't already present on disk. Container creation will fail if the reference isn't present and the pull fails.
+Defaults to Always if :latest tag is specified, or IfNotPresent otherwise.
+
+#### `extensions.custom[].image.reference`
+
+`string`
+
+Required: Image or artifact reference to be used.
+Behaves in the same way as pod.spec.containers\[\*\].image.
+Pull secrets will be assembled in the same way as for the container image by looking up node credentials, SA image pull secrets, and pod spec image pull secrets.
+More info: https://kubernetes.io/docs/concepts/containers/images
+This field is optional to allow higher level config management to default or override
+container images in workload controllers like Deployments and StatefulSets.
+
+#### `extensions.custom[].ld_library_path`
+
+`[]string`
+
+LDLibraryPath adds directories to ld_library_path.
+
+#### `extensions.custom[].name`
+
+`string` · required
+
+Name is the extension image/configuration name in the CNPG Cluster.
+
+#### `extensions.custom[].preloadLibraries`
+
+`[]string`
+
+PreloadLibraries lists libraries appended to shared_preload_libraries.
+
+#### `extensions.custom[].sqlName`
+
+`string`
+
+SQLName runs CREATE EXTENSION with this name in the application database.
+Empty mounts the image without creating a SQL extension.
+
+#### `extensions.custom[].sqlSchema`
+
+`string`
+
+SQLSchema is the optional schema passed to CREATE EXTENSION.
+
+#### `extensions.custom[].sqlVersion`
+
+`string`
+
+SQLVersion selects the extension control-file version.
+
 #### `extensions.debversion`
 
 `object`

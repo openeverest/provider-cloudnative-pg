@@ -143,6 +143,11 @@ func TestValidateExtensions(t *testing.T) {
 		{name: "pg_duckdb on PG 18.6", custom: withExtensions(components.ExtensionsSpec{PgDuckDB: on}), engineVersion: "18.6", wantErr: true},
 		{name: "pg_duckdb on PG 17", custom: withExtensions(components.ExtensionsSpec{PgDuckDB: on}), engineVersion: "17.6", wantErr: true},
 		{name: "pg_partman worker as another role", custom: withParameters(withExtensions(components.ExtensionsSpec{PgPartman: on}), map[string]string{"pg_partman_bgw.role": "maintainer"}), engineVersion: "18.7"},
+		{name: "custom extension on PG 18.7", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom"}}}), engineVersion: "18.7"},
+		{name: "custom extension on PG 17", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom"}}}), engineVersion: "17.10", wantErr: true},
+		{name: "custom extension missing name", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{}}}), engineVersion: "18.7", wantErr: true},
+		{name: "custom direct image missing reference", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom", Image: &corev1.ImageVolumeSource{}}}}), engineVersion: "18.7", wantErr: true},
+		{name: "custom duplicate first-class image", custom: withExtensions(components.ExtensionsSpec{PostGIS: on, Custom: []components.CustomExtension{{Name: "postgis"}}}), engineVersion: "18.7", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -494,6 +499,8 @@ func TestValidateExtensionsAtCreation(t *testing.T) {
 		{name: "pg_duckdb enabled on an existing instance", custom: withExtensions(components.ExtensionsSpec{PgDuckDB: on}), cluster: clusterWith(), wantReject: true},
 		{name: "created with pg_duckdb", custom: withExtensions(components.ExtensionsSpec{PgDuckDB: on}), cluster: clusterWith("pg-duckdb")},
 		{name: "created with pg_partman", custom: withExtensions(components.ExtensionsSpec{PgPartman: on}), cluster: clusterWith("pg-partman")},
+		{name: "custom preload on existing instance", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom", PreloadLibraries: []string{"custom"}}}}), cluster: clusterWith(), wantReject: true},
+		{name: "created with custom preload", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom", PreloadLibraries: []string{"custom"}}}}), cluster: clusterWith("custom")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -578,6 +585,35 @@ func TestResolveExtensionImages(t *testing.T) {
 		},
 		{name: "missing for the major", custom: withExtensions(components.ExtensionsSpec{PgIVM: on}), wantErr: true},
 		{name: "missing catalog", custom: withExtensions(components.ExtensionsSpec{AGE: on}), catalog: "other", wantErr: true},
+		{
+			name: "custom catalog entry",
+			custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{
+				Name:       "age",
+				SQLVersion: "1.8.1",
+			}}}),
+			want: ExtensionImages{
+				"age": {Config: cnpgv1.ExtensionConfiguration{
+					Name:              "age",
+					ImageVolumeSource: corev1.ImageVolumeSource{Reference: "registry.example/age:1.8.0"},
+				}, SQLVersion: "1.8.1"},
+			},
+		},
+		{
+			name: "custom direct image needs no catalog",
+			custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{
+				Name:             "custom",
+				Image:            &corev1.ImageVolumeSource{Reference: "registry.example/custom@sha256:0123"},
+				SQLVersion:       "1.2",
+				PreloadLibraries: []string{"custom"},
+			}}}),
+			noCatalogs: true,
+			want: ExtensionImages{
+				"custom": {Config: cnpgv1.ExtensionConfiguration{
+					Name:              "custom",
+					ImageVolumeSource: corev1.ImageVolumeSource{Reference: "registry.example/custom@sha256:0123"},
+				}, SQLVersion: "1.2"},
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -585,6 +621,7 @@ func TestResolveExtensionImages(t *testing.T) {
 			if !tt.noCatalogs {
 				objects = append(objects, catalog.DeepCopy())
 			}
+
 			c, _ := newExtensionsTestContext(t, objects...)
 			name := cmp.Or(tt.catalog, "extensions")
 			got, err := ResolveExtensionImages(c, name, tt.custom, cmp.Or(tt.version, "18.4"), "")
@@ -595,6 +632,45 @@ func TestResolveExtensionImages(t *testing.T) {
 				t.Errorf("ResolveExtensionImages() = %+v, want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestApplyAndBuildCustomExtensions(t *testing.T) {
+	custom := withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{
+		Name:             "catalog-extension",
+		SQLName:          "catalog_sql",
+		SQLVersion:       "2.1",
+		SQLSchema:        "public",
+		PreloadLibraries: []string{"catalog_sql"},
+	}}})
+	images := ExtensionImages{
+		"catalog-extension": {
+			Config: cnpgv1.ExtensionConfiguration{
+				Name:              "catalog-extension",
+				ImageVolumeSource: corev1.ImageVolumeSource{Reference: "registry.example/catalog@sha256:0123"},
+			},
+		},
+	}
+
+	pg := &cnpgv1.Cluster{}
+	ApplyExtensions(pg, custom, images)
+	if len(pg.Spec.PostgresConfiguration.Extensions) != 1 ||
+		pg.Spec.PostgresConfiguration.Extensions[0].Name != "catalog-extension" {
+		t.Fatalf("custom extension not mounted: %+v", pg.Spec.PostgresConfiguration.Extensions)
+	}
+	if !slices.Contains(pg.Spec.PostgresConfiguration.AdditionalLibraries, "catalog_sql") {
+		t.Fatalf("custom preload library not added: %v", pg.Spec.PostgresConfiguration.AdditionalLibraries)
+	}
+
+	db := BuildExtensionsDatabase("pg", custom, ExtensionImages{
+		"catalog-extension": {SQLVersion: "2.1"},
+	})
+	if db == nil || len(db.Spec.Extensions) != 1 {
+		t.Fatalf("custom extension database = %+v", db)
+	}
+	got := db.Spec.Extensions[0]
+	if got.Name != "catalog_sql" || got.Version != "2.1" || got.Schema != "public" {
+		t.Fatalf("custom extension spec = %+v", got)
 	}
 }
 
@@ -681,6 +757,8 @@ func TestValidateExtensionsNotDisabled(t *testing.T) {
 		{name: "timescaledb disabled, pgvector kept", custom: withExtensions(components.ExtensionsSpec{PgVector: on}), created: []string{"timescaledb", "vector"}, wantReject: true},
 		{name: "timescaledb kept by the community edition", custom: withExtensions(components.ExtensionsSpec{TimescaleDBCommunity: on}), created: []string{"timescaledb"}},
 		{name: "operator-managed pgaudit disabled", custom: withExtensions(components.ExtensionsSpec{PgVector: on}), created: []string{"vector"}},
+		{name: "custom kept", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom", SQLName: "custom"}}}), created: []string{"custom"}},
+		{name: "custom removed", custom: withExtensions(components.ExtensionsSpec{}), created: []string{"custom"}, wantReject: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -28,6 +28,8 @@ spec:
   cluster:
     name: ext-duckdb
   extensions:
+    - name: h3
+      version: 4.2.3
     - name: pg_duckdb
     - name: hll
     - name: hypopg
