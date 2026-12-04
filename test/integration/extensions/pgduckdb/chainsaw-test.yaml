@@ -61,3 +61,7 @@ spec:
               [ "$(q "SELECT '1.2'::debversion < '1.10'::debversion")" = "t" ]
               [ "$(q "SELECT ('40'::numeral + '2'::numeral) = '42'::numeral")" = "t" ]
               [ "$(q "SELECT '1/2'::rational + '1/3'::rational = '5/6'::rational")" = "t" ]
+              [ "$(q "SELECT tdigest_percentile(id::float8, 100, 0.5::float8) BETWEEN 45 AND 55 FROM generate_series(1, 100) AS s(id)")" = "t" ]
+              [ "$(q "SELECT '2026-09-29 00:00:00.000000001'::timestamp9 < '2026-09-29 00:00:00.000000002'::timestamp9")" = "t" ]
+              [ "$(q "SELECT '1 m'::unit = '100 cm'::unit")" = "t" ]
+              [ "$(q "SELECT extversion FROM pg_extension WHERE extname = 'table_log'")" = "0.6.1" ]

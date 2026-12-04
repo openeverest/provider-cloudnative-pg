@@ -124,6 +124,10 @@ Upstream documentation for using each extension (not how this provider enables i
 - [debversion](https://salsa.debian.org/postgresql/postgresql-debversion)
 - [Numeral](https://github.com/df7cb/postgresql-numeral)
 - [Rational](https://github.com/begriffs/pg_rational)
+- [t-digest](https://github.com/tvondra/tdigest)
+- [timestamp9](https://github.com/optiver/timestamp9)
+- [unit](https://github.com/df7cb/postgresql-unit)
+- [table_log](https://github.com/df7cb/table_log)
 
 Extensions that are created in the database (everything but pgAudit and wal2json) cannot be
 disabled: dropping them would fail or destroy data, so the provider rejects it.

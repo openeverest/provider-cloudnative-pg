@@ -255,6 +255,19 @@ type ExtensionsSpec struct {
 
 	// Rational adds exact rational-number values. Requires PostgreSQL 18.7+.
 	Rational *ExtensionToggle `json:"rational,omitempty"`
+
+	// TDigest provides approximate quantile aggregates. Requires PostgreSQL 18.7+.
+	TDigest *ExtensionToggle `json:"tdigest,omitempty"`
+
+	// Timestamp9 provides nanosecond timestamp values. Requires PostgreSQL 18.7+.
+	Timestamp9 *ExtensionToggle `json:"timestamp9,omitempty"`
+
+	// Unit provides SI units and conversions. Requires PostgreSQL 18.7+.
+	Unit *ExtensionToggle `json:"unit,omitempty"`
+
+	// TableLog records table changes for point-in-time inspection. Requires
+	// PostgreSQL 18.7+.
+	TableLog *ExtensionToggle `json:"tablelog,omitempty"`
 }
 
 // ExtensionToggle switches a first-class extension on.

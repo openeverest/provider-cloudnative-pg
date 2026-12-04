@@ -1728,6 +1728,30 @@ spec:
                   required:
                     - enabled
                   type: object
+                tablelog:
+                  description: |-
+                    TableLog records table changes for point-in-time inspection. Requires
+                    PostgreSQL 18.7+.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                tdigest:
+                  description: TDigest provides approximate quantile aggregates. Requires PostgreSQL 18.7+.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 timescaledb:
                   description: |-
                     TimescaleDB (image volume, Apache-2.0 edition) runs CREATE EXTENSION
@@ -1750,6 +1774,28 @@ spec:
                     Requires PostgreSQL 18.6 or later (18.6 and 18.7 each have their own build,
                     matched to the database version); cannot be combined with timescaledb. Can
                     only be enabled at creation; cannot be turned off.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                timestamp9:
+                  description: Timestamp9 provides nanosecond timestamp values. Requires PostgreSQL 18.7+.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                unit:
+                  description: Unit provides SI units and conversions. Requires PostgreSQL 18.7+.
                   properties:
                     enabled:
                       description: |-
@@ -3776,9 +3822,29 @@ spec:
                             celExpressions:
                               - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgtap.enabled) && original.spec.components.engine.parameters.extensions.pgtap.enabled) || (has(spec.components.engine.parameters.extensions.pgtap.enabled) && spec.components.engine.parameters.extensions.pgtap.enabled)'
                                 message: pgTAP cannot be disabled once enabled
+                    tablelog:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Records table changes for later inspection or restoration. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: table_log
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.tablelog.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.tablelog.enabled) && spec.components.engine.parameters.extensions.tablelog.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: table_log requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.tablelog.enabled) && original.spec.components.engine.parameters.extensions.tablelog.enabled) || (has(spec.components.engine.parameters.extensions.tablelog.enabled) && spec.components.engine.parameters.extensions.tablelog.enabled)'
+                                message: table_log cannot be disabled once enabled
                   componentsOrder:
                     - pgtap
                     - pgdirtyread
+                    - tablelog
                   uiType: group
               componentsOrder:
                 - extensionToggles
@@ -4027,6 +4093,44 @@ spec:
                             celExpressions:
                               - celExpr: '!(has(original.spec.components.engine.parameters.extensions.roaringbitmap.enabled) && original.spec.components.engine.parameters.extensions.roaringbitmap.enabled) || (has(spec.components.engine.parameters.extensions.roaringbitmap.enabled) && spec.components.engine.parameters.extensions.roaringbitmap.enabled)'
                                 message: Roaring bitmap cannot be disabled once enabled
+                    timestamp9:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Nanosecond-precision timestamp values. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: timestamp9
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.timestamp9.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.timestamp9.enabled) && spec.components.engine.parameters.extensions.timestamp9.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: timestamp9 requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.timestamp9.enabled) && original.spec.components.engine.parameters.extensions.timestamp9.enabled) || (has(spec.components.engine.parameters.extensions.timestamp9.enabled) && spec.components.engine.parameters.extensions.timestamp9.enabled)'
+                                message: timestamp9 cannot be disabled once enabled
+                    unit:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: SI unit values, conversions and arithmetic. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: SI unit
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.unit.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.unit.enabled) && spec.components.engine.parameters.extensions.unit.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: SI unit requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.unit.enabled) && original.spec.components.engine.parameters.extensions.unit.enabled) || (has(spec.components.engine.parameters.extensions.unit.enabled) && spec.components.engine.parameters.extensions.unit.enabled)'
+                                message: SI unit cannot be disabled once enabled
                   componentsOrder:
                     - pgivm
                     - age
@@ -4037,6 +4141,8 @@ spec:
                     - debversion
                     - numeral
                     - rational
+                    - timestamp9
+                    - unit
                   uiType: group
               componentsOrder:
                 - extensionToggles
@@ -4260,6 +4366,25 @@ spec:
                         celExpressions:
                           - celExpr: '!(has(spec.components.engine.parameters.extensions.pgduckdb.enabled) && spec.components.engine.parameters.extensions.pgduckdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: pg_duckdb requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                    tdigest:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Approximate quantiles and percentiles. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: t-digest
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.tdigest.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.tdigest.enabled) && spec.components.engine.parameters.extensions.tdigest.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: t-digest requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.tdigest.enabled) && original.spec.components.engine.parameters.extensions.tdigest.enabled) || (has(spec.components.engine.parameters.extensions.tdigest.enabled) && spec.components.engine.parameters.extensions.tdigest.enabled)'
+                                message: t-digest cannot be disabled once enabled
                     timescaledb:
                       fieldParams:
                         defaultValue: false
@@ -4301,6 +4426,7 @@ spec:
                     - hll
                     - extraWindowFunctions
                     - firstLastAgg
+                    - tdigest
                   uiType: group
               componentsOrder:
                 - extensionToggles
