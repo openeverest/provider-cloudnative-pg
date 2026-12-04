@@ -65,6 +65,12 @@ can bump or mirror images with `helm upgrade`, or set `extensionCatalog.create=f
 `sql-version.extensions.openeverest.io/<major>.<name>` annotations), without upgrading the
 provider. A new image restarts the instances that use it.
 
+The rendered catalog also records the image `source` and `supportLevel` in
+`source.extensions.openeverest.io/<major>.<name>` and
+`support-level.extensions.openeverest.io/<major>.<name>` annotations. These are provider
+inventory metadata; CloudNativePG ignores them. Current shipped entries are `managed`, while
+the source identifies the repository responsible for the image.
+
 PostgreSQL minor releases can break the extension ABI (18.7 did), so one extension can have
 several builds per major. Give each one a `minVersion` (inclusive) and/or `maxVersion` (exclusive)
 PostgreSQL release, and set `extension` on entries whose `name` differs from the extension they
@@ -103,6 +109,17 @@ Upstream documentation for using each extension (not how this provider enables i
 - [pg_cron](https://github.com/citusdata/pg_cron)
 - [pg_repack](https://reorg.github.io/pg_repack/)
 - [pg_partman](https://github.com/pgpartman/pg_partman/blob/development/doc/pg_partman.md)
+- [pg_duckdb](https://github.com/duckdb/pg_duckdb)
+- [HLL](https://github.com/citusdata/postgresql-hll)
+- [HypoPG](https://github.com/HypoPG/hypopg)
+- [pg_uuidv7](https://github.com/fboulnois/pg_uuidv7)
+- [Extra window functions](https://github.com/xocolatl/extra_window_functions)
+- [first_last_agg](https://github.com/wulczer/first_last_agg)
+- [ip4r](https://github.com/RhodiumToad/ip4r)
+- [Roaring bitmap](https://github.com/ChenHuajun/pg_roaringbitmap)
+- [pgTAP](https://pgtap.org/)
+- [pg_dirtyread](https://github.com/df7cb/pg_dirtyread)
+- [Q3C](https://github.com/segasai/q3c)
 
 Extensions that are created in the database (everything but pgAudit and wal2json) cannot be
 disabled: dropping them would fail or destroy data, so the provider rejects it.

@@ -30,9 +30,11 @@ const SQLVersionAnnotationPrefix = "sql-version.extensions.openeverest.io/"
 // version, hold the extension the entry provides when its name differs, and
 // the inclusive minimum and exclusive maximum PostgreSQL release (major.minor).
 const (
-	ExtensionAnnotationPrefix  = "extension.extensions.openeverest.io/"
-	MinVersionAnnotationPrefix = "min-version.extensions.openeverest.io/"
-	MaxVersionAnnotationPrefix = "max-version.extensions.openeverest.io/"
+	ExtensionAnnotationPrefix    = "extension.extensions.openeverest.io/"
+	SourceAnnotationPrefix       = "source.extensions.openeverest.io/"
+	SupportLevelAnnotationPrefix = "support-level.extensions.openeverest.io/"
+	MinVersionAnnotationPrefix   = "min-version.extensions.openeverest.io/"
+	MaxVersionAnnotationPrefix   = "max-version.extensions.openeverest.io/"
 )
 
 // postgresSuperuser is the superuser CloudNativePG runs initdb and the Database
@@ -192,11 +194,12 @@ var firstClassExtensions = []extension{
 		sqlExtension: "pg_repack",
 	},
 	{
-		field:        "pgpartman",
-		toggle:       func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgPartman },
-		catalogEntry: "pg-partman",
-		sqlExtension: "pg_partman",
-		sqlSchema:    partmanSchema,
+		field:              "pgpartman",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgPartman },
+		catalogEntry:       "pg-partman",
+		sqlExtension:       "pg_partman",
+		sqlSchema:          partmanSchema,
+		minPostgresVersion: "18.7",
 		// The background worker that runs partition maintenance.
 		preloadLibraries: []string{"pg_partman_bgw"},
 		// It only maintains the databases named here.
@@ -216,6 +219,76 @@ var firstClassExtensions = []extension{
 		preloadLibraries:   []string{"pg_duckdb"},
 		// Only superusers and members of this role can run queries in DuckDB.
 		ownerParameters: []string{"duckdb.postgres_role"},
+	},
+	{
+		field:              "hll",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.HLL },
+		catalogEntry:       "hll",
+		sqlExtension:       "hll",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "hypopg",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.HypoPG },
+		catalogEntry:       "hypopg",
+		sqlExtension:       "hypopg",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "pguuidv7",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgUUIDv7 },
+		catalogEntry:       "pg-uuidv7",
+		sqlExtension:       "pg_uuidv7",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "extraWindowFunctions",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.ExtraWindowFunctions },
+		catalogEntry:       "extra-window-functions",
+		sqlExtension:       "extra_window_functions",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "firstLastAgg",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.FirstLastAgg },
+		catalogEntry:       "first-last-agg",
+		sqlExtension:       "first_last_agg",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "ip4r",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.IP4R },
+		catalogEntry:       "ip4r",
+		sqlExtension:       "ip4r",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "roaringbitmap",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.RoaringBitmap },
+		catalogEntry:       "roaringbitmap",
+		sqlExtension:       "roaringbitmap",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "pgtap",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgTAP },
+		catalogEntry:       "pgtap",
+		sqlExtension:       "pgtap",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "pgdirtyread",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgDirtyRead },
+		catalogEntry:       "pg-dirtyread",
+		sqlExtension:       "pg_dirtyread",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "q3c",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.Q3C },
+		catalogEntry:       "q3c",
+		sqlExtension:       "q3c",
+		minPostgresVersion: "18.7",
 	},
 }
 

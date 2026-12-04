@@ -203,6 +203,46 @@ type ExtensionsSpec struct {
 	// it to the application owner. Requires PostgreSQL 18.7+. Can only be
 	// enabled at creation; cannot be turned off.
 	PgDuckDB *ExtensionToggle `json:"pgduckdb,omitempty"`
+
+	// HLL provides HyperLogLog sketching data types for approximate distinct
+	// counts. Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+	HLL *ExtensionToggle `json:"hll,omitempty"`
+
+	// HypoPG creates hypothetical indexes for EXPLAIN planning. Requires
+	// PostgreSQL 18.7+. Cannot be turned off once enabled.
+	HypoPG *ExtensionToggle `json:"hypopg,omitempty"`
+
+	// PgUUIDv7 provides functions for UUIDv7 values. Requires PostgreSQL
+	// 18.7+. Cannot be turned off once enabled.
+	PgUUIDv7 *ExtensionToggle `json:"pguuidv7,omitempty"`
+
+	// ExtraWindowFunctions adds window functions that skip null values.
+	// Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+	ExtraWindowFunctions *ExtensionToggle `json:"extraWindowFunctions,omitempty"`
+
+	// FirstLastAgg adds first() and last() ordered aggregates. Requires
+	// PostgreSQL 18.7+. Cannot be turned off once enabled.
+	FirstLastAgg *ExtensionToggle `json:"firstLastAgg,omitempty"`
+
+	// IP4R provides IPv4 and IPv6 range types. Requires PostgreSQL 18.7+.
+	// Cannot be turned off once enabled.
+	IP4R *ExtensionToggle `json:"ip4r,omitempty"`
+
+	// RoaringBitmap provides compressed integer sets. Requires PostgreSQL
+	// 18.7+. Cannot be turned off once enabled.
+	RoaringBitmap *ExtensionToggle `json:"roaringbitmap,omitempty"`
+
+	// PgTAP provides SQL-based database testing. Requires PostgreSQL 18.7+.
+	// Cannot be turned off once enabled.
+	PgTAP *ExtensionToggle `json:"pgtap,omitempty"`
+
+	// PgDirtyRead allows reading dead tuple versions. Requires PostgreSQL
+	// 18.7+. Cannot be turned off once enabled.
+	PgDirtyRead *ExtensionToggle `json:"pgdirtyread,omitempty"`
+
+	// Q3C provides spherical coordinate indexes for sky-survey data. Requires
+	// PostgreSQL 18.7+. Cannot be turned off once enabled.
+	Q3C *ExtensionToggle `json:"q3c,omitempty"`
 }
 
 // ExtensionToggle switches a first-class extension on.

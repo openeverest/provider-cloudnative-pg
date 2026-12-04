@@ -1491,6 +1491,76 @@ ag_catalog. Can only be enabled at creation; cannot be turned off.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.extraWindowFunctions`
+
+`object`
+
+ExtraWindowFunctions adds window functions that skip null values.
+Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+
+#### `extensions.extraWindowFunctions.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.firstLastAgg`
+
+`object`
+
+FirstLastAgg adds first() and last() ordered aggregates. Requires
+PostgreSQL 18.7+. Cannot be turned off once enabled.
+
+#### `extensions.firstLastAgg.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.hll`
+
+`object`
+
+HLL provides HyperLogLog sketching data types for approximate distinct
+counts. Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+
+#### `extensions.hll.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.hypopg`
+
+`object`
+
+HypoPG creates hypothetical indexes for EXPLAIN planning. Requires
+PostgreSQL 18.7+. Cannot be turned off once enabled.
+
+#### `extensions.hypopg.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.ip4r`
+
+`object`
+
+IP4R provides IPv4 and IPv6 range types. Requires PostgreSQL 18.7+.
+Cannot be turned off once enabled.
+
+#### `extensions.ip4r.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.pgStatStatements`
 
 `object`
@@ -1536,6 +1606,20 @@ the owner can schedule jobs. Jobs run on the primary only. Can only be
 enabled at creation; cannot be turned off.
 
 #### `extensions.pgcron.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.pgdirtyread`
+
+`object`
+
+PgDirtyRead allows reading dead tuple versions. Requires PostgreSQL
+18.7+. Cannot be turned off once enabled.
+
+#### `extensions.pgdirtyread.enabled`
 
 `boolean` · required
 
@@ -1624,6 +1708,34 @@ database. Requires postgis. Cannot be turned off once enabled.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.pgtap`
+
+`object`
+
+PgTAP provides SQL-based database testing. Requires PostgreSQL 18.7+.
+Cannot be turned off once enabled.
+
+#### `extensions.pgtap.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.pguuidv7`
+
+`object`
+
+PgUUIDv7 provides functions for UUIDv7 values. Requires PostgreSQL
+18.7+. Cannot be turned off once enabled.
+
+#### `extensions.pguuidv7.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.pgvector`
 
 `object`
@@ -1647,6 +1759,34 @@ PostGIS (image volume) runs CREATE EXTENSION postgis in the application
 database. Cannot be turned off once enabled.
 
 #### `extensions.postgis.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.q3c`
+
+`object`
+
+Q3C provides spherical coordinate indexes for sky-survey data. Requires
+PostgreSQL 18.7+. Cannot be turned off once enabled.
+
+#### `extensions.q3c.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.roaringbitmap`
+
+`object`
+
+RoaringBitmap provides compressed integer sets. Requires PostgreSQL
+18.7+. Cannot be turned off once enabled.
+
+#### `extensions.roaringbitmap.enabled`
 
 `boolean` · required
 

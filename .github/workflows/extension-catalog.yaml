@@ -1,0 +1,70 @@
+name: Extension Catalog
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/extension-catalog.yaml
+      - charts/provider-cloudnative-pg/values.yaml
+      - charts/provider-cloudnative-pg/templates/extension-catalog.yaml
+      - hack/extension-catalog/check-coverage.sh
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify upstream catalogs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+
+      - name: Install yq
+        run: make yq
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Download upstream catalogs
+        run: |
+          curl -fsSL \
+            https://raw.githubusercontent.com/cloudnative-pg/artifacts/main/image-catalogs-extensions/catalog-minimal-trixie.yaml \
+            -o "$RUNNER_TEMP/official.yaml"
+          curl -fsSL \
+            https://raw.githubusercontent.com/cloudnative-pg/artifacts/main/image-catalogs-extensions/catalog-minimal-trixie.yaml.sigstore.json \
+            -o "$RUNNER_TEMP/official.yaml.sigstore.json"
+          curl -fsSL \
+            https://raw.githubusercontent.com/cnpg-extensions/artifacts/main/image-catalogs-extensions/catalog-minimal-trixie.yaml \
+            -o "$RUNNER_TEMP/community.yaml"
+          curl -fsSL \
+            https://raw.githubusercontent.com/cnpg-extensions/artifacts/main/image-catalogs-extensions/catalog-minimal-trixie.yaml.sigstore.json \
+            -o "$RUNNER_TEMP/community.yaml.sigstore.json"
+
+      - name: Verify CloudNativePG catalog signature
+        run: |
+          cosign verify-blob "$RUNNER_TEMP/official.yaml" \
+            --bundle "$RUNNER_TEMP/official.yaml.sigstore.json" \
+            --certificate-identity "https://github.com/cloudnative-pg/postgres-extensions-containers/.github/workflows/update-catalogs.yml@refs/heads/main" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+
+      - name: Verify cnpg-extensions catalog signature
+        run: |
+          cosign verify-blob "$RUNNER_TEMP/community.yaml" \
+            --bundle "$RUNNER_TEMP/community.yaml.sigstore.json" \
+            --certificate-identity "https://github.com/cnpg-extensions/postgres-extensions-containers/.github/workflows/update-catalogs.yml@refs/heads/main" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+
+      - name: Check extension coverage
+        run: |
+          bash hack/extension-catalog/check-coverage.sh \
+            charts/provider-cloudnative-pg/values.yaml \
+            "$RUNNER_TEMP/official.yaml" \
+            "$RUNNER_TEMP/community.yaml"

@@ -29,5 +29,15 @@ spec:
     name: ext-duckdb
   extensions:
     - name: pg_duckdb
+    - name: hll
+    - name: hypopg
+    - name: pg_uuidv7
+    - name: extra_window_functions
+    - name: first_last_agg
+    - name: ip4r
+    - name: roaringbitmap
+    - name: pgtap
+    - name: pg_dirtyread
+    - name: q3c
 status:
   applied: true

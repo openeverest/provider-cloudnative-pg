@@ -1402,6 +1402,71 @@ spec:
                   required:
                     - enabled
                   type: object
+                extraWindowFunctions:
+                  description: |-
+                    ExtraWindowFunctions adds window functions that skip null values.
+                    Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                firstLastAgg:
+                  description: |-
+                    FirstLastAgg adds first() and last() ordered aggregates. Requires
+                    PostgreSQL 18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                hll:
+                  description: |-
+                    HLL provides HyperLogLog sketching data types for approximate distinct
+                    counts. Requires PostgreSQL 18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                hypopg:
+                  description: |-
+                    HypoPG creates hypothetical indexes for EXPLAIN planning. Requires
+                    PostgreSQL 18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                ip4r:
+                  description: |-
+                    IP4R provides IPv4 and IPv6 range types. Requires PostgreSQL 18.7+.
+                    Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 pgStatStatements:
                   description: |-
                     PgStatStatements tracks planning and execution statistics of all SQL
@@ -1441,6 +1506,19 @@ spec:
                     EXTENSION pg_cron there and grants its owner USAGE on the cron schema, so
                     the owner can schedule jobs. Jobs run on the primary only. Can only be
                     enabled at creation; cannot be turned off.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                pgdirtyread:
+                  description: |-
+                    PgDirtyRead allows reading dead tuple versions. Requires PostgreSQL
+                    18.7+. Cannot be turned off once enabled.
                   properties:
                     enabled:
                       description: |-
@@ -1527,6 +1605,32 @@ spec:
                   required:
                     - enabled
                   type: object
+                pgtap:
+                  description: |-
+                    PgTAP provides SQL-based database testing. Requires PostgreSQL 18.7+.
+                    Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                pguuidv7:
+                  description: |-
+                    PgUUIDv7 provides functions for UUIDv7 values. Requires PostgreSQL
+                    18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 pgvector:
                   description: |-
                     PgVector runs CREATE EXTENSION vector in the application database. It ships
@@ -1545,6 +1649,32 @@ spec:
                   description: |-
                     PostGIS (image volume) runs CREATE EXTENSION postgis in the application
                     database. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                q3c:
+                  description: |-
+                    Q3C provides spherical coordinate indexes for sky-survey data. Requires
+                    PostgreSQL 18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                roaringbitmap:
+                  description: |-
+                    RoaringBitmap provides compressed integer sets. Requires PostgreSQL
+                    18.7+. Cannot be turned off once enabled.
                   properties:
                     enabled:
                       description: |-
@@ -3534,238 +3664,534 @@ spec:
           label: Database version
         extensions:
           components:
-            age:
-              fieldParams:
-                defaultValue: false
-                helperText: Graph database with openCypher queries. PostgreSQL 18 only; can only be enabled at creation and cannot be disabled. Run SET search_path = ag_catalog, "$user", public before using it.
-                label: Apache AGE
-                modes:
-                  edit:
-                    disabled: true
-                  restore:
-                    disabled: true
-              path: spec.components.engine.parameters.extensions.age.enabled
-              uiType: toggle
-              validation:
-                celExpressions:
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.age.enabled) && spec.components.engine.parameters.extensions.age.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                    message: Apache AGE requires PostgreSQL 18. Select a 18.x database version to enable it.
-            pgStatStatements:
-              fieldParams:
-                defaultValue: true
-                helperText: Tracks execution statistics of all SQL statements and exports the top statements as metrics. Set pg_stat_statements.* PostgreSQL parameters to tune it. Turning it on or off restarts the instances.
-                label: Query statistics (pg_stat_statements)
-                modes:
-                  edit:
-                    defaultValue: false
-              path: spec.components.engine.parameters.extensions.pgStatStatements.enabled
-              uiType: toggle
-            pgaudit:
-              fieldParams:
-                defaultValue: false
-                helperText: Audit logging of DDL and role changes (pgaudit.log = 'ddl, role'); set pgaudit.* PostgreSQL parameters to change it. Restarts the instances.
-                label: pgAudit
-              path: spec.components.engine.parameters.extensions.pgaudit.enabled
-              uiType: toggle
-            pgcron:
-              fieldParams:
-                defaultValue: false
-                helperText: Job scheduler (cron.schedule). Jobs run in the application database on the primary and resume after a failover. PostgreSQL 18 only; can only be enabled at creation and cannot be disabled.
-                label: pg_cron
-                modes:
-                  edit:
-                    disabled: true
-                  restore:
-                    disabled: true
-              path: spec.components.engine.parameters.extensions.pgcron.enabled
-              uiType: toggle
-              validation:
-                celExpressions:
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.pgcron.enabled) && spec.components.engine.parameters.extensions.pgcron.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                    message: pg_cron requires PostgreSQL 18. Select a 18.x database version to enable it.
-            pgduckdb:
-              fieldParams:
-                defaultValue: false
-                helperText: 'Runs analytical queries in the embedded DuckDB engine and reads Parquet, CSV and JSON from object storage. The application owner can run DuckDB queries. PostgreSQL 18.7+ only; preloaded: can only be enabled at creation and cannot be disabled.'
-                label: pg_duckdb
-                modes:
-                  edit:
-                    disabled: true
-                  restore:
-                    disabled: true
-              path: spec.components.engine.parameters.extensions.pgduckdb.enabled
-              uiType: toggle
-              validation:
-                celExpressions:
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.pgduckdb.enabled) && spec.components.engine.parameters.extensions.pgduckdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
-                    message: pg_duckdb requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
-            pgivm:
-              fieldParams:
-                defaultValue: false
-                helperText: Incrementally maintained materialized views. PostgreSQL 18 only; preloaded, so only at creation (CloudNativePG advises against adding an extension image and a preload library in one rollout); cannot be disabled.
-                label: pg_ivm
-                modes:
-                  edit:
-                    disabled: true
-                  restore:
-                    disabled: true
-              path: spec.components.engine.parameters.extensions.pgivm.enabled
-              uiType: toggle
-              validation:
-                celExpressions:
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.pgivm.enabled) && spec.components.engine.parameters.extensions.pgivm.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                    message: pg_ivm requires PostgreSQL 18. Select a 18.x database version to enable it.
-            pgpartman:
-              fieldParams:
-                defaultValue: false
-                helperText: 'Partition management (partman.create_parent). A background worker runs partition maintenance in the application database as its owner, hourly by default. PostgreSQL 18.7+ only; preloaded: can only be enabled at creation and cannot be disabled.'
-                label: pg_partman
-                modes:
-                  edit:
-                    disabled: true
-                  restore:
-                    disabled: true
-              path: spec.components.engine.parameters.extensions.pgpartman.enabled
-              uiType: toggle
-              validation:
-                celExpressions:
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.pgpartman.enabled) && spec.components.engine.parameters.extensions.pgpartman.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
-                    message: pg_partman requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
-            pgrepack:
-              fieldParams:
-                defaultValue: false
-                helperText: 'Removes table and index bloat with minimal locking. Run the client in an instance pod: /extensions/pg-repack/bin/pg_repack. PostgreSQL 18 only; enabling it restarts the instances; cannot be disabled once enabled.'
-                label: pg_repack
-                modes:
-                  restore:
-                    disabled: true
-              path: spec.components.engine.parameters.extensions.pgrepack.enabled
-              uiType: toggle
-              validation:
-                celExpressions:
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrepack.enabled) && spec.components.engine.parameters.extensions.pgrepack.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                    message: pg_repack requires PostgreSQL 18. Select a 18.x database version to enable it.
-                modes:
-                  edit:
-                    celExpressions:
-                      - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgrepack.enabled) && original.spec.components.engine.parameters.extensions.pgrepack.enabled) || (has(spec.components.engine.parameters.extensions.pgrepack.enabled) && spec.components.engine.parameters.extensions.pgrepack.enabled)'
-                        message: pg_repack cannot be disabled once enabled
-            pgrouting:
-              fieldParams:
-                defaultValue: false
-                helperText: Routing on PostGIS geometries. PostgreSQL 18 only; requires PostGIS; enabling it restarts the instances; cannot be disabled once enabled.
-                label: pgRouting
-                modes:
-                  restore:
-                    disabled: true
-              path: spec.components.engine.parameters.extensions.pgrouting.enabled
-              uiType: toggle
-              validation:
-                celExpressions:
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                    message: pgRouting requires PostgreSQL 18. Select a 18.x database version to enable it.
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled) || (has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled)'
-                    message: pgRouting requires PostGIS. Enable PostGIS too.
-                modes:
-                  edit:
-                    celExpressions:
-                      - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgrouting.enabled) && original.spec.components.engine.parameters.extensions.pgrouting.enabled) || (has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled)'
-                        message: pgRouting cannot be disabled once enabled
-            pgvector:
-              fieldParams:
-                defaultValue: false
-                helperText: Vector similarity search. Installed in the application database; cannot be disabled once enabled.
-                label: pgvector
-              path: spec.components.engine.parameters.extensions.pgvector.enabled
-              uiType: toggle
-              validation:
-                modes:
-                  edit:
-                    celExpressions:
-                      - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgvector.enabled) && original.spec.components.engine.parameters.extensions.pgvector.enabled) || (has(spec.components.engine.parameters.extensions.pgvector.enabled) && spec.components.engine.parameters.extensions.pgvector.enabled)'
-                        message: pgvector cannot be disabled once enabled
-            postgis:
-              fieldParams:
-                defaultValue: false
-                helperText: Spatial types and functions. PostgreSQL 18 only; enabling it restarts the instances; cannot be disabled once enabled.
-                label: PostGIS
-                modes:
-                  restore:
-                    disabled: true
-              path: spec.components.engine.parameters.extensions.postgis.enabled
-              uiType: toggle
-              validation:
-                celExpressions:
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                    message: PostGIS requires PostgreSQL 18. Select a 18.x database version to enable it.
-                modes:
-                  edit:
-                    celExpressions:
-                      - celExpr: '!(has(original.spec.components.engine.parameters.extensions.postgis.enabled) && original.spec.components.engine.parameters.extensions.postgis.enabled) || (has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled)'
-                        message: PostGIS cannot be disabled once enabled
-            timescaledb:
-              fieldParams:
-                defaultValue: false
-                helperText: Time-series hypertables. PostgreSQL 18 only; preloaded, so only at creation (CloudNativePG advises against adding an extension image and a preload library in one rollout); cannot be disabled.
-                label: TimescaleDB (Apache-2.0)
-                modes:
-                  edit:
-                    disabled: true
-                  restore:
-                    disabled: true
-              path: spec.components.engine.parameters.extensions.timescaledb.enabled
-              uiType: toggle
-              validation:
-                celExpressions:
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.timescaledb.enabled) && spec.components.engine.parameters.extensions.timescaledb.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                    message: TimescaleDB requires PostgreSQL 18. Select a 18.x database version to enable it.
-            timescaledbCommunity:
-              fieldParams:
-                defaultValue: false
-                helperText: 'TimescaleDB with compression, continuous aggregates and policies. These features are under the Timescale License (TSL), which is not open source: use it only internally or with a license from Timescale; offering it to third parties as a database service is prohibited. Needs PostgreSQL 18.6 or later, such as 18.6 or 18.7 (each has its own build, matched to the database version); preloaded, so only at creation; cannot be disabled or combined with TimescaleDB (Apache-2.0).'
-                label: TimescaleDB Community (Timescale License)
-                modes:
-                  edit:
-                    disabled: true
-                  restore:
-                    disabled: true
-              path: spec.components.engine.parameters.extensions.timescaledbCommunity.enabled
-              uiType: toggle
-              validation:
-                celExpressions:
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.timescaledbCommunity.enabled) && spec.components.engine.parameters.extensions.timescaledbCommunity.enabled) || (spec.version).matches("^18\\.([6-9]|[1-9][0-9]+)(\\.|$)")'
-                    message: TimescaleDB Community requires PostgreSQL 18.6 or later. Select 18.6, 18.7 or a newer 18.x database version to enable it.
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.timescaledbCommunity.enabled) && spec.components.engine.parameters.extensions.timescaledbCommunity.enabled && has(spec.components.engine.parameters.extensions.timescaledb.enabled) && spec.components.engine.parameters.extensions.timescaledb.enabled)'
-                    message: Enable either TimescaleDB (Apache-2.0) or TimescaleDB Community, not both.
-            wal2json:
-              fieldParams:
-                defaultValue: false
-                helperText: JSON output plugin for logical decoding (change data capture). PostgreSQL 18 only; enabling or disabling it restarts the instances; drop the replication slots that use it before disabling.
-                label: wal2json
-                modes:
-                  restore:
-                    disabled: true
-              path: spec.components.engine.parameters.extensions.wal2json.enabled
-              uiType: toggle
-              validation:
-                celExpressions:
-                  - celExpr: '!(has(spec.components.engine.parameters.extensions.wal2json.enabled) && spec.components.engine.parameters.extensions.wal2json.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                    message: wal2json requires PostgreSQL 18. Select a 18.x database version to enable it.
+            dataIntegration:
+              components:
+                extensionToggles:
+                  components:
+                    wal2json:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: JSON output plugin for logical decoding (change data capture). PostgreSQL 18 only; enabling or disabling it restarts the instances; drop the replication slots that use it before disabling.
+                        label: wal2json
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.wal2json.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.wal2json.enabled) && spec.components.engine.parameters.extensions.wal2json.enabled) || (spec.version >= "18." && spec.version < "19.")'
+                            message: wal2json requires PostgreSQL 18. Select a 18.x database version to enable it.
+                  componentsOrder:
+                    - wal2json
+                  uiType: group
+              componentsOrder:
+                - extensionToggles
+              groupType: accordion
+              label: Replication and change data
+              uiType: group
+            developmentDiagnostics:
+              components:
+                extensionToggles:
+                  components:
+                    pgdirtyread:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Reads dead tuple versions that VACUUM has not reclaimed yet. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: pg_dirtyread
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgdirtyread.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgdirtyread.enabled) && spec.components.engine.parameters.extensions.pgdirtyread.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: pg_dirtyread requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgdirtyread.enabled) && original.spec.components.engine.parameters.extensions.pgdirtyread.enabled) || (has(spec.components.engine.parameters.extensions.pgdirtyread.enabled) && spec.components.engine.parameters.extensions.pgdirtyread.enabled)'
+                                message: pg_dirtyread cannot be disabled once enabled
+                    pgtap:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: SQL-based unit testing for database behavior. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: pgTAP
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgtap.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgtap.enabled) && spec.components.engine.parameters.extensions.pgtap.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: pgTAP requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgtap.enabled) && original.spec.components.engine.parameters.extensions.pgtap.enabled) || (has(spec.components.engine.parameters.extensions.pgtap.enabled) && spec.components.engine.parameters.extensions.pgtap.enabled)'
+                                message: pgTAP cannot be disabled once enabled
+                  componentsOrder:
+                    - pgtap
+                    - pgdirtyread
+                  uiType: group
+              componentsOrder:
+                - extensionToggles
+              groupType: accordion
+              label: Development and diagnostics
+              uiType: group
+            geospatial:
+              components:
+                extensionToggles:
+                  components:
+                    pgrouting:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Routing on PostGIS geometries. PostgreSQL 18 only; requires PostGIS; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: pgRouting
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgrouting.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled) || (spec.version >= "18." && spec.version < "19.")'
+                            message: pgRouting requires PostgreSQL 18. Select a 18.x database version to enable it.
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled) || (has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled)'
+                            message: pgRouting requires PostGIS. Enable PostGIS too.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgrouting.enabled) && original.spec.components.engine.parameters.extensions.pgrouting.enabled) || (has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled)'
+                                message: pgRouting cannot be disabled once enabled
+                    postgis:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Spatial types and functions. PostgreSQL 18 only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: PostGIS
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.postgis.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled) || (spec.version >= "18." && spec.version < "19.")'
+                            message: PostGIS requires PostgreSQL 18. Select a 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.postgis.enabled) && original.spec.components.engine.parameters.extensions.postgis.enabled) || (has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled)'
+                                message: PostGIS cannot be disabled once enabled
+                    q3c:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Indexes and queries spherical sky-survey coordinates. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: Q3C
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.q3c.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.q3c.enabled) && spec.components.engine.parameters.extensions.q3c.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: Q3C requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.q3c.enabled) && original.spec.components.engine.parameters.extensions.q3c.enabled) || (has(spec.components.engine.parameters.extensions.q3c.enabled) && spec.components.engine.parameters.extensions.q3c.enabled)'
+                                message: Q3C cannot be disabled once enabled
+                  componentsOrder:
+                    - postgis
+                    - pgrouting
+                    - q3c
+                  uiType: group
+              componentsOrder:
+                - extensionToggles
+              groupType: accordion
+              label: Geospatial
+              uiType: group
+            graphMaterializedViews:
+              components:
+                extensionToggles:
+                  components:
+                    age:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Graph database with openCypher queries. PostgreSQL 18 only; can only be enabled at creation and cannot be disabled. Run SET search_path = ag_catalog, "$user", public before using it.
+                        label: Apache AGE
+                        modes:
+                          edit:
+                            disabled: true
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.age.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.age.enabled) && spec.components.engine.parameters.extensions.age.enabled) || (spec.version >= "18." && spec.version < "19.")'
+                            message: Apache AGE requires PostgreSQL 18. Select a 18.x database version to enable it.
+                    ip4r:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: IPv4 and IPv6 address/range types with index support. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: ip4r
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.ip4r.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.ip4r.enabled) && spec.components.engine.parameters.extensions.ip4r.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: ip4r requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.ip4r.enabled) && original.spec.components.engine.parameters.extensions.ip4r.enabled) || (has(spec.components.engine.parameters.extensions.ip4r.enabled) && spec.components.engine.parameters.extensions.ip4r.enabled)'
+                                message: ip4r cannot be disabled once enabled
+                    pgivm:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Incrementally maintained materialized views. PostgreSQL 18 only; preloaded, so only at creation (CloudNativePG advises against adding an extension image and a preload library in one rollout); cannot be disabled.
+                        label: pg_ivm
+                        modes:
+                          edit:
+                            disabled: true
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgivm.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgivm.enabled) && spec.components.engine.parameters.extensions.pgivm.enabled) || (spec.version >= "18." && spec.version < "19.")'
+                            message: pg_ivm requires PostgreSQL 18. Select a 18.x database version to enable it.
+                    pguuidv7:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Generates time-ordered UUIDv7 values. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: pg_uuidv7
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pguuidv7.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pguuidv7.enabled) && spec.components.engine.parameters.extensions.pguuidv7.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: pg_uuidv7 requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pguuidv7.enabled) && original.spec.components.engine.parameters.extensions.pguuidv7.enabled) || (has(spec.components.engine.parameters.extensions.pguuidv7.enabled) && spec.components.engine.parameters.extensions.pguuidv7.enabled)'
+                                message: pg_uuidv7 cannot be disabled once enabled
+                    roaringbitmap:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Compressed integer sets and set operations. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: Roaring bitmap
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.roaringbitmap.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.roaringbitmap.enabled) && spec.components.engine.parameters.extensions.roaringbitmap.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: Roaring bitmap requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.roaringbitmap.enabled) && original.spec.components.engine.parameters.extensions.roaringbitmap.enabled) || (has(spec.components.engine.parameters.extensions.roaringbitmap.enabled) && spec.components.engine.parameters.extensions.roaringbitmap.enabled)'
+                                message: Roaring bitmap cannot be disabled once enabled
+                  componentsOrder:
+                    - pgivm
+                    - age
+                    - pguuidv7
+                    - ip4r
+                    - roaringbitmap
+                  uiType: group
+              componentsOrder:
+                - extensionToggles
+              groupType: accordion
+              label: Graph, views, and data types
+              uiType: group
+            observability:
+              components:
+                extensionToggles:
+                  components:
+                    hypopg:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Creates hypothetical indexes for EXPLAIN planning without building them. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: HypoPG
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.hypopg.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.hypopg.enabled) && spec.components.engine.parameters.extensions.hypopg.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: HypoPG requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.hypopg.enabled) && original.spec.components.engine.parameters.extensions.hypopg.enabled) || (has(spec.components.engine.parameters.extensions.hypopg.enabled) && spec.components.engine.parameters.extensions.hypopg.enabled)'
+                                message: HypoPG cannot be disabled once enabled
+                    pgStatStatements:
+                      fieldParams:
+                        defaultValue: true
+                        helperText: Tracks execution statistics of all SQL statements and exports the top statements as metrics. Set pg_stat_statements.* PostgreSQL parameters to tune it. Turning it on or off restarts the instances.
+                        label: Query statistics (pg_stat_statements)
+                        modes:
+                          edit:
+                            defaultValue: false
+                      path: spec.components.engine.parameters.extensions.pgStatStatements.enabled
+                      uiType: toggle
+                    pgaudit:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Audit logging of DDL and role changes (pgaudit.log = 'ddl, role'); set pgaudit.* PostgreSQL parameters to change it. Restarts the instances.
+                        label: pgAudit
+                      path: spec.components.engine.parameters.extensions.pgaudit.enabled
+                      uiType: toggle
+                  componentsOrder:
+                    - pgaudit
+                    - pgStatStatements
+                    - hypopg
+                  uiType: group
+              componentsOrder:
+                - extensionToggles
+              groupType: accordion
+              label: Core and observability
+              uiType: group
+            schedulingMaintenance:
+              components:
+                extensionToggles:
+                  components:
+                    pgcron:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Job scheduler (cron.schedule). Jobs run in the application database on the primary and resume after a failover. PostgreSQL 18 only; can only be enabled at creation and cannot be disabled.
+                        label: pg_cron
+                        modes:
+                          edit:
+                            disabled: true
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgcron.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgcron.enabled) && spec.components.engine.parameters.extensions.pgcron.enabled) || (spec.version >= "18." && spec.version < "19.")'
+                            message: pg_cron requires PostgreSQL 18. Select a 18.x database version to enable it.
+                    pgpartman:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: 'Partition management (partman.create_parent). A background worker runs partition maintenance in the application database as its owner, hourly by default. PostgreSQL 18.7+ only; preloaded: can only be enabled at creation and cannot be disabled.'
+                        label: pg_partman
+                        modes:
+                          edit:
+                            disabled: true
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgpartman.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgpartman.enabled) && spec.components.engine.parameters.extensions.pgpartman.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: pg_partman requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                    pgrepack:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: 'Removes table and index bloat with minimal locking. Run the client in an instance pod: /extensions/pg-repack/bin/pg_repack. PostgreSQL 18 only; enabling it restarts the instances; cannot be disabled once enabled.'
+                        label: pg_repack
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgrepack.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrepack.enabled) && spec.components.engine.parameters.extensions.pgrepack.enabled) || (spec.version >= "18." && spec.version < "19.")'
+                            message: pg_repack requires PostgreSQL 18. Select a 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgrepack.enabled) && original.spec.components.engine.parameters.extensions.pgrepack.enabled) || (has(spec.components.engine.parameters.extensions.pgrepack.enabled) && spec.components.engine.parameters.extensions.pgrepack.enabled)'
+                                message: pg_repack cannot be disabled once enabled
+                  componentsOrder:
+                    - pgcron
+                    - pgrepack
+                    - pgpartman
+                  uiType: group
+              componentsOrder:
+                - extensionToggles
+              groupType: accordion
+              label: Scheduling and maintenance
+              uiType: group
+            searchAI:
+              components:
+                extensionToggles:
+                  components:
+                    pgvector:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Vector similarity search. Installed in the application database; cannot be disabled once enabled.
+                        label: pgvector
+                      path: spec.components.engine.parameters.extensions.pgvector.enabled
+                      uiType: toggle
+                      validation:
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgvector.enabled) && original.spec.components.engine.parameters.extensions.pgvector.enabled) || (has(spec.components.engine.parameters.extensions.pgvector.enabled) && spec.components.engine.parameters.extensions.pgvector.enabled)'
+                                message: pgvector cannot be disabled once enabled
+                  componentsOrder:
+                    - pgvector
+                  uiType: group
+              componentsOrder:
+                - extensionToggles
+              groupType: accordion
+              label: Search and AI
+              uiType: group
+            timeSeriesAnalytics:
+              components:
+                extensionToggles:
+                  components:
+                    extraWindowFunctions:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Window functions such as lag_ignore_nulls and lead_ignore_nulls. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: Extra window functions
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.extraWindowFunctions.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) && spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: Extra window functions requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) && original.spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) || (has(spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) && spec.components.engine.parameters.extensions.extraWindowFunctions.enabled)'
+                                message: Extra window functions cannot be disabled once enabled
+                    firstLastAgg:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Ordered first() and last() aggregate functions. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: First/last aggregates
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.firstLastAgg.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.firstLastAgg.enabled) && spec.components.engine.parameters.extensions.firstLastAgg.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: First/last aggregates requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.firstLastAgg.enabled) && original.spec.components.engine.parameters.extensions.firstLastAgg.enabled) || (has(spec.components.engine.parameters.extensions.firstLastAgg.enabled) && spec.components.engine.parameters.extensions.firstLastAgg.enabled)'
+                                message: First/last aggregates cannot be disabled once enabled
+                    hll:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: HyperLogLog sketches for approximate distinct counts. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: HLL
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.hll.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.hll.enabled) && spec.components.engine.parameters.extensions.hll.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: HLL requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.hll.enabled) && original.spec.components.engine.parameters.extensions.hll.enabled) || (has(spec.components.engine.parameters.extensions.hll.enabled) && spec.components.engine.parameters.extensions.hll.enabled)'
+                                message: HLL cannot be disabled once enabled
+                    pgduckdb:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: 'Runs analytical queries in the embedded DuckDB engine and reads Parquet, CSV and JSON from object storage. The application owner can run DuckDB queries. PostgreSQL 18.7+ only; preloaded: can only be enabled at creation and cannot be disabled.'
+                        label: pg_duckdb
+                        modes:
+                          edit:
+                            disabled: true
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgduckdb.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgduckdb.enabled) && spec.components.engine.parameters.extensions.pgduckdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: pg_duckdb requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                    timescaledb:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Time-series hypertables. PostgreSQL 18 only; preloaded, so only at creation (CloudNativePG advises against adding an extension image and a preload library in one rollout); cannot be disabled.
+                        label: TimescaleDB (Apache-2.0)
+                        modes:
+                          edit:
+                            disabled: true
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.timescaledb.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.timescaledb.enabled) && spec.components.engine.parameters.extensions.timescaledb.enabled) || (spec.version >= "18." && spec.version < "19.")'
+                            message: TimescaleDB requires PostgreSQL 18. Select a 18.x database version to enable it.
+                    timescaledbCommunity:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: 'TimescaleDB with compression, continuous aggregates and policies. These features are under the Timescale License (TSL), which is not open source: use it only internally or with a license from Timescale; offering it to third parties as a database service is prohibited. Needs PostgreSQL 18.6 or later, such as 18.6 or 18.7 (each has its own build, matched to the database version); preloaded, so only at creation; cannot be disabled or combined with TimescaleDB (Apache-2.0).'
+                        label: TimescaleDB Community (Timescale License)
+                        modes:
+                          edit:
+                            disabled: true
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.timescaledbCommunity.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.timescaledbCommunity.enabled) && spec.components.engine.parameters.extensions.timescaledbCommunity.enabled) || (spec.version).matches("^18\\.([6-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: TimescaleDB Community requires PostgreSQL 18.6 or later. Select 18.6, 18.7 or a newer 18.x database version to enable it.
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.timescaledbCommunity.enabled) && spec.components.engine.parameters.extensions.timescaledbCommunity.enabled && has(spec.components.engine.parameters.extensions.timescaledb.enabled) && spec.components.engine.parameters.extensions.timescaledb.enabled)'
+                            message: Enable either TimescaleDB (Apache-2.0) or TimescaleDB Community, not both.
+                  componentsOrder:
+                    - timescaledb
+                    - timescaledbCommunity
+                    - pgduckdb
+                    - hll
+                    - extraWindowFunctions
+                    - firstLastAgg
+                  uiType: group
+              componentsOrder:
+                - extensionToggles
+              groupType: accordion
+              label: Time series and analytics
+              uiType: group
           componentsOrder:
-            - pgvector
-            - pgaudit
-            - pgStatStatements
-            - timescaledb
-            - timescaledbCommunity
-            - postgis
-            - pgrouting
-            - pgivm
-            - wal2json
-            - age
-            - pgcron
-            - pgrepack
-            - pgpartman
-            - pgduckdb
+            - observability
+            - timeSeriesAnalytics
+            - geospatial
+            - searchAI
+            - dataIntegration
+            - schedulingMaintenance
+            - developmentDiagnostics
+            - graphMaterializedViews
           description: Optional PostgreSQL extensions to install and enable on this instance.
           label: Extensions
         pooler:
