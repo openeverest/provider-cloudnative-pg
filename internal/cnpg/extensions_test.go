@@ -135,6 +135,7 @@ func TestValidateExtensions(t *testing.T) {
 		{name: "pg_cron in another database", custom: withCronDatabase(withExtensions(components.ExtensionsSpec{PgCron: on}), "postgres"), engineVersion: "18.4", wantErr: true},
 		{name: "cron.database_name without pg_cron", custom: withCronDatabase(withExtensions(components.ExtensionsSpec{PgVector: on}), "postgres"), engineVersion: "18.4"},
 		{name: "pg_partman on PG 18", custom: withExtensions(components.ExtensionsSpec{PgPartman: on}), engineVersion: "18.7"},
+		{name: "pg_partman on PG 18.6", custom: withExtensions(components.ExtensionsSpec{PgPartman: on}), engineVersion: "18.6", wantErr: true},
 		{name: "pg_partman on PG 17", custom: withExtensions(components.ExtensionsSpec{PgPartman: on}), engineVersion: "17.6", wantErr: true},
 		{name: "pg_partman worker in the application database", custom: withParameters(withExtensions(components.ExtensionsSpec{PgPartman: on}), map[string]string{"pg_partman_bgw.dbname": "app"}), engineVersion: "18.7"},
 		{name: "pg_partman worker in another database", custom: withParameters(withExtensions(components.ExtensionsSpec{PgPartman: on}), map[string]string{"pg_partman_bgw.dbname": "app,postgres"}), engineVersion: "18.7", wantErr: true},

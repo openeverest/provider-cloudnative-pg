@@ -17,6 +17,8 @@ metadata:
     {{- with $extension.extension }}
     extension.extensions.openeverest.io/{{ $entry.major }}.{{ $extension.name }}: {{ . | quote }}
     {{- end }}
+    source.extensions.openeverest.io/{{ $entry.major }}.{{ $extension.name }}: {{ $extension.source | quote }}
+    support-level.extensions.openeverest.io/{{ $entry.major }}.{{ $extension.name }}: {{ $extension.supportLevel | quote }}
     {{- with $extension.minVersion }}
     min-version.extensions.openeverest.io/{{ $entry.major }}.{{ $extension.name }}: {{ . | quote }}
     {{- end }}
@@ -33,7 +35,7 @@ spec:
       {{- with $entry.extensions }}
       extensions:
         {{- range $extension := . }}
-        {{- toYaml (list (omit $extension "sqlVersion" "extension" "minVersion" "maxVersion")) | nindent 8 }}
+        {{- toYaml (list (omit $extension "source" "supportLevel" "sqlVersion" "extension" "minVersion" "maxVersion")) | nindent 8 }}
         {{- end }}
       {{- end }}
     {{- end }}

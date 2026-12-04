@@ -30,9 +30,11 @@ const SQLVersionAnnotationPrefix = "sql-version.extensions.openeverest.io/"
 // version, hold the extension the entry provides when its name differs, and
 // the inclusive minimum and exclusive maximum PostgreSQL release (major.minor).
 const (
-	ExtensionAnnotationPrefix  = "extension.extensions.openeverest.io/"
-	MinVersionAnnotationPrefix = "min-version.extensions.openeverest.io/"
-	MaxVersionAnnotationPrefix = "max-version.extensions.openeverest.io/"
+	ExtensionAnnotationPrefix    = "extension.extensions.openeverest.io/"
+	SourceAnnotationPrefix       = "source.extensions.openeverest.io/"
+	SupportLevelAnnotationPrefix = "support-level.extensions.openeverest.io/"
+	MinVersionAnnotationPrefix   = "min-version.extensions.openeverest.io/"
+	MaxVersionAnnotationPrefix   = "max-version.extensions.openeverest.io/"
 )
 
 // postgresSuperuser is the superuser CloudNativePG runs initdb and the Database
@@ -192,11 +194,12 @@ var firstClassExtensions = []extension{
 		sqlExtension: "pg_repack",
 	},
 	{
-		field:        "pgpartman",
-		toggle:       func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgPartman },
-		catalogEntry: "pg-partman",
-		sqlExtension: "pg_partman",
-		sqlSchema:    partmanSchema,
+		field:              "pgpartman",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgPartman },
+		catalogEntry:       "pg-partman",
+		sqlExtension:       "pg_partman",
+		sqlSchema:          partmanSchema,
+		minPostgresVersion: "18.7",
 		// The background worker that runs partition maintenance.
 		preloadLibraries: []string{"pg_partman_bgw"},
 		// It only maintains the databases named here.

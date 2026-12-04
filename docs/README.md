@@ -65,6 +65,12 @@ can bump or mirror images with `helm upgrade`, or set `extensionCatalog.create=f
 `sql-version.extensions.openeverest.io/<major>.<name>` annotations), without upgrading the
 provider. A new image restarts the instances that use it.
 
+The rendered catalog also records the image `source` and `supportLevel` in
+`source.extensions.openeverest.io/<major>.<name>` and
+`support-level.extensions.openeverest.io/<major>.<name>` annotations. These are provider
+inventory metadata; CloudNativePG ignores them. Current shipped entries are `managed`, while
+the source identifies the repository responsible for the image.
+
 PostgreSQL minor releases can break the extension ABI (18.7 did), so one extension can have
 several builds per major. Give each one a `minVersion` (inclusive) and/or `maxVersion` (exclusive)
 PostgreSQL release, and set `extension` on entries whose `name` differs from the extension they
