@@ -128,6 +128,10 @@ Upstream documentation for using each extension (not how this provider enables i
 - [timestamp9](https://github.com/optiver/timestamp9)
 - [unit](https://github.com/df7cb/postgresql-unit)
 - [table_log](https://github.com/df7cb/table_log)
+- [pg_jsonschema](https://github.com/supabase/pg_jsonschema)
+- [pg_csv](https://github.com/PostgREST/pg_csv/)
+- [prefix](https://github.com/dimitri/prefix)
+- [toastinfo](https://github.com/df7cb/toastinfo)
 
 Extensions that are created in the database (everything but pgAudit and wal2json) cannot be
 disabled: dropping them would fail or destroy data, so the provider rejects it.

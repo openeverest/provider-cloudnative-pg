@@ -65,3 +65,9 @@ spec:
               [ "$(q "SELECT '2026-09-29 00:00:00.000000001'::timestamp9 < '2026-09-29 00:00:00.000000002'::timestamp9")" = "t" ]
               [ "$(q "SELECT '1 m'::unit = '100 cm'::unit")" = "t" ]
               [ "$(q "SELECT extversion FROM pg_extension WHERE extname = 'table_log'")" = "0.6.1" ]
+              [ "$(q "SELECT json_matches_schema('{\"type\":\"integer\"}'::json, '42'::json)")" = "t" ]
+              [ "$(q "SELECT csv_agg(sample) IS NOT NULL FROM (VALUES (1, 'hello'), (2, 'world')) AS sample(id, label)")" = "t" ]
+              [ "$(q "SELECT prefix_range('foo') @> prefix_range('foobar')")" = "t" ]
+              q "CREATE TABLE toast_probe (value text)"
+              q "INSERT INTO toast_probe VALUES (repeat('x', 10000))"
+              [ "$(q "SELECT pg_toastinfo(value) IS NOT NULL FROM toast_probe")" = "t" ]

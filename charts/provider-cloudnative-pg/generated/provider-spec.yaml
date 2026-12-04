@@ -1548,6 +1548,17 @@ spec:
                   required:
                     - enabled
                   type: object
+                pgcsv:
+                  description: ExtensionToggle switches a first-class extension on.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 pgdirtyread:
                   description: |-
                     PgDirtyRead allows reading dead tuple versions. Requires PostgreSQL
@@ -1583,6 +1594,17 @@ spec:
                   description: |-
                     PgIVM (image volume) preloads pg_ivm and runs CREATE EXTENSION pg_ivm in the
                     application database. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                pgjsonschema:
+                  description: ExtensionToggle switches a first-class extension on.
                   properties:
                     enabled:
                       description: |-
@@ -1691,6 +1713,17 @@ spec:
                   required:
                     - enabled
                   type: object
+                prefix:
+                  description: ExtensionToggle switches a first-class extension on.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 q3c:
                   description: |-
                     Q3C provides spherical coordinate indexes for sky-survey data. Requires
@@ -1785,6 +1818,17 @@ spec:
                   type: object
                 timestamp9:
                   description: Timestamp9 provides nanosecond timestamp values. Requires PostgreSQL 18.7+.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                toastinfo:
+                  description: ExtensionToggle switches a first-class extension on.
                   properties:
                     enabled:
                       description: |-
@@ -3758,6 +3802,44 @@ spec:
               components:
                 extensionToggles:
                   components:
+                    pgcsv:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Parse and generate CSV data in SQL. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: pg_csv
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgcsv.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgcsv.enabled) && spec.components.engine.parameters.extensions.pgcsv.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: pg_csv requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgcsv.enabled) && original.spec.components.engine.parameters.extensions.pgcsv.enabled) || (has(spec.components.engine.parameters.extensions.pgcsv.enabled) && spec.components.engine.parameters.extensions.pgcsv.enabled)'
+                                message: pg_csv cannot be disabled once enabled
+                    pgjsonschema:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: JSON Schema validation for json and jsonb. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: pg_jsonschema
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgjsonschema.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgjsonschema.enabled) && spec.components.engine.parameters.extensions.pgjsonschema.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: pg_jsonschema requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgjsonschema.enabled) && original.spec.components.engine.parameters.extensions.pgjsonschema.enabled) || (has(spec.components.engine.parameters.extensions.pgjsonschema.enabled) && spec.components.engine.parameters.extensions.pgjsonschema.enabled)'
+                                message: pg_jsonschema cannot be disabled once enabled
                     wal2json:
                       fieldParams:
                         defaultValue: false
@@ -3774,6 +3856,8 @@ spec:
                             message: wal2json requires PostgreSQL 18. Select a 18.x database version to enable it.
                   componentsOrder:
                     - wal2json
+                    - pgjsonschema
+                    - pgcsv
                   uiType: group
               componentsOrder:
                 - extensionToggles
@@ -3841,10 +3925,30 @@ spec:
                             celExpressions:
                               - celExpr: '!(has(original.spec.components.engine.parameters.extensions.tablelog.enabled) && original.spec.components.engine.parameters.extensions.tablelog.enabled) || (has(spec.components.engine.parameters.extensions.tablelog.enabled) && spec.components.engine.parameters.extensions.tablelog.enabled)'
                                 message: table_log cannot be disabled once enabled
+                    toastinfo:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Inspect inline, compressed and out-of-line TOAST storage. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: toastinfo
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.toastinfo.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.toastinfo.enabled) && spec.components.engine.parameters.extensions.toastinfo.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: toastinfo requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.toastinfo.enabled) && original.spec.components.engine.parameters.extensions.toastinfo.enabled) || (has(spec.components.engine.parameters.extensions.toastinfo.enabled) && spec.components.engine.parameters.extensions.toastinfo.enabled)'
+                                message: toastinfo cannot be disabled once enabled
                   componentsOrder:
                     - pgtap
                     - pgdirtyread
                     - tablelog
+                    - toastinfo
                   uiType: group
               componentsOrder:
                 - extensionToggles
@@ -4281,8 +4385,28 @@ spec:
                             celExpressions:
                               - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgvector.enabled) && original.spec.components.engine.parameters.extensions.pgvector.enabled) || (has(spec.components.engine.parameters.extensions.pgvector.enabled) && spec.components.engine.parameters.extensions.pgvector.enabled)'
                                 message: pgvector cannot be disabled once enabled
+                    prefix:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Prefix ranges and GiST indexing for text lookup. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: prefix
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.prefix.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.prefix.enabled) && spec.components.engine.parameters.extensions.prefix.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: prefix requires PostgreSQL 18.7 or later.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.prefix.enabled) && original.spec.components.engine.parameters.extensions.prefix.enabled) || (has(spec.components.engine.parameters.extensions.prefix.enabled) && spec.components.engine.parameters.extensions.prefix.enabled)'
+                                message: prefix cannot be disabled once enabled
                   componentsOrder:
                     - pgvector
+                    - prefix
                   uiType: group
               componentsOrder:
                 - extensionToggles

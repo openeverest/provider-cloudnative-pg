@@ -47,5 +47,9 @@ spec:
     - name: timestamp9
     - name: unit
     - name: table_log
+    - name: pg_jsonschema
+    - name: pg_csv
+    - name: prefix
+    - name: toastinfo
 status:
   applied: true

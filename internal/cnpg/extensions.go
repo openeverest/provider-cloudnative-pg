@@ -346,6 +346,34 @@ var firstClassExtensions = []extension{
 		sqlExtension:       "table_log",
 		minPostgresVersion: "18.7",
 	},
+	{
+		field:              "pgjsonschema",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgJSONSchema },
+		catalogEntry:       "pg-jsonschema",
+		sqlExtension:       "pg_jsonschema",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "pgcsv",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgCSV },
+		catalogEntry:       "pg-csv",
+		sqlExtension:       "pg_csv",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "prefix",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.Prefix },
+		catalogEntry:       "prefix",
+		sqlExtension:       "prefix",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "toastinfo",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.ToastInfo },
+		catalogEntry:       "toastinfo",
+		sqlExtension:       "toastinfo",
+		minPostgresVersion: "18.7",
+	},
 }
 
 // partmanSchema is the schema pg_partman is created in, as upstream recommends.

@@ -458,6 +458,34 @@ extensionCatalog:
           sqlVersion: "0.6.1"
           image:
             reference: ghcr.io/cnpg-extensions/table-log:0.6.4-202612020608-18-trixie@sha256:f98b108ffe368abe5c64210b6ef23b4cfb93982b71498fd98eac5a3cd04eef68
+        - name: pg-jsonschema
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          minVersion: "18.7"
+          sqlVersion: "0.3.4"
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-jsonschema:0.3.4-202611160102-18-trixie@sha256:2954728d3286a3a2935a1cd1a2f9fff950c55f80ad78e2e196b2863ed2c87a35
+        - name: pg-csv
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          minVersion: "18.7"
+          sqlVersion: "1.0.1"
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-csv:1.0.2-202612020210-18-trixie@sha256:3286862c9c676533e0eeea6f86663621bfcd8cbb1069d0e6d043226049823612
+        - name: prefix
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          minVersion: "18.7"
+          sqlVersion: "1.2.0"
+          image:
+            reference: ghcr.io/cnpg-extensions/prefix:1.2.11-202612020522-18-trixie@sha256:9d1c9ce8c29b3cf1e8655cd167a11deac49f29d95499d8d4c54cd6ae1d2ab739
+        - name: toastinfo
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          minVersion: "18.7"
+          sqlVersion: "1"
+          image:
+            reference: ghcr.io/cnpg-extensions/toastinfo:1.7-202612020607-18-trixie@sha256:239751f63dafe6f1b0ad3f2bdd9f7a73c324fe801764df85a13aa061539ae292
 
 # -- Additional environment variables to set on the provider container
 extraEnv: []
