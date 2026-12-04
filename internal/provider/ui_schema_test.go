@@ -53,6 +53,55 @@ func uiFields(t *testing.T) []map[string]any {
 	return fields
 }
 
+func TestUIExtensionsUseCategoryAccordions(t *testing.T) {
+	t.Parallel()
+
+	data, err := os.ReadFile(providerSpecPath)
+	require.NoError(t, err)
+	var provider struct {
+		Spec struct {
+			UISchema map[string]any `json:"uiSchema"`
+		} `json:"spec"`
+	}
+	require.NoError(t, yaml.Unmarshal(data, &provider))
+
+	topology, ok := provider.Spec.UISchema["replicaSet"].(map[string]any)
+	require.True(t, ok)
+	sections, ok := topology["sections"].(map[string]any)
+	require.True(t, ok)
+	extensions, ok := sections["extensions"].(map[string]any)
+	require.True(t, ok)
+	categories, ok := extensions["components"].(map[string]any)
+	require.True(t, ok)
+
+	want := map[string][]string{
+		"observability":          {"pgaudit", "pgStatStatements"},
+		"timeSeriesAnalytics":    {"timescaledb", "timescaledbCommunity", "pgduckdb"},
+		"geospatial":             {"postgis", "pgrouting"},
+		"searchAI":               {"pgvector"},
+		"dataIntegration":        {"wal2json"},
+		"schedulingMaintenance":  {"pgcron", "pgrepack", "pgpartman"},
+		"graphMaterializedViews": {"pgivm", "age"},
+	}
+	require.Len(t, categories, len(want))
+
+	for name, wantToggles := range want {
+		category, ok := categories[name].(map[string]any)
+		require.True(t, ok, name)
+		assert.Equal(t, "accordion", category["groupType"], name)
+		components, ok := category["components"].(map[string]any)
+		require.True(t, ok, name)
+		fields, ok := components["extensionToggles"].(map[string]any)
+		require.True(t, ok, name)
+		toggles, ok := fields["components"].(map[string]any)
+		require.True(t, ok, name)
+		require.Len(t, toggles, len(wantToggles), name)
+		for _, toggle := range wantToggles {
+			assert.Contains(t, toggles, toggle, name)
+		}
+	}
+}
+
 // resourceField matches the paths of CPU, memory and disk quantities: the
 // resources of a component, its storage, and the WAL disk.
 var resourceField = regexp.MustCompile(
