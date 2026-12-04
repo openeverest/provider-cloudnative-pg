@@ -45,7 +45,7 @@ spec:
               [ "$(q "CREATE TEMP TABLE scratch USING duckdb AS SELECT g AS id FROM generate_series(1, 10) g" "SELECT count(*) FROM scratch")" = "10" ]
 
               # Simple cnpg-extensions images are mounted and usable through CREATE EXTENSION.
-              [ "$(q "SELECT count(*) FROM pg_extension WHERE extname IN ('hll', 'hypopg', 'pg_uuidv7', 'extra_window_functions', 'first_last_agg', 'ip4r', 'roaringbitmap')")" = "7" ]
+              [ "$(q "SELECT count(*) FROM pg_extension WHERE extname IN ('hll', 'hypopg', 'pg_uuidv7', 'extra_window_functions', 'first_last_agg', 'ip4r', 'roaringbitmap', 'pgtap', 'pg_dirtyread', 'q3c')")" = "10" ]
               q "CREATE TABLE events (id int, tag text)"
               [ "$(q "SELECT hll_cardinality(hll_add_agg(hll_hash_integer(id))) BETWEEN 95 AND 105 FROM generate_series(1, 100) AS s(id)")" = "t" ]
               [ "$(q "SELECT count(*) FROM hypopg_create_index('CREATE INDEX ON events (id)')")" = "1" ]
@@ -54,3 +54,6 @@ spec:
               [ "$(q "SELECT first(value ORDER BY id) = 10 AND last(value ORDER BY id) = 20 FROM (VALUES (1,10),(2,20)) AS s(id,value)")" = "t" ]
               [ "$(q "SELECT '192.168.1.1'::ip4::text = '192.168.1.1'")" = "t" ]
               [ "$(q "SELECT rb_cardinality(rb_build(ARRAY[1,2,3])) = 3")" = "t" ]
+              [ "$(q "SELECT pgtap_version() IS NOT NULL")" = "t" ]
+              [ "$(q "SELECT extversion FROM pg_extension WHERE extname = 'pg_dirtyread'")" = "2" ]
+              [ "$(q "SELECT q3c_dist(0, 0, 1, 0) > 0")" = "t" ]

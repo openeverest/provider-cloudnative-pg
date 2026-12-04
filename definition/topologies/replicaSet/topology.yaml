@@ -332,9 +332,29 @@ ui:
                         celExpressions:
                           - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgrouting.enabled) && original.spec.components.engine.parameters.extensions.pgrouting.enabled) || (has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled)'
                             message: "pgRouting cannot be disabled once enabled"
+                q3c:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.q3c.enabled
+                  fieldParams:
+                    label: "Q3C"
+                    helperText: "Indexes and queries spherical sky-survey coordinates. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.q3c.enabled) && spec.components.engine.parameters.extensions.q3c.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "Q3C requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.q3c.enabled) && original.spec.components.engine.parameters.extensions.q3c.enabled) || (has(spec.components.engine.parameters.extensions.q3c.enabled) && spec.components.engine.parameters.extensions.q3c.enabled)'
+                            message: "Q3C cannot be disabled once enabled"
               componentsOrder:
                 - postgis
                 - pgrouting
+                - q3c
           componentsOrder:
             - extensionToggles
         searchAI:
@@ -454,6 +474,57 @@ ui:
                 - pgpartman
           componentsOrder:
             - extensionToggles
+        developmentDiagnostics:
+          uiType: group
+          groupType: accordion
+          label: "Development and diagnostics"
+          components:
+            extensionToggles:
+              uiType: group
+              components:
+                pgtap:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.pgtap.enabled
+                  fieldParams:
+                    label: "pgTAP"
+                    helperText: "SQL-based unit testing for database behavior. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.pgtap.enabled) && spec.components.engine.parameters.extensions.pgtap.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "pgTAP requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgtap.enabled) && original.spec.components.engine.parameters.extensions.pgtap.enabled) || (has(spec.components.engine.parameters.extensions.pgtap.enabled) && spec.components.engine.parameters.extensions.pgtap.enabled)'
+                            message: "pgTAP cannot be disabled once enabled"
+                pgdirtyread:
+                  uiType: toggle
+                  path: spec.components.engine.parameters.extensions.pgdirtyread.enabled
+                  fieldParams:
+                    label: "pg_dirtyread"
+                    helperText: "Reads dead tuple versions that VACUUM has not reclaimed yet. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled."
+                    defaultValue: false
+                    modes:
+                      restore:
+                        disabled: true
+                  validation:
+                    celExpressions:
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.pgdirtyread.enabled) && spec.components.engine.parameters.extensions.pgdirtyread.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                        message: "pg_dirtyread requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it."
+                    modes:
+                      edit:
+                        celExpressions:
+                          - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgdirtyread.enabled) && original.spec.components.engine.parameters.extensions.pgdirtyread.enabled) || (has(spec.components.engine.parameters.extensions.pgdirtyread.enabled) && spec.components.engine.parameters.extensions.pgdirtyread.enabled)'
+                            message: "pg_dirtyread cannot be disabled once enabled"
+              componentsOrder:
+                - pgtap
+                - pgdirtyread
+          componentsOrder:
+            - extensionToggles
         graphMaterializedViews:
           uiType: group
           groupType: accordion
@@ -566,6 +637,7 @@ ui:
         - searchAI
         - dataIntegration
         - schedulingMaintenance
+        - developmentDiagnostics
         - graphMaterializedViews
     resources:
       label: "Resources details"

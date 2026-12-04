@@ -36,5 +36,8 @@ spec:
     - name: first_last_agg
     - name: ip4r
     - name: roaringbitmap
+    - name: pgtap
+    - name: pg_dirtyread
+    - name: q3c
 status:
   applied: true

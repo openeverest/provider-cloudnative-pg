@@ -1612,6 +1612,20 @@ enabled at creation; cannot be turned off.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.pgdirtyread`
+
+`object`
+
+PgDirtyRead allows reading dead tuple versions. Requires PostgreSQL
+18.7+. Cannot be turned off once enabled.
+
+#### `extensions.pgdirtyread.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.pgduckdb`
 
 `object`
@@ -1694,6 +1708,20 @@ database. Requires postgis. Cannot be turned off once enabled.
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
 
+#### `extensions.pgtap`
+
+`object`
+
+PgTAP provides SQL-based database testing. Requires PostgreSQL 18.7+.
+Cannot be turned off once enabled.
+
+#### `extensions.pgtap.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
 #### `extensions.pguuidv7`
 
 `object`
@@ -1731,6 +1759,20 @@ PostGIS (image volume) runs CREATE EXTENSION postgis in the application
 database. Cannot be turned off once enabled.
 
 #### `extensions.postgis.enabled`
+
+`boolean` · required
+
+Enabled turns the extension on. Whether it can be turned off again,
+or only enabled at creation, depends on the extension.
+
+#### `extensions.q3c`
+
+`object`
+
+Q3C provides spherical coordinate indexes for sky-survey data. Requires
+PostgreSQL 18.7+. Cannot be turned off once enabled.
+
+#### `extensions.q3c.enabled`
 
 `boolean` · required
 

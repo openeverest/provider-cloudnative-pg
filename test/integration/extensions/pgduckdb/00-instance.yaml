@@ -37,6 +37,12 @@ spec:
             enabled: true
           roaringbitmap:
             enabled: true
+          pgtap:
+            enabled: true
+          pgdirtyread:
+            enabled: true
+          q3c:
+            enabled: true
         postgresql:
           parameters:
             # Well below the memory limit: DuckDB's default is 4 GB per connection.

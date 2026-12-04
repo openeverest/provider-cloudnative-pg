@@ -1515,6 +1515,19 @@ spec:
                   required:
                     - enabled
                   type: object
+                pgdirtyread:
+                  description: |-
+                    PgDirtyRead allows reading dead tuple versions. Requires PostgreSQL
+                    18.7+. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 pgduckdb:
                   description: |-
                     PgDuckDB (image volume) preloads pg_duckdb, which runs analytical
@@ -1592,6 +1605,19 @@ spec:
                   required:
                     - enabled
                   type: object
+                pgtap:
+                  description: |-
+                    PgTAP provides SQL-based database testing. Requires PostgreSQL 18.7+.
+                    Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
                 pguuidv7:
                   description: |-
                     PgUUIDv7 provides functions for UUIDv7 values. Requires PostgreSQL
@@ -1623,6 +1649,19 @@ spec:
                   description: |-
                     PostGIS (image volume) runs CREATE EXTENSION postgis in the application
                     database. Cannot be turned off once enabled.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled turns the extension on. Whether it can be turned off again,
+                        or only enabled at creation, depends on the extension.
+                      type: boolean
+                  required:
+                    - enabled
+                  type: object
+                q3c:
+                  description: |-
+                    Q3C provides spherical coordinate indexes for sky-survey data. Requires
+                    PostgreSQL 18.7+. Cannot be turned off once enabled.
                   properties:
                     enabled:
                       description: |-
@@ -3651,6 +3690,57 @@ spec:
               groupType: accordion
               label: Replication and change data
               uiType: group
+            developmentDiagnostics:
+              components:
+                extensionToggles:
+                  components:
+                    pgdirtyread:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Reads dead tuple versions that VACUUM has not reclaimed yet. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: pg_dirtyread
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgdirtyread.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgdirtyread.enabled) && spec.components.engine.parameters.extensions.pgdirtyread.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: pg_dirtyread requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgdirtyread.enabled) && original.spec.components.engine.parameters.extensions.pgdirtyread.enabled) || (has(spec.components.engine.parameters.extensions.pgdirtyread.enabled) && spec.components.engine.parameters.extensions.pgdirtyread.enabled)'
+                                message: pg_dirtyread cannot be disabled once enabled
+                    pgtap:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: SQL-based unit testing for database behavior. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: pgTAP
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.pgtap.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgtap.enabled) && spec.components.engine.parameters.extensions.pgtap.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: pgTAP requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.pgtap.enabled) && original.spec.components.engine.parameters.extensions.pgtap.enabled) || (has(spec.components.engine.parameters.extensions.pgtap.enabled) && spec.components.engine.parameters.extensions.pgtap.enabled)'
+                                message: pgTAP cannot be disabled once enabled
+                  componentsOrder:
+                    - pgtap
+                    - pgdirtyread
+                  uiType: group
+              componentsOrder:
+                - extensionToggles
+              groupType: accordion
+              label: Development and diagnostics
+              uiType: group
             geospatial:
               components:
                 extensionToggles:
@@ -3695,9 +3785,29 @@ spec:
                             celExpressions:
                               - celExpr: '!(has(original.spec.components.engine.parameters.extensions.postgis.enabled) && original.spec.components.engine.parameters.extensions.postgis.enabled) || (has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled)'
                                 message: PostGIS cannot be disabled once enabled
+                    q3c:
+                      fieldParams:
+                        defaultValue: false
+                        helperText: Indexes and queries spherical sky-survey coordinates. PostgreSQL 18.7+ only; enabling it restarts the instances; cannot be disabled once enabled.
+                        label: Q3C
+                        modes:
+                          restore:
+                            disabled: true
+                      path: spec.components.engine.parameters.extensions.q3c.enabled
+                      uiType: toggle
+                      validation:
+                        celExpressions:
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.q3c.enabled) && spec.components.engine.parameters.extensions.q3c.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                            message: Q3C requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
+                        modes:
+                          edit:
+                            celExpressions:
+                              - celExpr: '!(has(original.spec.components.engine.parameters.extensions.q3c.enabled) && original.spec.components.engine.parameters.extensions.q3c.enabled) || (has(spec.components.engine.parameters.extensions.q3c.enabled) && spec.components.engine.parameters.extensions.q3c.enabled)'
+                                message: Q3C cannot be disabled once enabled
                   componentsOrder:
                     - postgis
                     - pgrouting
+                    - q3c
                   uiType: group
               componentsOrder:
                 - extensionToggles
@@ -4080,6 +4190,7 @@ spec:
             - searchAI
             - dataIntegration
             - schedulingMaintenance
+            - developmentDiagnostics
             - graphMaterializedViews
           description: Optional PostgreSQL extensions to install and enable on this instance.
           label: Extensions

@@ -269,6 +269,27 @@ var firstClassExtensions = []extension{
 		sqlExtension:       "roaringbitmap",
 		minPostgresVersion: "18.7",
 	},
+	{
+		field:              "pgtap",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgTAP },
+		catalogEntry:       "pgtap",
+		sqlExtension:       "pgtap",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "pgdirtyread",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgDirtyRead },
+		catalogEntry:       "pg-dirtyread",
+		sqlExtension:       "pg_dirtyread",
+		minPostgresVersion: "18.7",
+	},
+	{
+		field:              "q3c",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.Q3C },
+		catalogEntry:       "q3c",
+		sqlExtension:       "q3c",
+		minPostgresVersion: "18.7",
+	},
 }
 
 // partmanSchema is the schema pg_partman is created in, as upstream recommends.

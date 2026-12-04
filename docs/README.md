@@ -117,6 +117,9 @@ Upstream documentation for using each extension (not how this provider enables i
 - [first_last_agg](https://github.com/wulczer/first_last_agg)
 - [ip4r](https://github.com/RhodiumToad/ip4r)
 - [Roaring bitmap](https://github.com/ChenHuajun/pg_roaringbitmap)
+- [pgTAP](https://pgtap.org/)
+- [pg_dirtyread](https://github.com/df7cb/pg_dirtyread)
+- [Q3C](https://github.com/segasai/q3c)
 
 Extensions that are created in the database (everything but pgAudit and wal2json) cannot be
 disabled: dropping them would fail or destroy data, so the provider rejects it.

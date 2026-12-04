@@ -231,6 +231,18 @@ type ExtensionsSpec struct {
 	// RoaringBitmap provides compressed integer sets. Requires PostgreSQL
 	// 18.7+. Cannot be turned off once enabled.
 	RoaringBitmap *ExtensionToggle `json:"roaringbitmap,omitempty"`
+
+	// PgTAP provides SQL-based database testing. Requires PostgreSQL 18.7+.
+	// Cannot be turned off once enabled.
+	PgTAP *ExtensionToggle `json:"pgtap,omitempty"`
+
+	// PgDirtyRead allows reading dead tuple versions. Requires PostgreSQL
+	// 18.7+. Cannot be turned off once enabled.
+	PgDirtyRead *ExtensionToggle `json:"pgdirtyread,omitempty"`
+
+	// Q3C provides spherical coordinate indexes for sky-survey data. Requires
+	// PostgreSQL 18.7+. Cannot be turned off once enabled.
+	Q3C *ExtensionToggle `json:"q3c,omitempty"`
 }
 
 // ExtensionToggle switches a first-class extension on.
