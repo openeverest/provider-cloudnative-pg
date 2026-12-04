@@ -811,6 +811,7 @@ func TestValidateExtensionsNotDisabled(t *testing.T) {
 		{name: "timescaledb disabled, pgvector kept", custom: withExtensions(components.ExtensionsSpec{PgVector: on}), created: []string{"timescaledb", "vector"}, wantReject: true},
 		{name: "timescaledb kept by the community edition", custom: withExtensions(components.ExtensionsSpec{TimescaleDBCommunity: on}), created: []string{"timescaledb"}},
 		{name: "operator-managed pgaudit disabled", custom: withExtensions(components.ExtensionsSpec{PgVector: on}), created: []string{"vector"}},
+		{name: "documentdb keeps postgis dependency", custom: withExtensions(components.ExtensionsSpec{DocumentDB: on}), created: []string{"postgis", "rum", "documentdb"}},
 		{name: "custom kept", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom", SQLName: "custom"}}}), created: []string{"custom"}},
 		{name: "custom removed", custom: withExtensions(components.ExtensionsSpec{}), created: []string{"custom"}, wantReject: true},
 	}

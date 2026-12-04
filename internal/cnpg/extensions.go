@@ -998,8 +998,14 @@ func ValidateExtensionsNotDisabled(c *controller.Context, custom *components.CNP
 		return fmt.Errorf("get extensions Database: %w", err)
 	}
 
+	enabledSQL := map[string]bool{}
+	for _, ext := range enabledExtensions(custom) {
+		for _, sql := range ext.createdSQL() {
+			enabledSQL[sql.name] = true
+		}
+	}
 	for _, ext := range firstClassExtensions {
-		if ext.sqlExtension == "" || ext.enabled(custom) {
+		if ext.sqlExtension == "" || enabledSQL[ext.sqlExtension] {
 			continue
 		}
 		// Both TimescaleDB editions create the SQL extension timescaledb, so on
@@ -1020,7 +1026,7 @@ func ValidateExtensionsNotDisabled(c *controller.Context, custom *components.CNP
 		if slices.ContainsFunc(custom.Extensions.Custom, func(ext components.CustomExtension) bool { return ext.SQLName == installed.Name }) {
 			continue
 		}
-		if slices.ContainsFunc(firstClassExtensions, func(ext extension) bool { return ext.sqlExtension == installed.Name }) {
+		if enabledSQL[installed.Name] {
 			continue
 		}
 		return fmt.Errorf("%sextensions.custom.%s cannot be removed once installed", Destructive, installed.Name)
