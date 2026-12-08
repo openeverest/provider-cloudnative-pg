@@ -189,6 +189,10 @@ test-integration-extensions: ## Run the extensions integration test for extensio
 test-integration-imagevolume: ## Run the image-volume extensions integration test (needs PostgreSQL 18 images and Kubernetes ImageVolume).
 	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/extensions/imagevolume
 
+.PHONY: test-integration-import
+test-integration-import: ## Run bootstrap.initdb.import integration tests (chainsaw; needs a Ready provider + CNPG).
+	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/import
+
 .PHONY: test-e2e-cluster
 test-e2e-cluster: ## Run e2e-cluster suites (chainsaw) against OpenEverest core and this provider (see `make install-openeverest`).
 	. ./test/vars.sh && chainsaw test --config ./test/e2e-cluster/.chainsaw.yaml ./test/e2e-cluster

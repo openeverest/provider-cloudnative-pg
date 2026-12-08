@@ -65,8 +65,13 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Custom configuration | ✅ | PostgreSQL GUCs via `spec.components.engine.parameters.postgresql` |
 | Extensions | ✅ | Managed extensions through UI/API controls, plus catalog-backed or direct OCI image extensions through API/GitOps; see [Extensions](docs/README.md#extensions) |
 | Bootstrap (`initdb`) | ✅ | database name, owner, and credentials secret |
+| Bootstrap import (`initdb.import`) | ✅ | logical import via `pg_dump`/`pg_restore` from an `externalClusters` source; see [Import a database](docs/README.md#import-a-database) |
 | Bootstrap from a VolumeSnapshot | ✅ | `bootstrap.volumeSnapshot.name`: start from a snapshot of another instance's volume; see [Start from a volume snapshot](docs/README.md#start-from-a-volume-snapshot) |
-| Managed roles | ✅ | CloudNativePG [managed roles](https://cloudnative-pg.io/docs/current/declarative_role_management/) with readiness gating in `Status()` |
+| Backup (on-demand and scheduled) | ✅ | `spec.backup` via the `cnpg-barman-plugin` BackupClass and S3 BackupStorages; see [Backup storages](docs/README.md#backup-storages) |
+| Restore from a Backup | ✅ | `spec.dataSource.type: Backup`; see [examples/instance-restore.yaml](examples/instance-restore.yaml) |
+| Point-in-time recovery (PITR) | ✅ | `spec.dataSource.type: PointInTime` with WAL archiving (`storages[].pitr.enabled`); see [examples/instance-pitr.yaml](examples/instance-pitr.yaml) |
+| Managed roles | ✅ | CloudNativePG [managed roles](https://cloudnative-pg.io/docs/current/declarative_role_management/) via `parameters.managed.roles`, with readiness gating in `Status()` |
+| Database users and roles ([plugin-user-management](https://github.com/openeverest/plugin-user-management)) | ✅ | `InstanceUser` / `InstanceDatabase` reconciled through CloudNativePG `DatabaseRole` (CNPG 1.30+); install the plugin separately |
 | Synchronous replication | ✅ | `parameters.postgresql.synchronous`; see [Synchronous replication](docs/README.md#synchronous-replication) |
 | Logical replication slot failover | ✅ | `parameters.replicationSlots.highAvailability.synchronizeLogicalDecoding` (PostgreSQL 17+); see [Logical replication slot failover](docs/README.md#logical-replication-slot-failover) |
 | TLS-only connections | ✅ | `spec.parameters.tls.mode: requireTLS` rejects unencrypted client connections; see [Require TLS](docs/README.md#require-tls) |
