@@ -191,6 +191,12 @@ func (p *Provider) Sync(c *controller.Context) error {
 		pg.Spec.Plugins = plugins
 	}
 
+	// CNPG volume snapshot backups need Cluster.spec.backup.volumeSnapshot
+	// alongside the Barman plugin (see CNPG appendix A). Both may be set.
+	if err := cnpg.ApplyVolumeSnapshotBackup(c, pg); err != nil {
+		return err
+	}
+
 	if err := cnpg.ApplyQueryStatisticsConfigMap(c, &custom); err != nil {
 		return err
 	}
