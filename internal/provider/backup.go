@@ -46,6 +46,65 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 		return controller.BackupExecutionStatus{}, fmt.Errorf("get CloudnativePG: %w", err)
 	}
 
+	if backup.Spec.VolumeSnapshot != nil {
+		return syncVolumeSnapshotBackup(c, backup, cluster)
+	}
+	return syncPluginBackup(c, backup, cluster)
+}
+
+// syncVolumeSnapshotBackup creates a CNPG Backup with method volumeSnapshot.
+// CNPG's operator creates the VolumeSnapshot objects; this provider only
+// creates the Backup CR and maps its phase. Cluster.spec.backup.volumeSnapshot
+// must already be set by Sync (ApplyVolumeSnapshotBackup).
+func syncVolumeSnapshotBackup(
+	c *controller.Context,
+	backup *backupv1alpha1.Backup,
+	cluster *cnpgv1.Cluster,
+) (controller.BackupExecutionStatus, error) {
+	exists, err := c.Exists(&cnpgv1.Backup{}, backup.Name)
+	if err != nil {
+		return controller.BackupExecutionStatus{}, fmt.Errorf("get CloudNativePG backup: %w", err)
+	}
+	if !exists {
+		if backup.Status.OperatorBackupRef != nil {
+			return controller.BackupExecutionStatus{
+				State:   backupv1alpha1.BackupStateFailed,
+				Message: "CloudNativePG backup is no longer available",
+			}, nil
+		}
+		if blocked := volumeSnapshotBackupBlocker(c.Instance(), cluster); blocked != nil {
+			return *blocked, nil
+		}
+	}
+
+	cnpgBackup := &cnpgv1.Backup{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      backup.Name,
+			Namespace: backup.Namespace,
+		},
+	}
+	if _, err := controllerutil.CreateOrUpdate(c.Context(), c.Client(), cnpgBackup, func() error {
+		// CNPG BackupSpec is immutable once set; only populate on create.
+		if cnpgBackup.CreationTimestamp.IsZero() {
+			cnpgBackup.Spec = cnpgv1.BackupSpec{
+				Cluster: cnpgv1.LocalObjectReference{Name: c.Name()},
+				Method:  cnpgv1.BackupMethodVolumeSnapshot,
+			}
+		}
+		return controllerutil.SetControllerReference(backup, cnpgBackup, c.Client().Scheme())
+	}); err != nil {
+		return controller.BackupExecutionStatus{}, err
+	}
+
+	return mapCNPGBackupStatus(cnpgBackup), nil
+}
+
+// syncPluginBackup creates a CNPG Backup with method plugin (Barman Cloud).
+func syncPluginBackup(
+	c *controller.Context,
+	backup *backupv1alpha1.Backup,
+	cluster *cnpgv1.Cluster,
+) (controller.BackupExecutionStatus, error) {
 	exists, err := c.Exists(&cnpgv1.Backup{}, backup.Name)
 	if err != nil {
 		return controller.BackupExecutionStatus{}, fmt.Errorf("get CloudNativePG backup: %w", err)
@@ -97,6 +156,10 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 		return controller.BackupExecutionStatus{}, err
 	}
 
+	return mapCNPGBackupStatus(cnpgBackup), nil
+}
+
+func mapCNPGBackupStatus(cnpgBackup *cnpgv1.Backup) controller.BackupExecutionStatus {
 	exec := controller.BackupExecutionStatus{
 		OperatorBackupRef: &commonv1alpha1.TypedObjectRef{
 			Group: cnpgv1.SchemeGroupVersion.Group,
@@ -112,7 +175,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 		exec.CompletedAt = cnpgBackup.Status.StoppedAt
 		exec.StartedAt = cnpgBackup.Status.StartedAt
 		exec.Message = backupDetailsMessage(cnpgBackup.Status)
-	case cnpgv1.BackupPhaseRunning:
+	case cnpgv1.BackupPhaseRunning, cnpgv1.BackupPhaseFinalizing:
 		exec.State = backupv1alpha1.BackupStateRunning
 		exec.StartedAt = cnpgBackup.Status.StartedAt
 		exec.CompletedAt = cnpgBackup.Status.StoppedAt
@@ -132,16 +195,32 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 	default:
 		exec.State = backupv1alpha1.BackupStatePending
 	}
-
-	return exec, nil
+	return exec
 }
 
-// backupDetailsMessage surfaces Barman ID and LSN/WAL range for observability.
-// OpenEverest has no dedicated fields for these, so they go in Message.
+// backupDetailsMessage surfaces Barman ID, snapshot names and LSN/WAL range
+// for observability. OpenEverest has no dedicated fields for these, so they
+// go in Message.
 func backupDetailsMessage(status cnpgv1.BackupStatus) string {
 	var parts []string
 	if status.BackupID != "" {
 		parts = append(parts, "backupId="+status.BackupID)
+	}
+	if elems := status.BackupSnapshotStatus.Elements; len(elems) > 0 {
+		names := make([]string, 0, len(elems))
+		for _, e := range elems {
+			if e.Name == "" {
+				continue
+			}
+			if e.Type != "" {
+				names = append(names, e.Type+"="+e.Name)
+				continue
+			}
+			names = append(names, e.Name)
+		}
+		if len(names) > 0 {
+			parts = append(parts, "snapshots="+strings.Join(names, ","))
+		}
 	}
 	if status.BeginLSN != "" || status.EndLSN != "" {
 		parts = append(parts, "lsn="+status.BeginLSN+".."+status.EndLSN)
@@ -150,6 +229,25 @@ func backupDetailsMessage(status cnpgv1.BackupStatus) string {
 		parts = append(parts, "wal="+status.BeginWal+".."+status.EndWal)
 	}
 	return strings.Join(parts, " ")
+}
+
+// volumeSnapshotBackupBlocker returns the status to report instead of creating
+// the CNPG Backup, or nil when the backup can start.
+func volumeSnapshotBackupBlocker(instance *corev1alpha1.Instance, cluster *cnpgv1.Cluster) *controller.BackupExecutionStatus {
+	if instance.Spec.Backup == nil || !instance.Spec.Backup.Enabled {
+		return &controller.BackupExecutionStatus{
+			State:   backupv1alpha1.BackupStateFailed,
+			Message: fmt.Sprintf("backups are not enabled on Instance %q", instance.Name),
+		}
+	}
+	// CNPG: "no volumeSnapshot section defined on the target cluster".
+	if cluster.Spec.Backup == nil || cluster.Spec.Backup.VolumeSnapshot == nil {
+		return &controller.BackupExecutionStatus{
+			State:   backupv1alpha1.BackupStatePending,
+			Message: "waiting for CloudNativePG cluster volume snapshot configuration",
+		}
+	}
+	return nil
 }
 
 // backupStorageBlocker returns the status to report instead of creating the CNPG
