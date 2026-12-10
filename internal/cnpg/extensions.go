@@ -1002,11 +1002,10 @@ func managedRoleConnectPermissions(custom *components.CNPGCustomSpec) []cnpgv1.U
 	}
 	connect := make([]cnpgv1.UsageSpec, 0, len(custom.Managed.Roles))
 	for _, role := range custom.Managed.Roles {
-		usageType := cnpgv1.GrantUsageSpecType
 		if role.Ensure == cnpgv1.EnsureAbsent {
-			usageType = cnpgv1.RevokeUsageSpecType
+			continue
 		}
-		connect = append(connect, cnpgv1.UsageSpec{Name: role.Name, Type: usageType})
+		connect = append(connect, cnpgv1.UsageSpec{Name: role.Name, Type: cnpgv1.GrantUsageSpecType})
 	}
 	return connect
 }

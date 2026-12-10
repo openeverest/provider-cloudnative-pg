@@ -795,10 +795,17 @@ func TestBuildExtensionsDatabase(t *testing.T) {
 	db = BuildExtensionsDatabase("my-pg", custom, nil)
 	wantConnect := []cnpgv1.UsageSpec{
 		{Name: "reporting", Type: cnpgv1.GrantUsageSpecType},
-		{Name: "retired", Type: cnpgv1.RevokeUsageSpecType},
 	}
 	if db.Spec.Permissions == nil || !reflect.DeepEqual(db.Spec.Permissions.Connect, wantConnect) {
 		t.Fatalf("managed role permissions = %+v, want %+v", db.Spec.Permissions, wantConnect)
+	}
+
+	custom.Managed = &cnpgv1.ManagedConfiguration{Roles: []cnpgv1.RoleConfiguration{
+		{Name: "retired", Ensure: cnpgv1.EnsureAbsent},
+	}}
+	custom.Extensions = nil
+	if db := BuildExtensionsDatabase("my-pg", custom, nil); db != nil {
+		t.Fatalf("expected no Database for absent managed roles only, got %+v", db)
 	}
 }
 
