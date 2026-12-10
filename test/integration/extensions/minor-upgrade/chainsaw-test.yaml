@@ -48,6 +48,23 @@ spec:
               spec:
                 version: "18.7"
         - script:
+            timeout: 3m
+            content: |
+              set -eu
+              token=""
+              for _ in $(seq 1 60); do
+                token="$(kubectl get instance ext-upgrade -n "$NAMESPACE" -o jsonpath='{.status.pendingMaintenance[0].approvalToken}')"
+                [ -n "$token" ] && break
+                sleep 2
+              done
+              test -n "$token"
+              # A rolling rollout stays gated at the live 18.6 image until approval.
+              test "$(kubectl get instance ext-upgrade -n "$NAMESPACE" -o jsonpath='{.status.pendingMaintenance[0].severity}')" = RollingRestart
+              image="$(kubectl get pod ext-upgrade-1 -n "$NAMESPACE" -o jsonpath='{.spec.containers[?(@.name=="postgres")].image}')"
+              case "$image" in *18.6-standard-trixie) ;; *) echo "unexpected pre-approval image: $image"; exit 1 ;; esac
+              kubectl patch instance ext-upgrade -n "$NAMESPACE" --type=merge \
+                -p "{\"spec\":{\"maintenance\":{\"approved\":\"$token\"}}}"
+        - script:
             timeout: 10m
             content: |
               set -e
