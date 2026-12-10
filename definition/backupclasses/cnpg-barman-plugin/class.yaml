@@ -13,8 +13,14 @@
 
 parametersSchema:
     openAPIV3Schema: CnpgBarmanPluginBackupConfig
-description: CloudNativePG backups via the CNPG-I Barman Cloud Plugin (object-store WAL archiving and base backups).
+description: CloudNativePG backups via the CNPG-I Barman Cloud Plugin (object-store WAL archiving and base backups) and CSI VolumeSnapshots.
 displayName: CNPG Barman Cloud Plugin
+# Volume snapshots are a second backup target next to backupStorageClasses.
+# CNPG requires Cluster.spec.backup.volumeSnapshot before method: volumeSnapshot
+# Backups run (see cloudnative-pg backup controller). className Supported lets
+# an Instance pick the VolumeSnapshotClass; empty uses each CSI driver's default.
+volumeSnapshot:
+    className: Supported
 backupStorageClasses:
     - name: s3
       authModes:

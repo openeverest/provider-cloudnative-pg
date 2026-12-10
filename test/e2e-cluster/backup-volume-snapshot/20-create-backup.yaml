@@ -1,0 +1,14 @@
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Backup
+metadata:
+  name: on-demand-vs-backup
+spec:
+  origin:
+    type: Instance
+    instanceRef:
+      name: vs-backup-test
+  classRef:
+    name: cnpg-barman-plugin
+  volumeSnapshot: {}
+  # Retain: Delete does not yet remove VolumeSnapshot objects (SnapshotOwnerReference none).
+  deletionPolicy: Retain

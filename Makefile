@@ -49,6 +49,12 @@ OPENEVEREST_MAIN_IMAGE ?= ghcr.io/openeverest/openeverest-dev:0.0.0
 EVEREST_NAMESPACE ?= everest-system
 EVEREST_ADMIN_PASSWORD ?= admin
 
+# CSI hostpath + external-snapshotter for volume snapshot e2e (k3d local-path cannot snapshot).
+# Versions match a known-good install on the e2e k3d stack (hostpathplugin v1.19.0, snapshot-controller v8.6.0).
+EXTERNAL_SNAPSHOTTER_VERSION ?= v8.6.0
+CSI_DRIVER_HOST_PATH_VERSION ?= v1.19.0
+CSI_HOSTPATH_DIR ?= $(LOCALBIN)/csi-driver-host-path-$(CSI_DRIVER_HOST_PATH_VERSION)
+
 .PHONY: help
 help: ## Display this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
@@ -209,6 +215,10 @@ test-e2e-cluster-backup-restore: ## Run the restore-into-a-new-Instance e2e-clus
 test-e2e-cluster-monitoring: ## Run the monitoring contract e2e-cluster suite.
 	. ./test/vars.sh && chainsaw test --config ./test/e2e-cluster/.chainsaw.yaml ./test/e2e-cluster/monitoring
 
+.PHONY: test-e2e-cluster-backup-volume-snapshot
+test-e2e-cluster-backup-volume-snapshot: ## Run the on-demand volumeSnapshot backup e2e-cluster suite (needs CSI hostpath; see install-csi-snapshots).
+	. ./test/vars.sh && chainsaw test --config ./test/e2e-cluster/.chainsaw.yaml ./test/e2e-cluster/backup-volume-snapshot
+
 .PHONY: test-e2e
 test-e2e: ## Run Playwright UI tests against a running OpenEverest UI (EVEREST_URL, default http://localhost:8080).
 	cd test/e2e && npm ci && npx playwright install chromium && npx playwright test
@@ -315,6 +325,34 @@ install-barman-plugin: ## Install cert-manager (cluster-wide) and the Barman Clo
 .PHONY: install-backupclasses
 install-backupclasses: ## Install provider BackupClass CRs into the cluster.
 	kubectl apply -f charts/provider-cloudnative-pg/generated/backupclasses/cnpg-barman-plugin.yaml
+
+.PHONY: install-csi-snapshots
+install-csi-snapshots: $(LOCALBIN) ## Install VolumeSnapshot CRDs, snapshot-controller, csi-driver-host-path, and csi-hostpath-sc (idempotent).
+	@set -e; \
+	if ! kubectl get crd volumesnapshots.snapshot.storage.k8s.io >/dev/null 2>&1; then \
+		echo "Installing external-snapshotter CRDs $(EXTERNAL_SNAPSHOTTER_VERSION)"; \
+		kubectl apply -f https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/$(EXTERNAL_SNAPSHOTTER_VERSION)/client/config/crd/snapshot.storage.k8s.io_volumesnapshotclasses.yaml; \
+		kubectl apply -f https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/$(EXTERNAL_SNAPSHOTTER_VERSION)/client/config/crd/snapshot.storage.k8s.io_volumesnapshotcontents.yaml; \
+		kubectl apply -f https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/$(EXTERNAL_SNAPSHOTTER_VERSION)/client/config/crd/snapshot.storage.k8s.io_volumesnapshots.yaml; \
+		kubectl wait --for=condition=Established crd/volumesnapshots.snapshot.storage.k8s.io --timeout=60s; \
+	fi; \
+	if ! kubectl get deploy -n kube-system snapshot-controller >/dev/null 2>&1; then \
+		echo "Installing snapshot-controller $(EXTERNAL_SNAPSHOTTER_VERSION)"; \
+		kubectl apply -f https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/$(EXTERNAL_SNAPSHOTTER_VERSION)/deploy/kubernetes/snapshot-controller/rbac-snapshot-controller.yaml; \
+		kubectl apply -f https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/$(EXTERNAL_SNAPSHOTTER_VERSION)/deploy/kubernetes/snapshot-controller/setup-snapshot-controller.yaml; \
+		kubectl wait --for=condition=Available -n kube-system deploy/snapshot-controller --timeout=120s; \
+	fi; \
+	if ! kubectl get volumesnapshotclass csi-hostpath-snapclass >/dev/null 2>&1; then \
+		echo "Installing csi-driver-host-path $(CSI_DRIVER_HOST_PATH_VERSION)"; \
+		rm -rf $(CSI_HOSTPATH_DIR); \
+		git clone --quiet --depth 1 --branch $(CSI_DRIVER_HOST_PATH_VERSION) https://github.com/kubernetes-csi/csi-driver-host-path.git $(CSI_HOSTPATH_DIR); \
+		rm -f $(CSI_HOSTPATH_DIR)/deploy/kubernetes-latest/hostpath/csi-hostpath-testing.yaml; \
+		$(CSI_HOSTPATH_DIR)/deploy/kubernetes-latest/deploy.sh; \
+		kubectl wait --for=jsonpath='{.status.readyReplicas}'=1 statefulset/csi-hostpathplugin -n default --timeout=180s; \
+	fi; \
+	kubectl apply -f test/testdata/csi-hostpath-storageclass.yaml; \
+	kubectl get storageclass csi-hostpath-sc; \
+	kubectl get volumesnapshotclass csi-hostpath-snapclass
 
 ##@ Local Development Cluster
 
