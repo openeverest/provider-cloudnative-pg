@@ -117,7 +117,7 @@ type CNPGCustomSpec struct {
 // ExtensionsSpec lists optional extensions the provider can install and enable.
 // Image-volume extensions are mounted from the images in the provider's
 // extensions ClusterImageCatalog (Helm values extensionCatalog) and need
-// PostgreSQL 18 plus Kubernetes ImageVolume support (1.35+, or 1.33/1.34 with
+// PostgreSQL 18 or later plus Kubernetes ImageVolume support (1.35+, or 1.33/1.34 with
 // the ImageVolume feature gate); adding one rolls the instance pods.
 type ExtensionsSpec struct {
 	// Custom adds image-volume extensions without requiring a provider release.
@@ -133,8 +133,8 @@ type ExtensionsSpec struct {
 	// the Timescale License (TSL) components such as compression and continuous
 	// aggregates. The TSL is not open source: it allows internal use but
 	// prohibits offering TimescaleDB to third parties as a database service.
-	// Requires PostgreSQL 18.6 or later (18.6 and 18.7 each have their own build,
-	// matched to the database version); cannot be combined with timescaledb. Can
+	// Requires PostgreSQL 18.6 or 18.7 (each has its own build matched to the
+	// database version); cannot be combined with timescaledb. Can
 	// only be enabled at creation; cannot be turned off.
 	TimescaleDBCommunity *ExtensionToggle `json:"timescaledbCommunity,omitempty"`
 
@@ -196,7 +196,7 @@ type ExtensionsSpec struct {
 	// database and grants its owner the privileges to manage partitions. The
 	// worker runs maintenance for that database as the owner
 	// (pg_partman_bgw.dbname and pg_partman_bgw.role), on the primary only.
-	// Requires PostgreSQL 18.7+. Can only be enabled at creation; cannot be
+	// Requires PostgreSQL 18.7 or later. Can only be enabled at creation; cannot be
 	// turned off.
 	PgPartman *ExtensionToggle `json:"pgpartman,omitempty"`
 

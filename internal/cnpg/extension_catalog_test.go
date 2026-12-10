@@ -42,8 +42,9 @@ func TestChartExtensionCatalogContract(t *testing.T) {
 		} `json:"extensionCatalog"`
 	}
 	require.NoError(t, yaml.Unmarshal(data, &values))
-	require.Len(t, values.ExtensionCatalog.Images, 1)
+	require.Len(t, values.ExtensionCatalog.Images, 2)
 	require.Equal(t, 18, values.ExtensionCatalog.Images[0].Major)
+	require.Equal(t, 19, values.ExtensionCatalog.Images[1].Major)
 
 	data, err = os.ReadFile(versionsPath)
 	require.NoError(t, err)
@@ -54,43 +55,62 @@ func TestChartExtensionCatalogContract(t *testing.T) {
 	}
 	require.NoError(t, yaml.Unmarshal(data, &catalog))
 
-	entries := values.ExtensionCatalog.Images[0].Extensions
-	byExtension := map[string][]chartExtension{}
-	names := map[string]bool{}
-	for _, entry := range entries {
-		require.NotEmpty(t, entry.Name)
-		assert.False(t, names[entry.Name], "duplicate catalog entry %q", entry.Name)
-		names[entry.Name] = true
+	byMajor := map[int]map[string][]chartExtension{}
+	for _, image := range values.ExtensionCatalog.Images {
+		byExtension := map[string][]chartExtension{}
+		names := map[string]bool{}
+		for _, entry := range image.Extensions {
+			require.NotEmpty(t, entry.Name)
+			assert.False(t, names[entry.Name], "duplicate PostgreSQL %d catalog entry %q", image.Major, entry.Name)
+			names[entry.Name] = true
 
-		assert.Contains(t, []string{"managed", "available"}, entry.SupportLevel,
-			"entry %q support level", entry.Name)
-		switch entry.Source {
-		case "cloudnative-pg/postgres-extensions-containers":
-			assert.True(t, strings.HasPrefix(entry.Image.Reference, "ghcr.io/cloudnative-pg/"),
-				"entry %q reference does not match source %q", entry.Name, entry.Source)
-		case "solanicaio/postgresql-extensions":
-			assert.True(t, strings.HasPrefix(entry.Image.Reference, "ghcr.io/solanicaio/"),
-				"entry %q reference does not match source %q", entry.Name, entry.Source)
-		case "cnpg-extensions/postgres-extensions-containers":
-			assert.True(t, strings.HasPrefix(entry.Image.Reference, "ghcr.io/cnpg-extensions/"),
-				"entry %q reference does not match source %q", entry.Name, entry.Source)
-		default:
-			t.Errorf("entry %q has unknown source %q", entry.Name, entry.Source)
-		}
-		assert.Regexp(t, `@sha256:[0-9a-f]{64}$`, entry.Image.Reference,
-			"entry %q is not digest pinned", entry.Name)
-		if entry.MinVersion != "" && entry.MaxVersion != "" {
-			assert.True(t, versionAtLeast(entry.MaxVersion, entry.MinVersion) &&
-				entry.MaxVersion != entry.MinVersion,
-				"entry %q has invalid version range %s..%s", entry.Name, entry.MinVersion, entry.MaxVersion)
-		}
+			assert.Contains(t, []string{"managed", "available"}, entry.SupportLevel,
+				"entry %q support level", entry.Name)
+			switch entry.Source {
+			case "cloudnative-pg/postgres-extensions-containers":
+				assert.True(t, strings.HasPrefix(entry.Image.Reference, "ghcr.io/cloudnative-pg/"),
+					"entry %q reference does not match source %q", entry.Name, entry.Source)
+			case "solanicaio/postgresql-extensions":
+				assert.True(t, strings.HasPrefix(entry.Image.Reference, "ghcr.io/solanicaio/"),
+					"entry %q reference does not match source %q", entry.Name, entry.Source)
+			case "cnpg-extensions/postgres-extensions-containers":
+				assert.True(t, strings.HasPrefix(entry.Image.Reference, "ghcr.io/cnpg-extensions/"),
+					"entry %q reference does not match source %q", entry.Name, entry.Source)
+			default:
+				t.Errorf("entry %q has unknown source %q", entry.Name, entry.Source)
+			}
+			assert.Regexp(t, `@sha256:[0-9a-f]{64}$`, entry.Image.Reference,
+				"entry %q is not digest pinned", entry.Name)
+			if entry.MinVersion != "" && entry.MaxVersion != "" {
+				assert.True(t, versionAtLeast(entry.MaxVersion, entry.MinVersion) &&
+					entry.MaxVersion != entry.MinVersion,
+					"entry %q has invalid version range %s..%s", entry.Name, entry.MinVersion, entry.MaxVersion)
+			}
 
-		extensionName := entry.Extension
-		if extensionName == "" {
-			extensionName = entry.Name
+			extensionName := entry.Extension
+			if extensionName == "" {
+				extensionName = entry.Name
+			}
+			byExtension[extensionName] = append(byExtension[extensionName], entry)
 		}
-		byExtension[extensionName] = append(byExtension[extensionName], entry)
+		byMajor[image.Major] = byExtension
 	}
+
+	require.Len(t, byMajor[19], 86)
+	managed19 := map[string][]chartExtension{}
+	for name, entries := range byMajor[19] {
+		managed19[name] = entries
+		if entries[0].SupportLevel != "managed" {
+			delete(managed19, name)
+		}
+	}
+	require.ElementsMatch(t, []string{
+		"asn1oid", "debversion", "extra-window-functions", "hll", "hypopg",
+		"ip4r", "numeral", "pg-cron", "pg-csv", "pg-dirtyread", "pg-duckdb",
+		"pg-ivm", "pg-partman", "pg-repack", "pg-uuidv7", "pgrouting", "pgtap",
+		"postgis", "prefix", "q3c", "rational", "roaringbitmap", "table-log",
+		"tdigest", "timestamp9", "toastinfo", "unit", "wal2json",
+	}, mapKeys(managed19))
 
 	for _, ext := range firstClassExtensions {
 		if ext.catalogEntry == "" {
@@ -104,7 +124,7 @@ func TestChartExtensionCatalogContract(t *testing.T) {
 				continue
 			}
 			matches := 0
-			for _, entry := range byExtension[ext.catalogEntry] {
+			for _, entry := range byMajor[18][ext.catalogEntry] {
 				if entry.MinVersion != "" && !versionAtLeast(version.Name, entry.MinVersion) {
 					continue
 				}
@@ -117,4 +137,12 @@ func TestChartExtensionCatalogContract(t *testing.T) {
 				ext.catalogEntry, version.Name, matches)
 		}
 	}
+}
+
+func mapKeys[V any](values map[string]V) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	return keys
 }

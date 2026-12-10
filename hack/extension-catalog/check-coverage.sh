@@ -13,10 +13,11 @@ yq=${YQ:-bin/yq-v4.44.6}
 
 provider_extensions() {
   local source=$1
-  local exclude=${2:-}
-  SOURCE="$source" "$yq" -r '
+  local major=$2
+  local exclude=${3:-}
+  SOURCE="$source" MAJOR="$major" "$yq" -r '
     .extensionCatalog.images[]
-    | select(.major == 18)
+    | select(.major == (strenv(MAJOR) | tonumber))
     | .extensions[]
     | select(.source == strenv(SOURCE))
     | (.extension // .name)
@@ -24,9 +25,9 @@ provider_extensions() {
 }
 
 catalog_extensions() {
-  "$yq" -r '
+  MAJOR="$2" "$yq" -r '
     .spec.images[]
-    | select(.major == 18)
+    | select(.major == (strenv(MAJOR) | tonumber))
     | .extensions[].name
   ' "$1" | sort -u
 }
@@ -47,16 +48,19 @@ check_coverage() {
     "$(printf '%s\n' "$expected" | sed '/^$/d' | wc -l | tr -d ' ')"
 }
 
-official_expected=$(provider_extensions "cloudnative-pg/postgres-extensions-containers")
-community_expected=$(
-  {
-    provider_extensions "solanicaio/postgresql-extensions" "timescaledb"
-    provider_extensions "cnpg-extensions/postgres-extensions-containers"
-  } | sort -u
-)
-official_actual=$(catalog_extensions "$official_catalog")
-community_actual=$(catalog_extensions "$community_catalog")
+for major in 18 19; do
+  official_expected=$(provider_extensions "cloudnative-pg/postgres-extensions-containers" "$major")
+  community_expected=$(
+    {
+      provider_extensions "solanicaio/postgresql-extensions" "$major" "timescaledb"
+      provider_extensions "cnpg-extensions/postgres-extensions-containers" "$major"
+    } | sort -u
+  )
+  official_actual=$(catalog_extensions "$official_catalog" "$major")
+  community_actual=$(catalog_extensions "$community_catalog" "$major")
 
-check_coverage "CloudNativePG" "$official_expected" "$official_actual"
-check_coverage "cnpg-extensions" "$community_expected" "$community_actual"
+  echo "PostgreSQL $major:"
+  check_coverage "CloudNativePG" "$official_expected" "$official_actual"
+  check_coverage "cnpg-extensions" "$community_expected" "$community_actual"
+done
 echo "Solanica exception retained: timescaledb (Timescale License)."
