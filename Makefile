@@ -91,6 +91,16 @@ ci: mod-tidy build vet lint test verify helm-lint helm-template ## Run all CI ch
 manifests: controller-gen ## Generate RBAC manifests using controller-gen from kubebuilder markers.
 	$(CONTROLLER_GEN) rbac:roleName=manager-role paths="./..." output:rbac:dir=config/rbac
 
+.PHONY: operator-crds
+operator-crds: ## Copy the CRDs of the CloudNativePG version pinned in go.mod.
+	@tmp=$$(mktemp); \
+	for crd in "$$(go list -m -f '{{.Dir}}' github.com/cloudnative-pg/cloudnative-pg)"/config/crd/bases/*.yaml; do \
+		cat "$$crd" >> "$$tmp"; \
+		printf '%s\n' '---' >> "$$tmp"; \
+	done; \
+	install -m 0644 "$$tmp" internal/operatorcrds/crd.yaml; \
+	rm -f "$$tmp"
+
 .PHONY: helm-sync-rbac
 helm-sync-rbac: yq ## Sync generated RBAC rules into the Helm chart.
 	@echo "Syncing RBAC rules from config/rbac/role.yaml to Helm chart..."
@@ -98,18 +108,18 @@ helm-sync-rbac: yq ## Sync generated RBAC rules into the Helm chart.
 	@echo "Done."
 
 .PHONY: generate
-generate: manifests helm-sync-rbac ## Run all code generation (RBAC + Helm sync + provider spec and docs/reference.md from definition/).
+generate: manifests operator-crds helm-sync-rbac ## Run all code generation (RBAC + operator CRDs + Helm sync + provider spec and docs/reference.md).
 	go generate ./...
 	@echo "All generation complete."
 
 .PHONY: verify
 verify: ## Verify that generated files are up-to-date (for CI).
 	@$(MAKE) generate
-	@if git diff --quiet -- config/ definition/ $(CHART_DIR)/generated/ docs/ && [ -z "$$(git ls-files --others --exclude-standard -- docs/)" ]; then \
+	@if git diff --quiet -- config/ definition/ internal/operatorcrds/ $(CHART_DIR)/generated/ docs/ && [ -z "$$(git ls-files --others --exclude-standard -- docs/)" ]; then \
 		echo "Generated files are up-to-date."; \
 	else \
 		echo "ERROR: Generated files are out of date. Run 'make generate' and commit the changes."; \
-		git diff -- config/ definition/ $(CHART_DIR)/generated/ docs/; \
+		git diff -- config/ definition/ internal/operatorcrds/ $(CHART_DIR)/generated/ docs/; \
 		exit 1; \
 	fi
 

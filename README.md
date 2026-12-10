@@ -133,6 +133,16 @@ Uninstalling the chart does **not** delete running `Instance` resources or their
 
 The chart runs the bundled CloudNativePG operator highly available by default (`cloudnative-pg.replicaCount: 2`). Details: [Operator high availability](docs/README.md#operator-high-availability).
 
+The default operator configuration enables in-place instance-manager updates, so
+ordinary operator-only upgrades do not recreate database Pods. CloudNativePG
+1.31 still requires one-time rolling updates because it changes the instance Pod
+definition (liveness termination grace and ServiceAccount token mounting). Plan a
+maintenance window for an upgrade from 1.30 to 1.31, keep the operator replicas
+and PDB enabled, and optionally set
+`cloudnative-pg.config.data.CLUSTERS_ROLLOUT_DELAY` and
+`INSTANCES_ROLLOUT_DELAY` to spread the rollout. The pre-upgrade hook applies the
+pinned 1.31 CRDs after preflight succeeds and before the new operator starts.
+
 Disruptive Instance changes are exposed as `status.pendingMaintenance`. Approve one
 by copying its `approvalToken` to `spec.maintenance.approved`, or set
 `spec.maintenance.autoApproveUpTo` for a standing tolerance. A one-node cluster

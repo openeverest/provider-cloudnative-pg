@@ -1457,6 +1457,12 @@ leaderElection:
 cloudnative-pg:
   # -- Install the CloudNativePG operator as a chart dependency
   enabled: true
+  # Update the instance manager in-place during ordinary operator upgrades.
+  # Pod-definition changes, including the one-time CNPG 1.31 rollout, still
+  # trigger a normal rolling restart.
+  config:
+    data:
+      ENABLE_INSTANCE_MANAGER_INPLACE_UPDATES: "true"
   # Allow OpenShift to assign a namespace-specific UID and GID.
   containerSecurityContext:
     runAsUser: null
