@@ -58,6 +58,20 @@ spec:
         - patch:
             file: 10-disable.yaml
         - script:
+            timeout: 3m
+            content: |
+              set -eu
+              token=""
+              for _ in $(seq 1 60); do
+                token="$(kubectl get instance ext-pgss -n "$NAMESPACE" -o jsonpath='{.status.pendingMaintenance[0].approvalToken}')"
+                [ -n "$token" ] && break
+                sleep 2
+              done
+              test -n "$token"
+              test "$(kubectl get instance ext-pgss -n "$NAMESPACE" -o jsonpath='{.status.pendingMaintenance[0].severity}')" = Downtime
+              kubectl patch instance ext-pgss -n "$NAMESPACE" --type=merge \
+                -p "{\"spec\":{\"maintenance\":{\"approved\":\"$token\"}}}"
+        - script:
             timeout: 5m
             content: |
               set -e
