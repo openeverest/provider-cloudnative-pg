@@ -76,6 +76,7 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Connection pooling | ✅ | optional `proxy` component → CloudNativePG [`Pooler`](https://cloudnative-pg.io/docs/current/connection_pooling/) (PgBouncer, type `rw`); `parameters.readOnly` also creates a type `ro` Pooler; see [Connection pooling](docs/README.md#connection-pooling) |
 | Pod scheduling | ✅ | `spec.components.engine.schedulingPolicy` (all fields), or `parameters.affinity` — not both |
 | Pod priority | ✅ | `parameters.priorityClassName` → CloudNativePG `spec.priorityClassName`; the PriorityClass must exist, and changing it rolls the instance pods |
+| Maintenance approval | ✅ | Pod-driving engine image, resource, scheduling, configuration and extension changes stay at the live spec until `spec.maintenance` allows the rollout |
 | Service exposure | ✅ | `spec.components.engine.service` (`serviceType`, `annotations`, `loadBalancerService.sourceRanges`) → CNPG `managed.services.additional` selecting `rw`; see [Service exposure](docs/README.md#service-exposure) |
 | Monitoring | ✅ | Metrics of the PostgreSQL pods, and a monitoring user for agents that log in, published for monitoring extensions through `spec.monitoring.destinations`. See [Monitoring](docs/README.md#monitoring) |
 
@@ -131,6 +132,12 @@ the hook reports a warning rather than guessing.
 Uninstalling the chart does **not** delete running `Instance` resources or their data.
 
 The chart runs the bundled CloudNativePG operator highly available by default (`cloudnative-pg.replicaCount: 2`). Details: [Operator high availability](docs/README.md#operator-high-availability).
+
+Disruptive Instance changes are exposed as `status.pendingMaintenance`. Approve one
+by copying its `approvalToken` to `spec.maintenance.approved`, or set
+`spec.maintenance.autoApproveUpTo` for a standing tolerance. A one-node cluster
+classifies a pod rollout as downtime; a multi-node rolling change is classified
+as a rolling restart. PostgreSQL major upgrades are always classified as downtime.
 
 ## Usage
 
