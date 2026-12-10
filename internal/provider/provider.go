@@ -221,7 +221,9 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return nil
 	}
 
-	if err := cnpg.SyncExtensionsDatabase(c, &custom, extensionImages); err != nil {
+	databaseCustom := custom
+	databaseCustom.Managed = pg.Spec.Managed
+	if err := cnpg.SyncExtensionsDatabase(c, &databaseCustom, extensionImages); err != nil {
 		return err
 	}
 

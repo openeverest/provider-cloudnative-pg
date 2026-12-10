@@ -787,6 +787,19 @@ func TestBuildExtensionsDatabase(t *testing.T) {
 	if db.Spec.Name != "embeddings" || db.Spec.Owner != "ml" {
 		t.Fatalf("unexpected identity: name=%q owner=%q", db.Spec.Name, db.Spec.Owner)
 	}
+
+	custom.Managed = &cnpgv1.ManagedConfiguration{Roles: []cnpgv1.RoleConfiguration{
+		{Name: "reporting", Ensure: cnpgv1.EnsurePresent},
+		{Name: "retired", Ensure: cnpgv1.EnsureAbsent},
+	}}
+	db = BuildExtensionsDatabase("my-pg", custom, nil)
+	wantConnect := []cnpgv1.UsageSpec{
+		{Name: "reporting", Type: cnpgv1.GrantUsageSpecType},
+		{Name: "retired", Type: cnpgv1.RevokeUsageSpecType},
+	}
+	if db.Spec.Permissions == nil || !reflect.DeepEqual(db.Spec.Permissions.Connect, wantConnect) {
+		t.Fatalf("managed role permissions = %+v, want %+v", db.Spec.Permissions, wantConnect)
+	}
 }
 
 func TestSyncExtensionsDatabase(t *testing.T) {
@@ -804,6 +817,21 @@ func TestSyncExtensionsDatabase(t *testing.T) {
 	}
 	if len(db.OwnerReferences) != 1 || db.OwnerReferences[0].Name != "pg" {
 		t.Errorf("ownerReferences = %+v, want the Instance", db.OwnerReferences)
+	}
+
+	c, cl = newExtensionsTestContext(t)
+	managed := &components.CNPGCustomSpec{Managed: &cnpgv1.ManagedConfiguration{
+		Roles: []cnpgv1.RoleConfiguration{{Name: "cert_user"}},
+	}}
+	if err := SyncExtensionsDatabase(c, managed, nil); err != nil {
+		t.Fatalf("SyncExtensionsDatabase with managed roles: %v", err)
+	}
+	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: "ns", Name: "pg-extensions"}, db); err != nil {
+		t.Fatalf("get managed-role Database: %v", err)
+	}
+	if db.Spec.Permissions == nil || len(db.Spec.Permissions.Connect) != 1 ||
+		db.Spec.Permissions.Connect[0].Name != "cert_user" {
+		t.Errorf("managed role permissions = %+v", db.Spec.Permissions)
 	}
 
 	c, cl = newExtensionsTestContext(t)
@@ -851,6 +879,13 @@ func TestValidateExtensionsNotDisabled(t *testing.T) {
 
 func TestExtensionsWait(t *testing.T) {
 	pgvector := withExtensions(components.ExtensionsSpec{PgVector: on})
+	managed := &components.CNPGCustomSpec{Managed: &cnpgv1.ManagedConfiguration{
+		Roles: []cnpgv1.RoleConfiguration{{Name: "reporting"}},
+	}}
+	pendingPermission := extensionsDatabase(1, 1, true)
+	pendingPermission.Status.Permissions = []cnpgv1.DatabasePermissionStatus{{
+		Privilege: "CONNECT", Name: "reporting", Applied: false,
+	}}
 	tests := []struct {
 		name        string
 		custom      *components.CNPGCustomSpec
@@ -863,6 +898,8 @@ func TestExtensionsWait(t *testing.T) {
 		{name: "status from a previous generation", custom: pgvector, db: extensionsDatabase(2, 1, true, "vector"), wantBlocked: true},
 		{name: "extension not applied", custom: pgvector, db: extensionsDatabase(1, 1, false, "vector"), wantBlocked: true},
 		{name: "extension applied", custom: pgvector, db: extensionsDatabase(1, 1, true, "vector")},
+		{name: "managed role Database missing", custom: managed, wantBlocked: true},
+		{name: "managed role permission pending", custom: managed, db: pendingPermission, wantBlocked: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

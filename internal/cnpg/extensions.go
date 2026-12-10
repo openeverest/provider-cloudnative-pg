@@ -924,15 +924,18 @@ func createdExtensions(custom *components.CNPGCustomSpec) []extension {
 	return created
 }
 
-// BuildExtensionsDatabase builds the CNPG Database CR that runs CREATE EXTENSION
-// for the enabled extensions in the application database, or nil if none need it.
+// BuildExtensionsDatabase builds the CNPG Database CR that manages extensions
+// and database-level CONNECT privileges in the application database.
 func BuildExtensionsDatabase(clusterName string, custom *components.CNPGCustomSpec, images ExtensionImages) *cnpgv1.Database {
 	created := createdExtensions(custom)
 	var customCreated []components.CustomExtension
 	if custom != nil && custom.Extensions != nil {
 		customCreated = custom.Extensions.Custom
 	}
-	if len(created) == 0 && !slices.ContainsFunc(customCreated, func(ext components.CustomExtension) bool { return ext.SQLName != "" }) {
+	connect := managedRoleConnectPermissions(custom)
+	if len(created) == 0 &&
+		!slices.ContainsFunc(customCreated, func(ext components.CustomExtension) bool { return ext.SQLName != "" }) &&
+		len(connect) == 0 {
 		return nil
 	}
 
@@ -974,6 +977,10 @@ func BuildExtensionsDatabase(clusterName string, custom *components.CNPGCustomSp
 	}
 
 	dbName, owner := applicationDatabaseIdentity(custom)
+	var permissions *cnpgv1.DatabasePermissionsSpec
+	if len(connect) > 0 {
+		permissions = &cnpgv1.DatabasePermissionsSpec{Connect: connect}
+	}
 	return &cnpgv1.Database{
 		Spec: cnpgv1.DatabaseSpec{
 			Name:  dbName,
@@ -984,8 +991,24 @@ func BuildExtensionsDatabase(clusterName string, custom *components.CNPGCustomSp
 			// retain: deleting this CR must not DROP the application database.
 			ReclaimPolicy: cnpgv1.DatabaseReclaimRetain,
 			Extensions:    specs,
+			Permissions:   permissions,
 		},
 	}
+}
+
+func managedRoleConnectPermissions(custom *components.CNPGCustomSpec) []cnpgv1.UsageSpec {
+	if custom == nil || custom.Managed == nil {
+		return nil
+	}
+	connect := make([]cnpgv1.UsageSpec, 0, len(custom.Managed.Roles))
+	for _, role := range custom.Managed.Roles {
+		usageType := cnpgv1.GrantUsageSpecType
+		if role.Ensure == cnpgv1.EnsureAbsent {
+			usageType = cnpgv1.RevokeUsageSpecType
+		}
+		connect = append(connect, cnpgv1.UsageSpec{Name: role.Name, Type: usageType})
+	}
+	return connect
 }
 
 // SyncExtensionsDatabase applies the owned extensions Database CR. Disabling an
@@ -1051,8 +1074,8 @@ func ValidateExtensionsNotDisabled(c *controller.Context, custom *components.CNP
 	return nil
 }
 
-// ExtensionsWait says what the extensions Database CR is waiting for while an
-// enabled extension is still being created, and "" when none is.
+// ExtensionsWait says what the application Database CR is waiting for while an
+// extension or managed-role database privilege is being reconciled.
 func ExtensionsWait(c *controller.Context, custom *components.CNPGCustomSpec) string {
 	created := createdExtensions(custom)
 	var customSQLNames []string
@@ -1063,13 +1086,13 @@ func ExtensionsWait(c *controller.Context, custom *components.CNPGCustomSpec) st
 			}
 		}
 	}
-	if len(created) == 0 && len(customSQLNames) == 0 {
-		return ""
-	}
-
 	db := &cnpgv1.Database{}
 	if err := c.Get(db, ExtensionsDatabaseName(c.Name())); err != nil {
 		if controller.IsNotFound(err) {
+			if len(created) == 0 && len(customSQLNames) == 0 &&
+				len(managedRoleConnectPermissions(custom)) == 0 {
+				return ""
+			}
 			return "Waiting for the extensions Database resource"
 		}
 		return fmt.Sprintf("Waiting to get the extensions Database: %v", err)
@@ -1097,6 +1120,13 @@ func ExtensionsWait(c *controller.Context, custom *components.CNPGCustomSpec) st
 			if status.Name == name && !status.Applied {
 				return cmp.Or(status.Message, fmt.Sprintf("Waiting for extension %s to be created", name))
 			}
+		}
+	}
+	for _, status := range db.Status.Permissions {
+		if !status.Applied {
+			return cmp.Or(status.Message, fmt.Sprintf(
+				"Waiting for %s on database for role %s", status.Privilege, status.Name,
+			))
 		}
 	}
 
