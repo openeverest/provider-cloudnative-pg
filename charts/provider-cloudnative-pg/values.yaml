@@ -2,7 +2,6 @@
 
 # -- Number of replicas for the provider deployment
 replicaCount: 1
-
 image:
   # -- Container image repository
   repository: ghcr.io/openeverest/provider-cloudnative-pg
@@ -10,15 +9,12 @@ image:
   pullPolicy: IfNotPresent
   # -- Overrides the image tag whose default is the chart appVersion
   tag: "0.4.4"
-
 # -- Image pull secrets for private registries
 imagePullSecrets: []
-
 # -- Override the name of the chart
 nameOverride: ""
 # -- Override the full name of the chart
 fullnameOverride: ""
-
 serviceAccount:
   # -- Specifies whether a service account should be created
   create: true
@@ -28,24 +24,19 @@ serviceAccount:
   automountServiceAccountToken: true
   # -- The name of the service account to use. If not set and create is true, a name is generated using the fullname template
   name: ""
-
 rbac:
   # -- Specifies whether RBAC resources should be created
   create: true
-
 # -- Annotations to add to the deployment pods
 podAnnotations: {}
-
 # -- Labels to add to the deployment pods
 podLabels: {}
-
 podSecurityContext:
   # -- Run as non-root
   runAsNonRoot: true
   # -- Seccomp profile
   seccompProfile:
     type: RuntimeDefault
-
 securityContext:
   # -- Disallow privilege escalation
   allowPrivilegeEscalation: false
@@ -57,13 +48,11 @@ securityContext:
   readOnlyRootFilesystem: true
   # -- Run as non-root user
   runAsNonRoot: true
-
 service:
   # -- Service type
   type: ClusterIP
   # -- Service port for the HTTP server (schema/validation endpoints)
   port: 8082
-
 # -- Resource limits and requests
 resources:
   limits:
@@ -72,37 +61,30 @@ resources:
   requests:
     cpu: 100m
     memory: 128Mi
-
 livenessProbe:
   httpGet:
     path: /healthz
     port: http
   initialDelaySeconds: 15
   periodSeconds: 20
-
 readinessProbe:
   httpGet:
     path: /readyz
     port: http
   initialDelaySeconds: 5
   periodSeconds: 10
-
 # -- Node selector for pod scheduling
 nodeSelector: {}
-
 # -- Tolerations for pod scheduling
 tolerations: []
-
 # -- Affinity rules for pod scheduling
 affinity: {}
-
 provider:
   # -- The name to register for the Provider custom resource
   name: provider-cloudnative-pg
   # -- Short provider identifier, used as the prefix of preset names
   # (e.g. 'postgresql-replicaset').
   shortName: postgresql
-
 # -- ClusterInstancePresets installed with the provider: well-known starting
 # points users pick when they create an Instance in any namespace. Each entry
 # has a 'name' (prefixed with provider.shortName), 'enabled', and a 'spec' (an
@@ -133,7 +115,6 @@ presets:
       parameters:
         tls:
           mode: requireTLS
-
 # Images of the first-class image-volume extensions (PostgreSQL 18+), as a
 # CloudNativePG ClusterImageCatalog. The provider copies the entry of each
 # enabled extension into the Cluster, so images can be bumped or mirrored here
@@ -156,11 +137,9 @@ extensionCatalog:
   # Available entries are included for catalog completeness; they are not
   # exposed by provider controls until their semantic contract is managed.
   images:
-    # Trixie builds from the upstream catalog
-    # image-catalogs-extensions/catalog-minimal-trixie.yaml in
-    # https://github.com/cloudnative-pg/artifacts; AGE, TimescaleDB (both
-    # editions), pg_cron, pg_repack and pg_partman from
-    # https://github.com/solanicaio/postgresql-extensions.
+    # Trixie builds from the CloudNativePG and cnpg-extensions catalogs. The
+    # Solanica extension images fill TimescaleDB and older PostgreSQL 18 ABI
+    # ranges that are not available from those public catalogs.
     # PostgreSQL 18.7 changed the extension ABI: builds for 18.7 don't load
     # on older releases and older builds are unsafe on 18.7, so each
     # extension has a build per range (`*-pre-18-7` for older releases).
@@ -493,7 +472,6 @@ extensionCatalog:
           sqlVersion: "1"
           image:
             reference: ghcr.io/cnpg-extensions/toastinfo:1.7-202612020607-18-trixie@sha256:239751f63dafe6f1b0ad3f2bdd9f7a73c324fe801764df85a13aa061539ae292
-
         - name: credcheck
           image:
             reference: ghcr.io/cnpg-extensions/credcheck:6.0-202612012140-18-trixie@sha256:81639c04784e76e3caa5079c71e33b8ad33f7bd047fee9f6238325ba914319cc
@@ -960,12 +938,395 @@ extensionCatalog:
     - major: 19
       image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie
       extensions:
+        - name: asn1oid
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/asn1oid:1.6-202612012126-19-trixie@sha256:7f00eddc69b56809d68c8261be955b89db2b7c61adec829e159990b012bf474e
+          sqlVersion: "1"
+        - name: credcheck
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/credcheck:6.0-202612012140-19-trixie@sha256:31e602528145a69b6dcb5e2073fccd716bbf0a5da5e48149d1275fb9dda9d2b7
+        - name: debversion
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/debversion:1.2.0-202612012126-19-trixie@sha256:99b353ed021b536de2d71483f7b95bb316b9b59f8e22c56edbdc9d81d305abf1
+          sqlVersion: "1.2"
+        - name: extra-window-functions
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/extra-window-functions:2.0-202612012144-19-trixie@sha256:d09ab0185df986ec3940a6b415c44cb638710c511cc6095bc09ed0cf8bbc8b51
+          sqlVersion: "2.0"
+        - name: h3
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/h3:4.2.3-202612020035-19-trixie@sha256:d86d79fc68c682a9d0a3da84d0fe0b68b63133846cfccad1f629addbfe044f5b
+          ld_library_path:
+            - system
+        - name: hll
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/hll:2.21-202612020036-19-trixie@sha256:21e7ff7734a5293ef753b6bcd27074eeb5bb3fbab6a362889ca51792ca11effd
+          sqlVersion: "2.21"
+        - name: http
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/http:1.7.2-202612020033-19-trixie@sha256:1e5a85480dc03d059895b7767eeb59fbcf0e4bb892a15561535cbbe00c10271e
+          ld_library_path:
+            - system
+        - name: hypopg
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/hypopg:1.4.6-202612092218-19-trixie@sha256:a0f04d9b1e4d4beb01479281bdbe62be4a96435c5826d363aa947d4caba4d391
+          sqlVersion: 1.4.6
+        - name: icu-ext
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/icu-ext:1.11.0-202612020034-19-trixie@sha256:49cb22b7b7abd1044c21a326a24ef1b9e4d9397c83f1c892253deee9a58a6003
+        - name: ip4r
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/ip4r:2.4.3-202612020034-19-trixie@sha256:90a0881b29e794a7385923fed254220c67a1945ba72b547d10b59d28fdb19e34
+          sqlVersion: "2.4"
+        - name: jsquery
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/jsquery:1.2-202612022217-19-trixie@sha256:4fac648dda8840b99133b01401d72ea454d8e79a13ed8f3c9d7b48bb864bb507
+        - name: mimeo
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/mimeo:1.5.1-202612020032-19-trixie@sha256:7449edbe773c3124e6e48f4e7d06ab52df172e99bb05294407c07a4c48299fc8
+        - name: numeral
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/numeral:1.3-202612020035-19-trixie@sha256:3915ed34deba793bf369360307bcf5f9d4d08447b9a6142e16bef8ce963a1297
+          sqlVersion: "1"
+        - name: orafce
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/orafce:4.17.3-202612020035-19-trixie@sha256:6217f3d24d9a8fbaeaef25dcf3895751468a4c8737bce518ca4719e82b433fba
+        - name: pg-background
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-background:2.0.5-202612020035-19-trixie@sha256:3efa38b0b805f32fafe9f57340ad29166b50ff7966aa03219bd627cb9d125f4d
+        - name: pg-crash
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cloudnative-pg/pg-crash:0.3-202612101312-19-trixie@sha256:eef640b32c0ac1b33bf50c0f79995979c4a6a9b27052752fb0fe45253c07789f
+        - name: pg-cron
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-cron:1.6.8-202612012126-19-trixie@sha256:65ccfd8bba0dba4cf6df8ddf39d76cbf932d25e54f32341605341b997cc1837e
+          sqlVersion: "1.6"
+        - name: pg-csv
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-csv:1.0.2-202612020210-19-trixie@sha256:75238cab0b5d72c0412d478c01168e7361a41ab13d3e5c3734ea5d67ef2d953d
+          sqlVersion: 1.0.1
+        - name: pg-dirtyread
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-dirtyread:2.8-202612012131-19-trixie@sha256:5da8725256346d7b3b4800ba86f98c893297c770b9e10d70f49b21881fd05df9
+          sqlVersion: "2"
+        - name: pg-duckdb
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-duckdb:1.2.2-202611241557-19-trixie@sha256:f1985a91f92d97a2493d679ce86de605de48a921c2397cd2ddb9fc79bbf74db9
+          ld_library_path:
+            - system
+          sqlVersion: 1.2.2
+        - name: pg-gvm
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-gvm:22.6.18-202611241603-19-trixie@sha256:b36cd621364ffd668a7fe160931e05cbf4c4bf2464a2b517ab651b5d74d0a447
+          ld_library_path:
+            - system
+        - name: pg-hint-plan
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-hint-plan:1.9.0-202612020156-19-trixie@sha256:6b4f247bfc6cdf7ac6eb4cc1d4ff7649324cea6a624dad84dd9492a56a3ede44
+        - name: pg-ivm
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cloudnative-pg/pg-ivm:1.17-202612101312-19-trixie@sha256:e95aa02f9e13578cb841f9cc547bdfc439e15a22ae477b5f92c9d9135e18bd76
+          sqlVersion: "1.17"
+        - name: pg-parquet
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-parquet:0.6.2-202611252211-19-trixie@sha256:509a18853f1fc233fbbc434386654b1697364c118bea3dd199482be65fc08360
+        - name: pg-partman
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-partman:5.5.1-202611250354-19-trixie@sha256:7600eb8e7058d72d7d5a3be89ded1ed46e6b5b4054815aae2d7b6b1979523f3d
+          sqlVersion: 5.5.1
+        - name: pg-permissions
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-permissions:1.6-202611251234-19-trixie@sha256:70a88a4bb97d23b189e1eacb4c3b19bee4f83424bd1c4d99a5f4be014a47451b
+        - name: pg-pwhash
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-pwhash:1.0-202612020156-19-trixie@sha256:b3753bc34b2d9607245efaf2535ea4729bb748dbb3e8e7feb1f734472a78a408
+          ld_library_path:
+            - system
+        - name: pg-qualstats
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-qualstats:2.1.4-202612020156-19-trixie@sha256:5f4338cc850293dd9494699429143fc1662264d2cf90afd49a3795568c19bf31
+        - name: pg-rage-terminator
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-rage-terminator:0.1.7-202611271214-19-trixie@sha256:5ed239c3bfa61b1ec23b421e42da10e6866c128f028b4cac6a11966043a30e83
+        - name: pg-repack
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-repack:1.5.3-202612020328-19-trixie@sha256:e678928c815bd2ff117756e7280a4e3353c78890ff8b33eed7b4d479a6661a61
+          sqlVersion: 1.5.3
+        - name: pg-rewrite
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-rewrite:2.2-202612020156-19-trixie@sha256:5e4dd4ff97e967bc25637b593e220e64536d4648ba512c64cfa6c67bfd2260d7
+        - name: pg-rrule
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-rrule:0.3.0-202611241630-19-trixie@sha256:4a7e4e857908fd3bb4d42f182c3f4dc723561ebe419efaada37d4ba473957ce1
+          ld_library_path:
+            - system
+        - name: pg-search
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-search:0.28.0-202612091028-19-trixie@sha256:ab7e262f5519fb74101b2d0b7e0a4b136441f85ed33b9911e78f9d224bc8bc1f
+          ld_library_path:
+            - system
+        - name: pg-squeeze
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-squeeze:1.9.6-202611250736-19-trixie@sha256:4f9b0a180f08739b1d85a759d42cb8b1e886434f8537b660922997d042757af1
+        - name: pg-stat-kcache
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-stat-kcache:2.3.2-202612020156-19-trixie@sha256:aa7cb06564ac21993580488ba6cfbbc0809efbbe0776350cc7e758abb07e32ec
+        - name: pg-stat-log
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-stat-log:0.3-202612020606-19-trixie@sha256:a6f255758700844b349a55037c9f9c126a2fac16da2a5755ec210f956f215103
+        - name: pg-stat-plans
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-stat-plans:2.1.1-202612020156-19-trixie@sha256:6c7b9b85ae255a03e5998f7271d3e01c391e4418fc962f9c376344ac0ddee9d1
+        - name: pg-stat-tcpinfo
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-stat-tcpinfo:1.1-202612020157-19-trixie@sha256:f56cd995a2d2b85380f9d1858bc4596d26679b104c80e77fb506fb8ec105ca3c
+        - name: pg-statviz
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-statviz:1.2.1-202612020608-19-trixie@sha256:6667eb9c0e771583cf321662238fab6fd05b7dbe8ead319c5745a73d43269874
+        - name: pg-textsearch
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-textsearch:1.6.1-202612092219-19-trixie@sha256:28f4e94b39fa42c5df35f914aede2297ab3a2e8f553b1f51202be84f06964cfa
+        - name: pg-track-settings
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-track-settings:2.1.2-202612020156-19-trixie@sha256:ab0c938615dc4e044e8337ef4b93304268ce569750d6c38008ea6c51386b3845
+        - name: pg-uuidv7
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-uuidv7:1.8.0-202612020648-19-trixie@sha256:82eccd89a6cc9fbef5694173bc7f318fabd21734a116276149b408f41337cc98
+          sqlVersion: "1.8"
+        - name: pg-wait-sampling
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pg-wait-sampling:1.1.11-202612020326-19-trixie@sha256:dc8513b231f10e01762c6f23b51345d99540726f7deab063c0ce5faeffa9f3cc
+        - name: pgaudit
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cloudnative-pg/pgaudit:19.0-202612101312-19-trixie@sha256:de02154ef62e9ee788f32113d8dc3bcea3031bed8b53db964a9213dfcdb4b691
+        - name: pgextwlist
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pgextwlist:1.20-202612020242-19-trixie@sha256:69d2be7bf7af28b4407074323cd9cb6e2a2a6bdd7378433ea21570b3a79ab913
+        - name: pgfaceting
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pgfaceting:0.2.0-202612020241-19-trixie@sha256:c9e942e740ff2b00ce22ad41366e34429b0a6e787fbd75039465348d65af4039
+        - name: pgfincore
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pgfincore:1.4.0-202612020242-19-trixie@sha256:20a241964061d2bac3892e05c53b7e533914e53dd688db4b973d87d235880ff0
+        - name: pglogical
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pglogical:2.4.8-202612020242-19-trixie@sha256:acf0df09c0aaf22216dd254c2cb073c17684fce46f327411f660fe12150686d6
+        - name: pgmemcache
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pgmemcache:2.3.0-202612020242-19-trixie@sha256:a3d339df64e83da9eda2a7f8382ee951183202916bf32e4f380e834b983a173d
+          ld_library_path:
+            - system
+        - name: pgmp
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pgmp:1.0.6-202612020242-19-trixie@sha256:83c2af49cdcf3ea635d9dceb624f06c126f4cc120e0b30a7815e9a6d3d91cd3a
+        - name: pgnodemx
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pgnodemx:2.0.1-202612092219-19-trixie@sha256:32c8bac4088058266905d2cfe4d83796f3af0796821165a043f95f43ac2e3210
+        - name: pgpcre
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pgpcre:0.20190509-202612020242-19-trixie@sha256:6f575781aff06ce38c8ff9808b86dc25c4155e575f2373aae5deddb1ab92efac
+        - name: pgq
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pgq:3.5.2-202611301503-19-trixie@sha256:8cf354d3cfe2959d9fdf342799c09ba7df8927fe998efaf26298ab6449112c5e
+        - name: pgrouting
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cloudnative-pg/pgrouting:4.0.3-202612101312-19-trixie@sha256:923d14361008d275eb2b49331188e8279ad6c0bee44783cf5347c160efdf9581
+          sqlVersion: 4.0.3
+        - name: pgsentinel
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pgsentinel:1.5.2-202612020242-19-trixie@sha256:220149bbc6af1eb2077e069f410bdbdc24792612601a6e77b848a17a89bf5579
+        - name: pgsphere
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pgsphere:1.5.2-202611301543-19-trixie@sha256:61fbfd590fc4ce2a92b887deed47feda0ffedaa0b7127d96a8e5b953a4050e5b
+          ld_library_path:
+            - system
+        - name: pgtap
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/pgtap:1.3.4-202612020242-19-trixie@sha256:3d344a15b93d5ed7125bbd5beadb4ad6bbd0681dd957ae760243137a295aceff
+          sqlVersion: 1.3.4
+        - name: pgtt
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pgtt:4.6-202612020521-19-trixie@sha256:3821c7fba2c64ee78cda0f67ac1e2ec22e16690c69f96857457a9aa6941e59dc
+        - name: pgvector
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-202612101312-19-trixie@sha256:61b6535a3001d028d648edfd34707206b90f3e216d8754ffabc7b3b9d572e9fd
+        - name: pldebugger
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pldebugger:1-1.11-202612021836-19-trixie@sha256:b643b42238b6419a8895c8980940c4c1548370ce071655943c763ed96c29a7ee
+        - name: pljs
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pljs:1.0.6-202612092219-19-trixie@sha256:b380242cd80b61b653243716193aa202a7d4a8f2d9c2dbec2e49132c63c563ad
+        - name: pllua
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pllua:1-2.0.12-202612022218-19-trixie@sha256:44d3c3199b6df6c485764ca2ffc0b8d61d13256fce9802d78c013b1007610ea9
+          ld_library_path:
+            - system
+        - name: plpgsql-check
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/plpgsql-check:2.12.1-202612100652-19-trixie@sha256:7d4af853793b6de7002e6a95c590a26e71477273a29065616a28f1249d931b38
+        - name: plprofiler
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/plprofiler:4.2.5-202612022217-19-trixie@sha256:f33e125bdcb88b9d8ae700b8a665a795f19a052fb890efe62ecff0240c552030
+        - name: plproxy
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/plproxy:2.12.0-202612020328-19-trixie@sha256:3638902ce959d878dfa51784cac0d14d50d1670ccdedeabf7cd9fceaa73709e2
+        - name: plsh
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/plsh:1.20220917-202612020522-19-trixie@sha256:cbc00ae433e618ba165688919ebe4f69e1d58c4d1675e530cd36b227736ad153
+        - name: pltcl
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pltcl:19.0-202611241608-19-trixie@sha256:45ef439a5cbb304ca5a0df10ba70c4eea5f4ebabd6703db32ad5c1212f1c6a6a
+          ld_library_path:
+            - system
+          env:
+            - name: TCL8_6_TM_PATH
+              value: ${image_root}/share/tcl8.6/tcl8
+            - name: TCL_LIBRARY
+              value: ${image_root}/share/tcl8.6
+        - name: pointcloud
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/pointcloud:1.2.5-202612022217-19-trixie@sha256:f8e87835e9ddf059cd1df5b92621ea036057cdcc5bca9b15887122d05d2cc3e0
         - name: postgis
           source: cloudnative-pg/postgres-extensions-containers
           supportLevel: managed
-          sqlVersion: "3.7.0"
           image:
-            reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202612101128-19-trixie@sha256:7017932abc5fb12646960a77a76184c6b552f5d7cbdac5951032a96e1bbe2618
+            reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202612101312-19-trixie@sha256:ac4050819f7361aff32a43bf070e6e30c3493eacbe821f963df477e773b277ac
           ld_library_path:
             - system
           env:
@@ -973,24 +1334,103 @@ extensionCatalog:
               value: ${image_root}/share/gdal
             - name: PROJ_DATA
               value: ${image_root}/share/proj
-        - name: pgrouting
-          source: cloudnative-pg/postgres-extensions-containers
-          supportLevel: managed
-          sqlVersion: "4.0.3"
+          sqlVersion: 3.7.0
+        - name: postgresql-anonymizer
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
           image:
-            reference: ghcr.io/cloudnative-pg/pgrouting:4.0.3-202612071507-19-trixie@sha256:4ae3ad4135c39e6aba0038cabc1dd937610ad231f87fb2c318eca2639f4de179
-        - name: pg-ivm
-          source: cloudnative-pg/postgres-extensions-containers
-          supportLevel: managed
-          sqlVersion: "1.17"
+            reference: ghcr.io/cnpg-extensions/postgresql-anonymizer:3.4.0-202612050736-19-trixie@sha256:d389342458f02e4484bcac5815d069c11569ff6976beff35c5f20a344a3fb6be
+        - name: powa
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
           image:
-            reference: ghcr.io/cloudnative-pg/pg-ivm:1.17-202612071507-19-trixie@sha256:4e5b517aa4e4930250fb053ac56cf9a65012fe9b6bc47b5b24d3d10048e98675
+            reference: ghcr.io/cnpg-extensions/powa:5.3.0-202612020328-19-trixie@sha256:50b77ce88c3ae19e9fba797ea4d80e88ae15a2ab7d466ebf3922bcbe5ba595d3
+        - name: prefix
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/prefix:1.2.11-202612020522-19-trixie@sha256:9919362ba4805f4e46324c8265e0c51ba768ad6e28322e90ded7e2024928de4b
+          sqlVersion: 1.2.0
+        - name: preprepare
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/preprepare:0.10-202612020705-19-trixie@sha256:a1f4cc15a94bda46d29435da35a9111e9b1f74a51e877334227458138dd30917
+        - name: q3c
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/q3c:2.0.6-202612020328-19-trixie@sha256:e283f4088d84979f988d168c9b47f9974addc3ba867c1ad4a549a7f61eebcf72
+          sqlVersion: 2.0.6
+        - name: rational
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/rational:0.0.3-202612020328-19-trixie@sha256:df1cd37ec278d7de0d8d52b6064cb0ac183faa96aef04ffacbdb0c3199bc97e1
+          sqlVersion: 0.0.3
+        - name: roaringbitmap
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/roaringbitmap:1.3.0-202611242101-19-trixie@sha256:8673dd08f6d3b046b9504cdc1daad401d7f88d6d711b2b03c5aec7ceb68a7320
+          sqlVersion: "1.3"
+        - name: semver
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/semver:0.43.0-202612020328-19-trixie@sha256:b1af4b63f3cc68f5894670c7b68b5314cc1f227e8146ef0a6a31458dc40adc3c
+        - name: set-user
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/set-user:4.3.0-202612020648-19-trixie@sha256:4e65d3ecdf0eb60b179ec411bcf77ecaf6ce29703232a72edfdf4d9f13b67f20
+        - name: show-plans
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/show-plans:2.1.8-202612020648-19-trixie@sha256:d4ea3d081ed39e55bc08c3b52937cde7dfb11cc50f1fc1f000d2629a2bf50eb3
+        - name: table-log
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/table-log:0.6.4-202612020608-19-trixie@sha256:3d8aa371bf86b5fd4a6f035995be1103803f3014fd4cd8bedb8648a5ba9bc1ef
+          sqlVersion: 0.6.1
+        - name: tdigest
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/tdigest:1.4.7-202612020648-19-trixie@sha256:704415602209db79a7c44e9bc873ab74b5323b6848354cff3562ededf9c65163
+          sqlVersion: 1.4.7
+        - name: tds-fdw
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: available
+          image:
+            reference: ghcr.io/cnpg-extensions/tds-fdw:2.0.6-202612092219-19-trixie@sha256:00c2ecdbd7f57df651e1452554d4bc3027bd159ddd5d41b648a771b4e8c52813
+          ld_library_path:
+            - system
+        - name: timestamp9
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/timestamp9:1.4.0-202612020608-19-trixie@sha256:1bec3eab26764d295506118d57674fe25f1d425acfc57ba2288436dc2567abc2
+          sqlVersion: 1.4.0
+        - name: toastinfo
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/toastinfo:1.7-202612020607-19-trixie@sha256:6034cbd0b55e2da9ec4f7bfe93d75411b35373896bc1702f266145442a10932e
+          sqlVersion: "1"
+        - name: unit
+          source: cnpg-extensions/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cnpg-extensions/unit:7.11-202612020721-19-trixie@sha256:3d97f85bc5d97c999912f4b90023cacdfe5d3e4e7560557b9e2f6e9815b697b3
+          sqlVersion: "7"
         - name: wal2json
           source: cloudnative-pg/postgres-extensions-containers
           supportLevel: managed
           image:
-            reference: ghcr.io/cloudnative-pg/wal2json:2.7-202612071507-19-trixie@sha256:734f7de185dd763a6f0ed3a19665c74042ee008a02f9b47c4b783ee91dc17c9a
-
+            reference: ghcr.io/cloudnative-pg/wal2json:2.7-202612101312-19-trixie@sha256:798d01577569676fb2bd3b92166a4a4a6753dbaaf47032e612dacb9b9c794201
 # -- Additional environment variables to set on the provider container
 extraEnv: []
 # - name: MY_VAR
@@ -998,10 +1438,8 @@ extraEnv: []
 
 # -- Additional volume mounts to add to the provider container
 extraVolumeMounts: []
-
 # -- Additional volumes to add to the pod
 extraVolumes: []
-
 admission:
   # -- PEM serving certificate for the Instance admission webhook. Left empty,
   # the chart generates one and keeps it across upgrades.
@@ -1012,12 +1450,10 @@ admission:
   certManager:
     # -- Issue the serving certificate with cert-manager, which must be installed.
     enabled: false
-
 # -- Leader election configuration
 leaderElection:
   # -- Enable leader election (recommended for HA deployments)
   enabled: true
-
 cloudnative-pg:
   # -- Install the CloudNativePG operator as a chart dependency
   enabled: true
@@ -1050,7 +1486,6 @@ cloudnative-pg:
           app.kubernetes.io/name: cloudnative-pg
   crds:
     create: true
-
 # PodDisruptionBudget for the bundled CloudNativePG operator. Rendered only
 # when cloudnative-pg.enabled is true and cloudnative-pg.replicaCount > 1.
 cnpgOperatorPodDisruptionBudget:
@@ -1058,7 +1493,6 @@ cnpgOperatorPodDisruptionBudget:
   enabled: true
   # -- Operator pods that must stay available during voluntary disruptions
   minAvailable: 1
-
 # CNPG-I Barman Cloud Plugin — WAL archiving and base backups.
 # Enabled by default so backups work out of the box. Installs into the same
 # namespace as this release. Requires a cluster-wide cert-manager (not bundled:

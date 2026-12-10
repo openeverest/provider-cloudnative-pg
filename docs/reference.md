@@ -1876,7 +1876,7 @@ CREATE EXTENSION pg_partman in the partman schema of the application
 database and grants its owner the privileges to manage partitions. The
 worker runs maintenance for that database as the owner
 (pg_partman_bgw.dbname and pg_partman_bgw.role), on the primary only.
-Requires PostgreSQL 18.7 through 18.x. Can only be enabled at creation; cannot be
+Requires PostgreSQL 18.7 or later. Can only be enabled at creation; cannot be
 turned off.
 
 #### `extensions.pgpartman.enabled`

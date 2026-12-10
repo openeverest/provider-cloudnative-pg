@@ -96,7 +96,21 @@ func TestChartExtensionCatalogContract(t *testing.T) {
 		byMajor[image.Major] = byExtension
 	}
 
-	require.ElementsMatch(t, []string{"postgis", "pgrouting", "pg-ivm", "wal2json"}, mapKeys(byMajor[19]))
+	require.Len(t, byMajor[19], 86)
+	managed19 := map[string][]chartExtension{}
+	for name, entries := range byMajor[19] {
+		managed19[name] = entries
+		if entries[0].SupportLevel != "managed" {
+			delete(managed19, name)
+		}
+	}
+	require.ElementsMatch(t, []string{
+		"asn1oid", "debversion", "extra-window-functions", "hll", "hypopg",
+		"ip4r", "numeral", "pg-cron", "pg-csv", "pg-dirtyread", "pg-duckdb",
+		"pg-ivm", "pg-partman", "pg-repack", "pg-uuidv7", "pgrouting", "pgtap",
+		"postgis", "prefix", "q3c", "rational", "roaringbitmap", "table-log",
+		"tdigest", "timestamp9", "toastinfo", "unit", "wal2json",
+	}, mapKeys(managed19))
 
 	for _, ext := range firstClassExtensions {
 		if ext.catalogEntry == "" {

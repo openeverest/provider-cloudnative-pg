@@ -189,12 +189,11 @@ var firstClassExtensions = []extension{
 		bootstrapSQL: grantOwnerUsageOnSuperuserSchemas,
 	},
 	{
-		field:              "pgcron",
-		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgCron },
-		catalogEntry:       "pg-cron",
-		sqlExtension:       "pg_cron",
-		maxPostgresVersion: "19.0",
-		preloadLibraries:   []string{"pg_cron"},
+		field:            "pgcron",
+		toggle:           func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgCron },
+		catalogEntry:     "pg-cron",
+		sqlExtension:     "pg_cron",
+		preloadLibraries: []string{"pg_cron"},
 		// pg_cron only runs jobs in the database it is created in.
 		databaseParameters: []string{"cron.database_name"},
 		// Without background workers pg_cron opens libpq connections to
@@ -205,11 +204,10 @@ var firstClassExtensions = []extension{
 		bootstrapSQL: grantOwnerUsageOnSuperuserSchemas,
 	},
 	{
-		field:              "pgrepack",
-		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgRepack },
-		catalogEntry:       "pg-repack",
-		sqlExtension:       "pg_repack",
-		maxPostgresVersion: "19.0",
+		field:        "pgrepack",
+		toggle:       func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgRepack },
+		catalogEntry: "pg-repack",
+		sqlExtension: "pg_repack",
 	},
 	{
 		field:              "pgpartman",
@@ -218,7 +216,6 @@ var firstClassExtensions = []extension{
 		sqlExtension:       "pg_partman",
 		sqlSchema:          partmanSchema,
 		minPostgresVersion: "18.7",
-		maxPostgresVersion: "19.0",
 		// The background worker that runs partition maintenance.
 		preloadLibraries: []string{"pg_partman_bgw"},
 		// It only maintains the databases named here.
@@ -229,11 +226,10 @@ var firstClassExtensions = []extension{
 		bootstrapSQL:    grantOwnerPartman,
 	},
 	{
-		field:        "pgduckdb",
-		toggle:       func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgDuckDB },
-		catalogEntry: "pg-duckdb",
-		sqlExtension: "pg_duckdb",
-		// Only built for 18.7, which changed the extension ABI.
+		field:              "pgduckdb",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgDuckDB },
+		catalogEntry:       "pg-duckdb",
+		sqlExtension:       "pg_duckdb",
 		minPostgresVersion: "18.7",
 		preloadLibraries:   []string{"pg_duckdb"},
 		// Only superusers and members of this role can run queries in DuckDB.
@@ -273,6 +269,7 @@ var firstClassExtensions = []extension{
 		catalogEntry:       "first-last-agg",
 		sqlExtension:       "first_last_agg",
 		minPostgresVersion: "18.7",
+		maxPostgresVersion: "19.0",
 	},
 	{
 		field:              "ip4r",
@@ -371,6 +368,7 @@ var firstClassExtensions = []extension{
 		catalogEntry:       "pg-jsonschema",
 		sqlExtension:       "pg_jsonschema",
 		minPostgresVersion: "18.7",
+		maxPostgresVersion: "19.0",
 	},
 	{
 		field:              "pgcsv",
@@ -399,6 +397,7 @@ var firstClassExtensions = []extension{
 		catalogEntry:             "documentdb",
 		sqlExtension:             "documentdb",
 		minPostgresVersion:       "18.7",
+		maxPostgresVersion:       "19.0",
 		additionalCatalogEntries: []string{"pg-cron", "postgis", "rum"},
 		sqlExtensions: []extensionSQL{
 			{name: "pg_cron", catalogEntry: "pg-cron"},

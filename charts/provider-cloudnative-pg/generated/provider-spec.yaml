@@ -1752,7 +1752,7 @@ spec:
                     database and grants its owner the privileges to manage partitions. The
                     worker runs maintenance for that database as the owner
                     (pg_partman_bgw.dbname and pg_partman_bgw.role), on the primary only.
-                    Requires PostgreSQL 18.7 through 18.x. Can only be enabled at creation; cannot be
+                    Requires PostgreSQL 18.7 or later. Can only be enabled at creation; cannot be
                     turned off.
                   properties:
                     enabled:
@@ -4001,7 +4001,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgcsv.enabled) && spec.components.engine.parameters.extensions.pgcsv.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgcsv.enabled) && spec.components.engine.parameters.extensions.pgcsv.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: pg_csv requires PostgreSQL 18.7 or later.
                         modes:
                           edit:
@@ -4067,7 +4067,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgdirtyread.enabled) && spec.components.engine.parameters.extensions.pgdirtyread.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgdirtyread.enabled) && spec.components.engine.parameters.extensions.pgdirtyread.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: pg_dirtyread requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                         modes:
                           edit:
@@ -4086,7 +4086,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgtap.enabled) && spec.components.engine.parameters.extensions.pgtap.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgtap.enabled) && spec.components.engine.parameters.extensions.pgtap.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: pgTAP requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                         modes:
                           edit:
@@ -4105,7 +4105,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.tablelog.enabled) && spec.components.engine.parameters.extensions.tablelog.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.tablelog.enabled) && spec.components.engine.parameters.extensions.tablelog.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: table_log requires PostgreSQL 18.7 or later.
                         modes:
                           edit:
@@ -4124,7 +4124,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.toastinfo.enabled) && spec.components.engine.parameters.extensions.toastinfo.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.toastinfo.enabled) && spec.components.engine.parameters.extensions.toastinfo.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: toastinfo requires PostgreSQL 18.7 or later.
                         modes:
                           edit:
@@ -4198,7 +4198,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.q3c.enabled) && spec.components.engine.parameters.extensions.q3c.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.q3c.enabled) && spec.components.engine.parameters.extensions.q3c.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: Q3C requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                         modes:
                           edit:
@@ -4247,7 +4247,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.asn1oid.enabled) && spec.components.engine.parameters.extensions.asn1oid.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.asn1oid.enabled) && spec.components.engine.parameters.extensions.asn1oid.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: asn1oid requires PostgreSQL 18.7 or later.
                         modes:
                           edit:
@@ -4266,7 +4266,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.debversion.enabled) && spec.components.engine.parameters.extensions.debversion.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.debversion.enabled) && spec.components.engine.parameters.extensions.debversion.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: debversion requires PostgreSQL 18.7 or later.
                         modes:
                           edit:
@@ -4301,7 +4301,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.ip4r.enabled) && spec.components.engine.parameters.extensions.ip4r.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.ip4r.enabled) && spec.components.engine.parameters.extensions.ip4r.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: ip4r requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                         modes:
                           edit:
@@ -4320,7 +4320,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.numeral.enabled) && spec.components.engine.parameters.extensions.numeral.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.numeral.enabled) && spec.components.engine.parameters.extensions.numeral.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: Numeral requires PostgreSQL 18.7 or later.
                         modes:
                           edit:
@@ -4355,7 +4355,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pguuidv7.enabled) && spec.components.engine.parameters.extensions.pguuidv7.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pguuidv7.enabled) && spec.components.engine.parameters.extensions.pguuidv7.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: pg_uuidv7 requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                         modes:
                           edit:
@@ -4374,7 +4374,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.rational.enabled) && spec.components.engine.parameters.extensions.rational.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.rational.enabled) && spec.components.engine.parameters.extensions.rational.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: Rational requires PostgreSQL 18.7 or later.
                         modes:
                           edit:
@@ -4393,7 +4393,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.roaringbitmap.enabled) && spec.components.engine.parameters.extensions.roaringbitmap.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.roaringbitmap.enabled) && spec.components.engine.parameters.extensions.roaringbitmap.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: Roaring bitmap requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                         modes:
                           edit:
@@ -4412,7 +4412,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.timestamp9.enabled) && spec.components.engine.parameters.extensions.timestamp9.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.timestamp9.enabled) && spec.components.engine.parameters.extensions.timestamp9.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: timestamp9 requires PostgreSQL 18.7 or later.
                         modes:
                           edit:
@@ -4431,7 +4431,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.unit.enabled) && spec.components.engine.parameters.extensions.unit.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.unit.enabled) && spec.components.engine.parameters.extensions.unit.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: SI unit requires PostgreSQL 18.7 or later.
                         modes:
                           edit:
@@ -4473,7 +4473,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.hypopg.enabled) && spec.components.engine.parameters.extensions.hypopg.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.hypopg.enabled) && spec.components.engine.parameters.extensions.hypopg.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: HypoPG requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                         modes:
                           edit:
@@ -4514,7 +4514,7 @@ spec:
                     pgcron:
                       fieldParams:
                         defaultValue: false
-                        helperText: Job scheduler (cron.schedule). Jobs run in the application database on the primary and resume after a failover. PostgreSQL 18 only; can only be enabled at creation and cannot be disabled.
+                        helperText: Job scheduler (cron.schedule). Jobs run in the application database on the primary and resume after a failover. PostgreSQL 18 or later; can only be enabled at creation and cannot be disabled.
                         label: pg_cron
                         modes:
                           edit:
@@ -4525,8 +4525,8 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgcron.enabled) && spec.components.engine.parameters.extensions.pgcron.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                            message: pg_cron requires PostgreSQL 18. Select a 18.x database version to enable it.
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgcron.enabled) && spec.components.engine.parameters.extensions.pgcron.enabled) || spec.version >= "18."'
+                            message: pg_cron requires PostgreSQL 18 or later. Select a supported database version to enable it.
                     pgpartman:
                       fieldParams:
                         defaultValue: false
@@ -4541,12 +4541,12 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgpartman.enabled) && spec.components.engine.parameters.extensions.pgpartman.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgpartman.enabled) && spec.components.engine.parameters.extensions.pgpartman.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: pg_partman requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                     pgrepack:
                       fieldParams:
                         defaultValue: false
-                        helperText: 'Removes table and index bloat with minimal locking. Run the client in an instance pod: /extensions/pg-repack/bin/pg_repack. PostgreSQL 18 only; enabling it restarts the instances; cannot be disabled once enabled.'
+                        helperText: 'Removes table and index bloat with minimal locking. Run the client in an instance pod: /extensions/pg-repack/bin/pg_repack. PostgreSQL 18 or later; enabling it restarts the instances; cannot be disabled once enabled.'
                         label: pg_repack
                         modes:
                           restore:
@@ -4555,8 +4555,8 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrepack.enabled) && spec.components.engine.parameters.extensions.pgrepack.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                            message: pg_repack requires PostgreSQL 18. Select a 18.x database version to enable it.
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrepack.enabled) && spec.components.engine.parameters.extensions.pgrepack.enabled) || spec.version >= "18."'
+                            message: pg_repack requires PostgreSQL 18 or later. Select a supported database version to enable it.
                         modes:
                           edit:
                             celExpressions:
@@ -4601,7 +4601,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.prefix.enabled) && spec.components.engine.parameters.extensions.prefix.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.prefix.enabled) && spec.components.engine.parameters.extensions.prefix.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: prefix requires PostgreSQL 18.7 or later.
                         modes:
                           edit:
@@ -4633,7 +4633,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) && spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) && spec.components.engine.parameters.extensions.extraWindowFunctions.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: Extra window functions requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                         modes:
                           edit:
@@ -4671,7 +4671,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.hll.enabled) && spec.components.engine.parameters.extensions.hll.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.hll.enabled) && spec.components.engine.parameters.extensions.hll.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: HLL requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                         modes:
                           edit:
@@ -4692,7 +4692,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgduckdb.enabled) && spec.components.engine.parameters.extensions.pgduckdb.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgduckdb.enabled) && spec.components.engine.parameters.extensions.pgduckdb.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: pg_duckdb requires PostgreSQL 18.7 or later. Select a newer 18.x database version to enable it.
                     tdigest:
                       fieldParams:
@@ -4706,7 +4706,7 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.tdigest.enabled) && spec.components.engine.parameters.extensions.tdigest.enabled) || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.tdigest.enabled) && spec.components.engine.parameters.extensions.tdigest.enabled) || spec.version >= "19." || (spec.version).matches("^18\\.([7-9]|[1-9][0-9]+)(\\.|$)")'
                             message: t-digest requires PostgreSQL 18.7 or later.
                         modes:
                           edit:
