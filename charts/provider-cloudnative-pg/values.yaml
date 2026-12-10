@@ -957,6 +957,39 @@ extensionCatalog:
           source: cnpg-extensions/postgres-extensions-containers
           supportLevel: available
           minVersion: "18.7"
+    - major: 19
+      image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie
+      extensions:
+        - name: postgis
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: managed
+          sqlVersion: "3.7.0"
+          image:
+            reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202612101128-19-trixie@sha256:7017932abc5fb12646960a77a76184c6b552f5d7cbdac5951032a96e1bbe2618
+          ld_library_path:
+            - system
+          env:
+            - name: GDAL_DATA
+              value: ${image_root}/share/gdal
+            - name: PROJ_DATA
+              value: ${image_root}/share/proj
+        - name: pgrouting
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: managed
+          sqlVersion: "4.0.3"
+          image:
+            reference: ghcr.io/cloudnative-pg/pgrouting:4.0.3-202612071507-19-trixie@sha256:4ae3ad4135c39e6aba0038cabc1dd937610ad231f87fb2c318eca2639f4de179
+        - name: pg-ivm
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: managed
+          sqlVersion: "1.17"
+          image:
+            reference: ghcr.io/cloudnative-pg/pg-ivm:1.17-202612071507-19-trixie@sha256:4e5b517aa4e4930250fb053ac56cf9a65012fe9b6bc47b5b24d3d10048e98675
+        - name: wal2json
+          source: cloudnative-pg/postgres-extensions-containers
+          supportLevel: managed
+          image:
+            reference: ghcr.io/cloudnative-pg/wal2json:2.7-202612071507-19-trixie@sha256:734f7de185dd763a6f0ed3a19665c74042ee008a02f9b47c4b783ee91dc17c9a
 
 # -- Additional environment variables to set on the provider container
 extraEnv: []

@@ -317,15 +317,15 @@ ui:
                   path: spec.components.engine.parameters.extensions.postgis.enabled
                   fieldParams:
                     label: "PostGIS"
-                    helperText: "Spatial types and functions. PostgreSQL 18 only; enabling it restarts the instances; cannot be disabled once enabled."
+                    helperText: "Spatial types and functions. PostgreSQL 18 or later; enabling it restarts the instances; cannot be disabled once enabled."
                     defaultValue: false
                     modes:
                       restore:
                         disabled: true
                   validation:
                     celExpressions:
-                      - celExpr: '!(has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                        message: "PostGIS requires PostgreSQL 18. Select a 18.x database version to enable it."
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled) || spec.version >= "18."'
+                        message: "PostGIS requires PostgreSQL 18 or later. Select a supported database version to enable it."
                     modes:
                       edit:
                         celExpressions:
@@ -336,15 +336,15 @@ ui:
                   path: spec.components.engine.parameters.extensions.pgrouting.enabled
                   fieldParams:
                     label: "pgRouting"
-                    helperText: "Routing on PostGIS geometries. PostgreSQL 18 only; requires PostGIS; enabling it restarts the instances; cannot be disabled once enabled."
+                    helperText: "Routing on PostGIS geometries. PostgreSQL 18 or later; requires PostGIS; enabling it restarts the instances; cannot be disabled once enabled."
                     defaultValue: false
                     modes:
                       restore:
                         disabled: true
                   validation:
                     celExpressions:
-                      - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                        message: "pgRouting requires PostgreSQL 18. Select a 18.x database version to enable it."
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled) || spec.version >= "18."'
+                        message: "pgRouting requires PostgreSQL 18 or later. Select a supported database version to enable it."
                       - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled) || (has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled)'
                         message: "pgRouting requires PostGIS. Enable PostGIS too."
                     modes:
@@ -435,15 +435,15 @@ ui:
                   path: spec.components.engine.parameters.extensions.wal2json.enabled
                   fieldParams:
                     label: "wal2json"
-                    helperText: "JSON output plugin for logical decoding (change data capture). PostgreSQL 18 only; enabling or disabling it restarts the instances; drop the replication slots that use it before disabling."
+                    helperText: "JSON output plugin for logical decoding (change data capture). PostgreSQL 18 or later; enabling or disabling it restarts the instances; drop the replication slots that use it before disabling."
                     defaultValue: false
                     modes:
                       restore:
                         disabled: true
                   validation:
                     celExpressions:
-                      - celExpr: '!(has(spec.components.engine.parameters.extensions.wal2json.enabled) && spec.components.engine.parameters.extensions.wal2json.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                        message: "wal2json requires PostgreSQL 18. Select a 18.x database version to enable it."
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.wal2json.enabled) && spec.components.engine.parameters.extensions.wal2json.enabled) || spec.version >= "18."'
+                        message: "wal2json requires PostgreSQL 18 or later. Select a supported database version to enable it."
                 pgjsonschema:
                   uiType: toggle
                   path: spec.components.engine.parameters.extensions.pgjsonschema.enabled
@@ -658,7 +658,7 @@ ui:
                   path: spec.components.engine.parameters.extensions.pgivm.enabled
                   fieldParams:
                     label: "pg_ivm"
-                    helperText: "Incrementally maintained materialized views. PostgreSQL 18 only; preloaded, so only at creation (CloudNativePG advises against adding an extension image and a preload library in one rollout); cannot be disabled."
+                    helperText: "Incrementally maintained materialized views. PostgreSQL 18 or later; preloaded, so only at creation (CloudNativePG advises against adding an extension image and a preload library in one rollout); cannot be disabled."
                     defaultValue: false
                     modes:
                       edit:
@@ -667,8 +667,8 @@ ui:
                         disabled: true
                   validation:
                     celExpressions:
-                      - celExpr: '!(has(spec.components.engine.parameters.extensions.pgivm.enabled) && spec.components.engine.parameters.extensions.pgivm.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                        message: "pg_ivm requires PostgreSQL 18. Select a 18.x database version to enable it."
+                      - celExpr: '!(has(spec.components.engine.parameters.extensions.pgivm.enabled) && spec.components.engine.parameters.extensions.pgivm.enabled) || spec.version >= "18."'
+                        message: "pg_ivm requires PostgreSQL 18 or later. Select a supported database version to enable it."
                 age:
                   uiType: toggle
                   path: spec.components.engine.parameters.extensions.age.enabled

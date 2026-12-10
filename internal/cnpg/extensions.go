@@ -177,10 +177,11 @@ var firstClassExtensions = []extension{
 		outputPlugin: "wal2json",
 	},
 	{
-		field:        "age",
-		toggle:       func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.AGE },
-		catalogEntry: "age",
-		sqlExtension: "age",
+		field:              "age",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.AGE },
+		catalogEntry:       "age",
+		sqlExtension:       "age",
+		maxPostgresVersion: "19.0",
 		// Non-superusers cannot LOAD it from an image volume (only $libdir/plugins).
 		preloadLibraries: []string{"age"},
 		// CREATE EXTENSION creates ag_catalog as the superuser, and AGE refuses a
@@ -188,11 +189,12 @@ var firstClassExtensions = []extension{
 		bootstrapSQL: grantOwnerUsageOnSuperuserSchemas,
 	},
 	{
-		field:            "pgcron",
-		toggle:           func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgCron },
-		catalogEntry:     "pg-cron",
-		sqlExtension:     "pg_cron",
-		preloadLibraries: []string{"pg_cron"},
+		field:              "pgcron",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgCron },
+		catalogEntry:       "pg-cron",
+		sqlExtension:       "pg_cron",
+		maxPostgresVersion: "19.0",
+		preloadLibraries:   []string{"pg_cron"},
 		// pg_cron only runs jobs in the database it is created in.
 		databaseParameters: []string{"cron.database_name"},
 		// Without background workers pg_cron opens libpq connections to
@@ -203,10 +205,11 @@ var firstClassExtensions = []extension{
 		bootstrapSQL: grantOwnerUsageOnSuperuserSchemas,
 	},
 	{
-		field:        "pgrepack",
-		toggle:       func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgRepack },
-		catalogEntry: "pg-repack",
-		sqlExtension: "pg_repack",
+		field:              "pgrepack",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgRepack },
+		catalogEntry:       "pg-repack",
+		sqlExtension:       "pg_repack",
+		maxPostgresVersion: "19.0",
 	},
 	{
 		field:              "pgpartman",
@@ -215,6 +218,7 @@ var firstClassExtensions = []extension{
 		sqlExtension:       "pg_partman",
 		sqlSchema:          partmanSchema,
 		minPostgresVersion: "18.7",
+		maxPostgresVersion: "19.0",
 		// The background worker that runs partition maintenance.
 		preloadLibraries: []string{"pg_partman_bgw"},
 		// It only maintains the databases named here.
@@ -543,8 +547,8 @@ func ValidateExtensions(custom *components.CNPGCustomSpec, engineVersion, instan
 		if ext.Name == "" {
 			return fmt.Errorf("extensions.custom name is required")
 		}
-		if major != imageVolumePostgresMajor {
-			return fmt.Errorf("extensions.custom.%s requires PostgreSQL 18 (got major %q)", ext.Name, major)
+		if majorNumber < imageVolumeMinPostgresMajor {
+			return fmt.Errorf("extensions.custom.%s requires PostgreSQL 18 or later (got major %q)", ext.Name, major)
 		}
 		if seenNames[ext.Name] {
 			return fmt.Errorf("extensions.custom.%s duplicates an enabled extension image name", ext.Name)

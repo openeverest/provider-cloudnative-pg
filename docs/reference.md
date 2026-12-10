@@ -26,6 +26,7 @@ The fields of the Instance itself (`spec.version`, `spec.components.<name>.repli
 
 | Version | engine |
 |---|---|
+| `19.0` | 19.0 (`ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie`) |
 | `18.7` | 18.7 (`ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie`) |
 | `18.6` | 18.6 (`ghcr.io/cloudnative-pg/postgresql:18.6-standard-trixie`) |
 | `18.4` | 18.4 (`ghcr.io/cloudnative-pg/postgresql:18.4-standard-trixie`) |
@@ -1046,6 +1047,16 @@ after initialization.
 - Rule: icuLocale is only available when localeProvider is set to `icu` (`!has(self.icuLocale) || self.localeProvider == 'icu'`)
 - Rule: icuRules is only available when localeProvider is set to `icu` (`!has(self.icuRules) || self.localeProvider == 'icu'`)
 
+#### `bootstrap.initdb.allowPublicConnectToPostgres`
+
+`boolean`
+
+Allows the `PUBLIC` pseudo-role to keep the `CONNECT` privilege on the
+`postgres` database, as PostgreSQL grants it by default. When `false`
+(the default), the operator revokes it when the cluster is bootstrapped.
+It only applies when the cluster is bootstrapped with `initdb`: the
+privileges of existing databases are never changed.
+
 #### `bootstrap.initdb.builtinLocale`
 
 `string`
@@ -1865,7 +1876,7 @@ CREATE EXTENSION pg_partman in the partman schema of the application
 database and grants its owner the privileges to manage partitions. The
 worker runs maintenance for that database as the owner
 (pg_partman_bgw.dbname and pg_partman_bgw.role), on the primary only.
-Requires PostgreSQL 18.7+. Can only be enabled at creation; cannot be
+Requires PostgreSQL 18.7 through 18.x. Can only be enabled at creation; cannot be
 turned off.
 
 #### `extensions.pgpartman.enabled`
@@ -2065,8 +2076,8 @@ TimescaleDBCommunity (image volume, Community Edition) is TimescaleDB with
 the Timescale License (TSL) components such as compression and continuous
 aggregates. The TSL is not open source: it allows internal use but
 prohibits offering TimescaleDB to third parties as a database service.
-Requires PostgreSQL 18.6 or later (18.6 and 18.7 each have their own build,
-matched to the database version); cannot be combined with timescaledb. Can
+Requires PostgreSQL 18.6 or 18.7 (each has its own build matched to the
+database version); cannot be combined with timescaledb. Can
 only be enabled at creation; cannot be turned off.
 
 #### `extensions.timescaledbCommunity.enabled`
@@ -2265,6 +2276,10 @@ superuser to create a new superuser. Defaults is `false`.
 
 Date and time after which the role's password is no longer valid.
 When omitted, the password will never expire (default).
+On a `DatabaseRole` whose password the operator generates with a
+`password.duration`, this is controlled by the operator instead: the role
+is valid until the generated password expires, and setting `validUntil`
+explicitly is rejected.
 
 #### `managed.services`
 
@@ -2958,6 +2973,8 @@ replication slot settings. pg_hba cannot be combined with pgHBA. CNPG
 reloads PostgreSQL, or restarts the instances for parameters that need
 it.
 
+- Rule: syncReplicaElectionConstraint and synchronous failure domain keys are mutually exclusive (`!(has(self.syncReplicaElectionConstraint) && self.syncReplicaElectionConstraint.enabled && has(self.synchronous) && ((has(self.synchronous.podFailureDomainKeys) && self.synchronous.podFailureDomainKeys.size() > 0) || (has(self.synchronous.nodeFailureDomainKeys) && self.synchronous.nodeFailureDomainKeys.size() > 0)))`)
+
 #### `postgresql.enableAlterSystem`
 
 `boolean`
@@ -3214,6 +3231,12 @@ Lists of shared preload libraries to add to the default ones
 Requirements to be met by sync replicas. This will affect how the "synchronous_standby_names" parameter will be
 set up.
 
+This field only applies to the legacy synchronous replication method.
+
+Deprecated: this field will be removed in CloudNativePG 1.33.0, along
+with the method. Use the failure domain options of
+`.spec.postgresql.synchronous` instead.
+
 #### `postgresql.syncReplicaElectionConstraint.enabled`
 
 `boolean` · required
@@ -3233,6 +3256,7 @@ A list of node labels values to extract and compare to evaluate if the pods resi
 Configuration of the PostgreSQL synchronous replication feature
 
 - Rule: dataDurability set to 'preferred' requires empty 'standbyNamesPre' and empty 'standbyNamesPost' (`self.dataDurability!='preferred' || ((!has(self.standbyNamesPre) || self.standbyNamesPre.size()==0) && (!has(self.standbyNamesPost) || self.standbyNamesPost.size()==0))`)
+- Rule: podFailureDomainKeys and nodeFailureDomainKeys are mutually exclusive (`!(has(self.podFailureDomainKeys) && self.podFailureDomainKeys.size() > 0 && has(self.nodeFailureDomainKeys) && self.nodeFailureDomainKeys.size() > 0)`)
 
 #### `postgresql.synchronous.dataDurability`
 
@@ -3271,6 +3295,25 @@ Method to select synchronous replication standbys from the listed
 servers, accepting 'any' (quorum-based synchronous replication) or
 'first' (priority-based synchronous replication) as values.
 
+#### `postgresql.synchronous.nodeFailureDomainKeys`
+
+`[]string`
+
+NodeFailureDomainKeys is a list of Node label keys used to define
+failure domains. The values are read exclusively from the labels of the
+Node hosting each instance Pod: when a Node cannot be found (for
+example, drained or deleted after the Pod was scheduled), the whole
+topology extraction fails and the constraint is not applied. When set,
+the operator selects synchronous replicas from instances running on
+nodes whose label values differ from the primary's node for all the
+specified keys, so that synchronous replication spans failure domains
+such as availability zones or regions.
+When the replicas in failure domains different from the primary's are
+not enough to satisfy the configured number of synchronous standbys,
+the constraint is not applied and synchronous replicas are selected as
+if this field were not set.
+Mutually exclusive with `podFailureDomainKeys`.
+
 #### `postgresql.synchronous.number`
 
 `integer` · required
@@ -3279,6 +3322,28 @@ Specifies the number of synchronous standby servers that
 transactions must wait for responses from.
 
 - Rule: The number of synchronous replicas should be greater than zero (`self > 0`)
+
+#### `postgresql.synchronous.podFailureDomainKeys`
+
+`[]string`
+
+PodFailureDomainKeys is a list of Pod label keys used to define failure
+domains. The values are read exclusively from the labels of each
+instance Pod: a listed label that is not present on the Pod makes the
+whole topology extraction fail, so that the constraint is not applied,
+and the Node hosting the Pod is never consulted. When
+set, the operator selects synchronous replicas from instances whose
+label values differ from the primary's for all the specified keys, so
+that synchronous replication spans failure domains such as availability
+zones or regions. Starting from Kubernetes 1.35, the
+`topology.kubernetes.io/zone` and `topology.kubernetes.io/region`
+labels are automatically copied from the Node onto each Pod at
+scheduling time.
+When the replicas in failure domains different from the primary's are
+not enough to satisfy the configured number of synchronous standbys,
+the constraint is not applied and synchronous replicas are selected as
+if this field were not set.
+Mutually exclusive with `nodeFailureDomainKeys`.
 
 #### `postgresql.synchronous.standbyNamesPost`
 

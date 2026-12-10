@@ -21,6 +21,8 @@ spec:
           version: "18.6"
         - image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
           version: "18.7"
+        - image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie
+          version: "19.0"
   components:
     engine:
       parametersSchema:
@@ -994,6 +996,14 @@ spec:
                     Secret with the owner's password, locale and encoding, and SQL to run
                     after initialization.
                   properties:
+                    allowPublicConnectToPostgres:
+                      description: |-
+                        Allows the `PUBLIC` pseudo-role to keep the `CONNECT` privilege on the
+                        `postgres` database, as PostgreSQL grants it by default. When `false`
+                        (the default), the operator revokes it when the cluster is bootstrapped.
+                        It only applies when the cluster is bootstrapped with `initdb`: the
+                        privileges of existing databases are never changed.
+                      type: boolean
                     builtinLocale:
                       description: |-
                         Specifies the locale name when the builtin provider is used.
@@ -1742,7 +1752,7 @@ spec:
                     database and grants its owner the privileges to manage partitions. The
                     worker runs maintenance for that database as the owner
                     (pg_partman_bgw.dbname and pg_partman_bgw.role), on the primary only.
-                    Requires PostgreSQL 18.7+. Can only be enabled at creation; cannot be
+                    Requires PostgreSQL 18.7 through 18.x. Can only be enabled at creation; cannot be
                     turned off.
                   properties:
                     enabled:
@@ -1925,8 +1935,8 @@ spec:
                     the Timescale License (TSL) components such as compression and continuous
                     aggregates. The TSL is not open source: it allows internal use but
                     prohibits offering TimescaleDB to third parties as a database service.
-                    Requires PostgreSQL 18.6 or later (18.6 and 18.7 each have their own build,
-                    matched to the database version); cannot be combined with timescaledb. Can
+                    Requires PostgreSQL 18.6 or 18.7 (each has its own build matched to the
+                    database version); cannot be combined with timescaledb. Can
                     only be enabled at creation; cannot be turned off.
                   properties:
                     enabled:
@@ -2098,6 +2108,10 @@ spec:
                         description: |-
                           Date and time after which the role's password is no longer valid.
                           When omitted, the password will never expire (default).
+                          On a `DatabaseRole` whose password the operator generates with a
+                          `password.duration`, this is controlled by the operator instead: the role
+                          is valid until the generated password expires, and setting `validUntil`
+                          explicitly is rejected.
                         format: date-time
                         type: string
                     required:
@@ -3032,6 +3046,12 @@ spec:
                   description: |-
                     Requirements to be met by sync replicas. This will affect how the "synchronous_standby_names" parameter will be
                     set up.
+
+                    This field only applies to the legacy synchronous replication method.
+
+                    Deprecated: this field will be removed in CloudNativePG 1.33.0, along
+                    with the method. Use the failure domain options of
+                    `.spec.postgresql.synchronous` instead.
                   properties:
                     enabled:
                       description: This flag enables the constraints for sync replicas
@@ -3082,6 +3102,25 @@ spec:
                         - any
                         - first
                       type: string
+                    nodeFailureDomainKeys:
+                      description: |-
+                        NodeFailureDomainKeys is a list of Node label keys used to define
+                        failure domains. The values are read exclusively from the labels of the
+                        Node hosting each instance Pod: when a Node cannot be found (for
+                        example, drained or deleted after the Pod was scheduled), the whole
+                        topology extraction fails and the constraint is not applied. When set,
+                        the operator selects synchronous replicas from instances running on
+                        nodes whose label values differ from the primary's node for all the
+                        specified keys, so that synchronous replication spans failure domains
+                        such as availability zones or regions.
+                        When the replicas in failure domains different from the primary's are
+                        not enough to satisfy the configured number of synchronous standbys,
+                        the constraint is not applied and synchronous replicas are selected as
+                        if this field were not set.
+                        Mutually exclusive with `podFailureDomainKeys`.
+                      items:
+                        type: string
+                      type: array
                     number:
                       description: |-
                         Specifies the number of synchronous standby servers that
@@ -3090,6 +3129,28 @@ spec:
                       x-kubernetes-validations:
                         - message: The number of synchronous replicas should be greater than zero
                           rule: self > 0
+                    podFailureDomainKeys:
+                      description: |-
+                        PodFailureDomainKeys is a list of Pod label keys used to define failure
+                        domains. The values are read exclusively from the labels of each
+                        instance Pod: a listed label that is not present on the Pod makes the
+                        whole topology extraction fail, so that the constraint is not applied,
+                        and the Node hosting the Pod is never consulted. When
+                        set, the operator selects synchronous replicas from instances whose
+                        label values differ from the primary's for all the specified keys, so
+                        that synchronous replication spans failure domains such as availability
+                        zones or regions. Starting from Kubernetes 1.35, the
+                        `topology.kubernetes.io/zone` and `topology.kubernetes.io/region`
+                        labels are automatically copied from the Node onto each Pod at
+                        scheduling time.
+                        When the replicas in failure domains different from the primary's are
+                        not enough to satisfy the configured number of synchronous standbys,
+                        the constraint is not applied and synchronous replicas are selected as
+                        if this field were not set.
+                        Mutually exclusive with `nodeFailureDomainKeys`.
+                      items:
+                        type: string
+                      type: array
                     standbyNamesPost:
                       description: |-
                         A user-defined list of application names to be added to
@@ -3113,7 +3174,12 @@ spec:
                   x-kubernetes-validations:
                     - message: dataDurability set to 'preferred' requires empty 'standbyNamesPre' and empty 'standbyNamesPost'
                       rule: self.dataDurability!='preferred' || ((!has(self.standbyNamesPre) || self.standbyNamesPre.size()==0) && (!has(self.standbyNamesPost) || self.standbyNamesPost.size()==0))
+                    - message: podFailureDomainKeys and nodeFailureDomainKeys are mutually exclusive
+                      rule: '!(has(self.podFailureDomainKeys) && self.podFailureDomainKeys.size() > 0 && has(self.nodeFailureDomainKeys) && self.nodeFailureDomainKeys.size() > 0)'
               type: object
+              x-kubernetes-validations:
+                - message: syncReplicaElectionConstraint and synchronous failure domain keys are mutually exclusive
+                  rule: '!(has(self.syncReplicaElectionConstraint) && self.syncReplicaElectionConstraint.enabled && has(self.synchronous) && ((has(self.synchronous.podFailureDomainKeys) && self.synchronous.podFailureDomainKeys.size() > 0) || (has(self.synchronous.nodeFailureDomainKeys) && self.synchronous.nodeFailureDomainKeys.size() > 0)))'
             priorityClassName:
               description: |-
                 PriorityClassName sets the Kubernetes PriorityClass of the instance pods.
@@ -3964,7 +4030,7 @@ spec:
                     wal2json:
                       fieldParams:
                         defaultValue: false
-                        helperText: JSON output plugin for logical decoding (change data capture). PostgreSQL 18 only; enabling or disabling it restarts the instances; drop the replication slots that use it before disabling.
+                        helperText: JSON output plugin for logical decoding (change data capture). PostgreSQL 18 or later; enabling or disabling it restarts the instances; drop the replication slots that use it before disabling.
                         label: wal2json
                         modes:
                           restore:
@@ -3973,8 +4039,8 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.wal2json.enabled) && spec.components.engine.parameters.extensions.wal2json.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                            message: wal2json requires PostgreSQL 18. Select a 18.x database version to enable it.
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.wal2json.enabled) && spec.components.engine.parameters.extensions.wal2json.enabled) || spec.version >= "18."'
+                            message: wal2json requires PostgreSQL 18 or later. Select a supported database version to enable it.
                   componentsOrder:
                     - wal2json
                     - pgjsonschema
@@ -4083,7 +4149,7 @@ spec:
                     pgrouting:
                       fieldParams:
                         defaultValue: false
-                        helperText: Routing on PostGIS geometries. PostgreSQL 18 only; requires PostGIS; enabling it restarts the instances; cannot be disabled once enabled.
+                        helperText: Routing on PostGIS geometries. PostgreSQL 18 or later; requires PostGIS; enabling it restarts the instances; cannot be disabled once enabled.
                         label: pgRouting
                         modes:
                           restore:
@@ -4092,8 +4158,8 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                            message: pgRouting requires PostgreSQL 18. Select a 18.x database version to enable it.
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled) || spec.version >= "18."'
+                            message: pgRouting requires PostgreSQL 18 or later. Select a supported database version to enable it.
                           - celExpr: '!(has(spec.components.engine.parameters.extensions.pgrouting.enabled) && spec.components.engine.parameters.extensions.pgrouting.enabled) || (has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled)'
                             message: pgRouting requires PostGIS. Enable PostGIS too.
                         modes:
@@ -4104,7 +4170,7 @@ spec:
                     postgis:
                       fieldParams:
                         defaultValue: false
-                        helperText: Spatial types and functions. PostgreSQL 18 only; enabling it restarts the instances; cannot be disabled once enabled.
+                        helperText: Spatial types and functions. PostgreSQL 18 or later; enabling it restarts the instances; cannot be disabled once enabled.
                         label: PostGIS
                         modes:
                           restore:
@@ -4113,8 +4179,8 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                            message: PostGIS requires PostgreSQL 18. Select a 18.x database version to enable it.
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.postgis.enabled) && spec.components.engine.parameters.extensions.postgis.enabled) || spec.version >= "18."'
+                            message: PostGIS requires PostgreSQL 18 or later. Select a supported database version to enable it.
                         modes:
                           edit:
                             celExpressions:
@@ -4264,7 +4330,7 @@ spec:
                     pgivm:
                       fieldParams:
                         defaultValue: false
-                        helperText: Incrementally maintained materialized views. PostgreSQL 18 only; preloaded, so only at creation (CloudNativePG advises against adding an extension image and a preload library in one rollout); cannot be disabled.
+                        helperText: Incrementally maintained materialized views. PostgreSQL 18 or later; preloaded, so only at creation (CloudNativePG advises against adding an extension image and a preload library in one rollout); cannot be disabled.
                         label: pg_ivm
                         modes:
                           edit:
@@ -4275,8 +4341,8 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgivm.enabled) && spec.components.engine.parameters.extensions.pgivm.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                            message: pg_ivm requires PostgreSQL 18. Select a 18.x database version to enable it.
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.pgivm.enabled) && spec.components.engine.parameters.extensions.pgivm.enabled) || spec.version >= "18."'
+                            message: pg_ivm requires PostgreSQL 18 or later. Select a supported database version to enable it.
                     pguuidv7:
                       fieldParams:
                         defaultValue: false
@@ -4650,7 +4716,7 @@ spec:
                     timescaledb:
                       fieldParams:
                         defaultValue: false
-                        helperText: Time-series hypertables. PostgreSQL 18 only; preloaded, so only at creation (CloudNativePG advises against adding an extension image and a preload library in one rollout); cannot be disabled.
+                        helperText: Time-series hypertables. PostgreSQL 18.6–18.7 only; preloaded, so only at creation (CloudNativePG advises against adding an extension image and a preload library in one rollout); cannot be disabled.
                         label: TimescaleDB (Apache-2.0)
                         modes:
                           edit:
@@ -4661,12 +4727,12 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.timescaledb.enabled) && spec.components.engine.parameters.extensions.timescaledb.enabled) || (spec.version >= "18." && spec.version < "19.")'
-                            message: TimescaleDB requires PostgreSQL 18. Select a 18.x database version to enable it.
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.timescaledb.enabled) && spec.components.engine.parameters.extensions.timescaledb.enabled) || (spec.version).matches("^18\\.(6|7)(\\.|$)")'
+                            message: TimescaleDB requires PostgreSQL 18.6 or 18.7. Select one of these versions to enable it.
                     timescaledbCommunity:
                       fieldParams:
                         defaultValue: false
-                        helperText: 'TimescaleDB with compression, continuous aggregates and policies. These features are under the Timescale License (TSL), which is not open source: use it only internally or with a license from Timescale; offering it to third parties as a database service is prohibited. Needs PostgreSQL 18.6 or later, such as 18.6 or 18.7 (each has its own build, matched to the database version); preloaded, so only at creation; cannot be disabled or combined with TimescaleDB (Apache-2.0).'
+                        helperText: 'TimescaleDB with compression, continuous aggregates and policies. These features are under the Timescale License (TSL), which is not open source: use it only internally or with a license from Timescale; offering it to third parties as a database service is prohibited. PostgreSQL 18.6–18.7 only; preloaded, so only at creation; cannot be disabled or combined with TimescaleDB (Apache-2.0).'
                         label: TimescaleDB Community (Timescale License)
                         modes:
                           edit:
@@ -4677,8 +4743,8 @@ spec:
                       uiType: toggle
                       validation:
                         celExpressions:
-                          - celExpr: '!(has(spec.components.engine.parameters.extensions.timescaledbCommunity.enabled) && spec.components.engine.parameters.extensions.timescaledbCommunity.enabled) || (spec.version).matches("^18\\.([6-9]|[1-9][0-9]+)(\\.|$)")'
-                            message: TimescaleDB Community requires PostgreSQL 18.6 or later. Select 18.6, 18.7 or a newer 18.x database version to enable it.
+                          - celExpr: '!(has(spec.components.engine.parameters.extensions.timescaledbCommunity.enabled) && spec.components.engine.parameters.extensions.timescaledbCommunity.enabled) || (spec.version).matches("^18\\.(6|7)(\\.|$)")'
+                            message: TimescaleDB Community requires PostgreSQL 18.6 or 18.7. Select one of these versions to enable it.
                           - celExpr: '!(has(spec.components.engine.parameters.extensions.timescaledbCommunity.enabled) && spec.components.engine.parameters.extensions.timescaledbCommunity.enabled && has(spec.components.engine.parameters.extensions.timescaledb.enabled) && spec.components.engine.parameters.extensions.timescaledb.enabled)'
                             message: Enable either TimescaleDB (Apache-2.0) or TimescaleDB Community, not both.
                   componentsOrder:
@@ -5173,6 +5239,9 @@ spec:
         - tls
         - advanced
   versions:
+    - components:
+        engine: "19.0"
+      name: "19.0"
     - components:
         engine: "18.7"
       name: "18.7"
