@@ -41,8 +41,15 @@ spec:
               test "$(get secretName)" = user-secret-credentials
               # CloudNativePG generates no owner Secret of its own.
               ! kubectl get secret user-secret-app -n "$NAMESPACE" >/dev/null 2>&1
-              test "$(kubectl exec -n "$NAMESPACE" user-secret-1 -c postgres -- env PGPASSWORD=Seeded-By-User-1 \
-                psql "host=user-secret-rw user=app dbname=app sslmode=require" -tAc 'SELECT current_user')" = app
+              connected=""
+              for _ in $(seq 1 30); do
+                connected="$(kubectl exec -n "$NAMESPACE" user-secret-1 -c postgres -- env PGPASSWORD=Seeded-By-User-1 \
+                  psql "host=user-secret-rw user=app dbname=app sslmode=require" -tAc 'SELECT current_user' 2>/dev/null || true)"
+                [ "$connected" = app ] && break
+                sleep 2
+              done
+              echo "connected as: $connected"
+              test "$connected" = app
       catch:
         - script:
             content: kubectl get instance/user-secret -n "$NAMESPACE" -o yaml
