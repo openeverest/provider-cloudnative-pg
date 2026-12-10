@@ -395,6 +395,8 @@ probe and ServiceAccount token mount. Before upgrade, the chart preflight checks
 the catalog and operator path, then applies the bundled CNPG CRDs; use
 `CLUSTERS_ROLLOUT_DELAY` and `INSTANCES_ROLLOUT_DELAY` under
 `cloudnative-pg.config.data` to spread the one-time rollout.
+When `cloudnative-pg.enabled=false`, the hook still checks the externally
+managed operator version but does not apply CRDs owned by that installation.
 
 Set `cloudnative-pg.replicaCount=1` for a single operator (for example on development clusters).
 When you manage the operator yourself (`cloudnative-pg.enabled=false`), apply the same settings

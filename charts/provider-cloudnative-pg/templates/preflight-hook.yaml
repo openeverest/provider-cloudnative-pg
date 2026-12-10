@@ -1,5 +1,4 @@
-{{- $cnpg := index .Subcharts "cloudnative-pg" }}
-{{- $targetOperatorVersion := $cnpg.Chart.AppVersion }}
+{{- $targetOperatorVersion := .Values.operatorUpgrade.targetVersion }}
 {{- if not $targetOperatorVersion }}{{ fail "preflight-hook: CloudNativePG operator appVersion is empty" }}{{- end }}
 apiVersion: v1
 kind: ConfigMap
@@ -120,7 +119,9 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - --preflight-spec=/preflight/provider-spec.yaml
+            {{- if index .Values "cloudnative-pg" "enabled" }}
             - --apply-operator-crds
+            {{- end }}
           env:
             - name: TARGET_OPERATOR_VERSION
               value: {{ $targetOperatorVersion | quote }}
