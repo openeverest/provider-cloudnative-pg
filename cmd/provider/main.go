@@ -2,11 +2,14 @@
 package main
 
 import (
+	"errors"
 	"flag"
+	"fmt"
 	"os"
 
 	ctrl "sigs.k8s.io/controller-runtime"
 
+	"github.com/openeverest/openeverest/v2/provider-runtime/preflight"
 	"github.com/openeverest/openeverest/v2/provider-runtime/reconciler"
 
 	"github.com/openeverest/provider-cloudnative-pg/internal/provider"
@@ -14,13 +17,25 @@ import (
 
 func main() {
 	var admission bool
+	var preflightSpec string
 	flag.BoolVar(&admission, "admission", true, "Serve the Instance admission webhook, with the serving certificate the chart mounts.")
+	flag.StringVar(&preflightSpec, "preflight-spec", "", "Run the upgrade preflight against the target Provider spec at this path and exit.")
 	flag.Parse()
 
 	l := ctrl.Log.WithName("setup")
 	ctx := ctrl.SetupSignalHandler()
 
 	p := provider.New()
+
+	if preflightSpec != "" {
+		if err := preflight.Run(ctx, p, preflight.Options{TargetSpecFile: preflightSpec}); err != nil {
+			if !errors.Is(err, preflight.ErrUpgradeBlocked) {
+				fmt.Fprintln(os.Stderr, "upgrade preflight could not run:", err)
+			}
+			os.Exit(1)
+		}
+		return
+	}
 
 	opts := []reconciler.ReconcilerOption{
 		// Serve the health and readiness probes.

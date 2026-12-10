@@ -122,6 +122,12 @@ helm upgrade provider-cloudnative-pg \
 helm uninstall provider-cloudnative-pg --namespace everest-system
 ```
 
+On `helm upgrade`, a pre-upgrade hook checks the target Provider catalog and the
+running CloudNativePG operator before Helm changes the release. It blocks removed
+engine versions, unsupported provider paths, operator downgrades, and upgrades
+that skip a CloudNativePG minor. If the running operator cannot be identified,
+the hook reports a warning rather than guessing.
+
 Uninstalling the chart does **not** delete running `Instance` resources or their data.
 
 The chart runs the bundled CloudNativePG operator highly available by default (`cloudnative-pg.replicaCount: 2`). Details: [Operator high availability](docs/README.md#operator-high-availability).
