@@ -116,11 +116,9 @@ func unverifiedOperatorIssue(message string) controller.UpgradeIssue {
 func operatorImageVersion(image string) string {
 	image, _, _ = strings.Cut(image, "@")
 	lastSlash := strings.LastIndex(image, "/")
-	tag := image
-	if colon := strings.LastIndex(image, ":"); colon > lastSlash {
-		tag = image[colon+1:]
-	} else {
+	colon := strings.LastIndex(image, ":")
+	if colon <= lastSlash {
 		return ""
 	}
-	return strings.TrimPrefix(tag, "v")
+	return strings.TrimPrefix(image[colon+1:], "v")
 }
