@@ -226,6 +226,7 @@ make run                # run the provider locally against the cluster (without 
 make test               # unit tests
 make test-integration   # chainsaw suites under test/integration/
 make test-e2e-cluster-backup # backup e2e-cluster suite against S3Mock (needs OpenEverest core)
+make test-e2e-cluster-backup-volume-snapshot # CSI volumeSnapshot backup suite (needs install-csi-snapshots)
 make dev-down
 ```
 

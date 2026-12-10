@@ -1228,7 +1228,7 @@ Quick start commands: [Development](../README.md#development).
 | `docs/reference.md` | Generated parameter reference — do not edit; document fields with doc comments in `definition/` |
 | `hack/reference-docs/` | Generator of `docs/reference.md` (run by `make generate`) |
 | `test/integration/` | Chainsaw suites: `core/admission`, `core/replicaset`, `extensions/bundled`, `extensions/imagevolume`, `extensions/pg-stat-statements`, `extensions/pgcron-pgrepack`, `extensions/pgpartman`, `presets`, `tls-only`, `wal-storage` |
-| `test/e2e-cluster/` | Chainsaw e2e suites on the full OpenEverest platform: `backup`, `backup-restore`, `backup-deletion`, `monitoring` |
+| `test/e2e-cluster/` | Chainsaw e2e suites on the full OpenEverest platform: `backup`, `backup-restore`, `backup-deletion`, `backup-volume-snapshot`, `monitoring` |
 | `test/testdata/` | Fixtures shared by the suites (S3Mock object store) |
 | `test/e2e/` | Playwright UI tests against the OpenEverest UI |
 | `test/vars.sh` | Pinned versions used by tests |
@@ -1270,7 +1270,10 @@ Quick start commands: [Development](../README.md#development).
   `backup-restore` writes data, takes a Backup, restores it into a new Instance through
   `spec.dataSource`, and checks the data. `backup-deletion` checks that schedule retention reaches
   the Barman ObjectStore, that deleting a `Retain` Backup keeps its objects in the object store, and
-  that deleting a `Delete` Backup removes them. `monitoring` (`make test-e2e-cluster-monitoring`)
+  that deleting a `Delete` Backup removes them. `backup-volume-snapshot`
+  (`make test-e2e-cluster-backup-volume-snapshot`) takes an on-demand Backup with
+  `spec.volumeSnapshot` on CSI hostpath storage (k3d `local-path` cannot snapshot; the suite and
+  e2e platform run `make install-csi-snapshots`). `monitoring` (`make test-e2e-cluster-monitoring`)
   binds an Instance to a test metrics class, standing in for the extension, and checks the class
   compatibility, the binding, the published endpoint (scraped through the API server's pod
   proxy), that the PodMonitor of earlier releases is deleted and none is created, and that

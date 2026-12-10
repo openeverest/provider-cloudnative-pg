@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: backup-volume-snapshot
+spec:
+  description: |
+    On-demand CSI volumeSnapshot backup on the full OpenEverest platform: the
+    provider writes Cluster.spec.backup.volumeSnapshot from the Instance, creates
+    a CloudNativePG Backup with method volumeSnapshot, and the backup reaches
+    Succeeded with a ready VolumeSnapshot. Needs csi-hostpath-sc (local-path
+    cannot snapshot); install via make install-csi-snapshots.
+  catch:
+    - script:
+        content: kubectl get instance,cluster,backup.backup.openeverest.io,backup.postgresql.cnpg.io,volumesnapshot,pvc,pod -n "$NAMESPACE" -o wide
+    - script:
+        content: kubectl get backup.backup.openeverest.io,backup.postgresql.cnpg.io,volumesnapshot -n "$NAMESPACE" -o yaml
+    - script:
+        content: kubectl describe cluster/vs-backup-test -n "$NAMESPACE"
+    - podLogs:
+        namespace: provider-system
+        selector: app.kubernetes.io/name=provider-cloudnative-pg
+        tail: 200
+  steps:
+    - name: platform-ready
+      try:
+        - script:
+            timeout: 300s
+            content: |
+              set -e
+              kubectl wait --for=condition=Available -n everest-system deploy --all --timeout=60s
+              kubectl wait --for=condition=Available -n provider-system deploy/provider-cloudnative-pg deploy/cnpg-operator --timeout=60s
+              kubectl wait --for=condition=Accepted backupclass/cnpg-barman-plugin --timeout=60s
+              # Idempotent: e2e-platform already installs this in CI.
+              root="${OPERATOR_ROOT_PATH:-$(git rev-parse --show-toplevel)}"
+              make -C "$root" install-csi-snapshots
+
+    - name: create-instance
+      try:
+        - apply:
+            file: 10-create-instance.yaml
+        - script:
+            timeout: 600s
+            content: |
+              set -e
+              kubectl wait --for=create cluster/vs-backup-test -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=condition=Ready cluster/vs-backup-test -n "$NAMESPACE" --timeout=480s
+              kubectl wait --for=condition=Ready instance/vs-backup-test -n "$NAMESPACE" --timeout=60s
+        - assert:
+            timeout: 60s
+            file: 10-assert-cluster.yaml
+
+    - name: on-demand-volume-snapshot-backup
+      try:
+        - apply:
+            file: 20-create-backup.yaml
+        - script:
+            timeout: 360s
+            content: |
+              set -e
+              kubectl wait --for=jsonpath='{.status.state}'=Succeeded backup.backup.openeverest.io/on-demand-vs-backup -n "$NAMESPACE" --timeout=330s
+        - assert:
+            timeout: 30s
+            file: 20-assert-backup.yaml
+        - script:
+            timeout: 60s
+            content: |
+              set -eu
+              # CNPG names the PGDATA VolumeSnapshot after the Backup.
+              kubectl wait --for=jsonpath='{.status.readyToUse}'=true \
+                volumesnapshot/on-demand-vs-backup -n "$NAMESPACE" --timeout=30s
+              msg="$(kubectl get backup.backup.openeverest.io/on-demand-vs-backup -n "$NAMESPACE" -o jsonpath='{.status.message}')"
+              echo "$msg" | grep -q 'snapshots=PG_DATA=on-demand-vs-backup'
+              echo "volume snapshot backup ok: $msg"
+
+    - name: cleanup
+      try:
+        - script:
+            timeout: 120s
+            content: |
+              set -eu
+              kubectl delete backup.backup.openeverest.io/on-demand-vs-backup -n "$NAMESPACE" --wait=true --timeout=60s || true
+              kubectl delete instance/vs-backup-test -n "$NAMESPACE" --wait=true --timeout=60s

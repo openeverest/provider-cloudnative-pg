@@ -1,0 +1,20 @@
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Backup
+metadata:
+  name: on-demand-vs-backup
+status:
+  state: Succeeded
+  operatorBackupRef:
+    kind: Backup
+    name: on-demand-vs-backup
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Backup
+metadata:
+  name: on-demand-vs-backup
+spec:
+  method: volumeSnapshot
+  cluster:
+    name: vs-backup-test
+status:
+  phase: completed
