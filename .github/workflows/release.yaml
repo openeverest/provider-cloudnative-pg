@@ -93,6 +93,32 @@ jobs:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v4
 
+      - name: Install yq
+        run: |
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.6/yq_linux_${{ matrix.arch }}
+          sudo chmod +x /usr/local/bin/yq
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+
+      # The image embeds definition/backupclasses, so stamp it with the release
+      # version here too, as prepare-chart does for the chart.
+      - name: Stamp the release version into the embedded BackupClasses
+        run: |
+          yq eval -i '.appVersion = strenv(VERSION)' charts/provider-cloudnative-pg/Chart.yaml
+          go tool provider-sdk generate
+          file=definition/backupclasses/zz_generated.backupclasses.yaml
+          if ! grep -q 'openeverest.io/provider-version:' "$file"; then
+            echo "::error::$file has no openeverest.io/provider-version"
+            exit 1
+          fi
+          if grep 'openeverest.io/provider-version:' "$file" | grep -vq "provider-version: ${VERSION}\$"; then
+            echo "::error::$file does not carry provider-version $VERSION"
+            exit 1
+          fi
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
 
