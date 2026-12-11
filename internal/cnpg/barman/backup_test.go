@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	barmanapi "github.com/cloudnative-pg/barman-cloud/pkg/api"
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	barmancloudv1 "github.com/cloudnative-pg/plugin-barman-cloud/api/v1"
 	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
@@ -299,8 +300,37 @@ func TestStaleObjectStoresDeleted(t *testing.T) {
 	unrelated := &barmancloudv1.ObjectStore{ObjectMeta: metav1.ObjectMeta{
 		Name: "manual", Namespace: testNamespace, Labels: map[string]string{StorageLabel: "s3-b"},
 	}}
-	if err := cl.Create(context.Background(), unrelated); err != nil {
-		t.Fatal(err)
+	unrelatedSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{
+		Name: "manual-region", Namespace: testNamespace, Labels: map[string]string{StorageLabel: "s3-b"},
+	}}
+	restoreRegionSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      RegionSecretName(ObjectStoreName("pg", RestoreSourceRole)),
+			Namespace: testNamespace,
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: corev1alpha1.GroupVersion.String(),
+				Kind:       "Instance",
+				Name:       instance.Name,
+				UID:        instance.UID,
+				Controller: new(true),
+			}},
+		},
+		Data: map[string][]byte{RegionSecretKey: []byte("us-east-1")},
+	}
+	for _, obj := range []client.Object{unrelated, unrelatedSecret, restoreRegionSecret} {
+		if err := cl.Create(context.Background(), obj); err != nil {
+			t.Fatal(err)
+		}
+	}
+	secretExists := func(name string) bool {
+		err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: name}, &corev1.Secret{})
+		if err != nil && !apierrors.IsNotFound(err) {
+			t.Fatal(err)
+		}
+		return err == nil
+	}
+	if !secretExists(RegionSecretName(ObjectStoreName("pg", "s3"))) || !secretExists(RegionSecretName(ObjectStoreName("pg", "s3-b"))) {
+		t.Fatal("expected region Secrets for both storages before removal")
 	}
 
 	instance.Spec.Backup.Storages = instance.Spec.Backup.Storages[:1]
@@ -318,6 +348,12 @@ func TestStaleObjectStoresDeleted(t *testing.T) {
 	if !exists(ObjectStoreName("pg", "s3")) || exists(ObjectStoreName("pg", "s3-b")) || !exists("manual") {
 		t.Fatal("only the removed storage's ObjectStore owned by the Instance must be deleted")
 	}
+	if !secretExists(RegionSecretName(ObjectStoreName("pg", "s3"))) ||
+		secretExists(RegionSecretName(ObjectStoreName("pg", "s3-b"))) ||
+		!secretExists("manual-region") ||
+		!secretExists(restoreRegionSecret.Name) {
+		t.Fatal("only the removed storage's region Secret owned by the Instance must be deleted")
+	}
 
 	instance.Spec.Backup.Enabled = false
 	ctx, _ = storageTestContextWithClient(cl, instance)
@@ -327,6 +363,169 @@ func TestStaleObjectStoresDeleted(t *testing.T) {
 	if exists(ObjectStoreName("pg", "s3")) {
 		t.Fatal("ObjectStore survived disabling backups")
 	}
+	if secretExists(RegionSecretName(ObjectStoreName("pg", "s3"))) {
+		t.Fatal("region Secret survived disabling backups")
+	}
+	if !secretExists(restoreRegionSecret.Name) {
+		t.Fatal("restore-source region Secret must survive disabling backups")
+	}
+}
+
+func TestObjectStoreAddressingStyle(t *testing.T) {
+	tests := []struct {
+		name       string
+		parameters string
+		want       barmanapi.S3AddressingStyle
+	}{
+		{
+			name:       "forcePathStyle true",
+			parameters: `{"region":"us-east-1","endpointURL":"https://minio.minio.svc:9000","forcePathStyle":true,"implementation":"minio"}`,
+			want:       barmanapi.S3AddressingStylePath,
+		},
+		{
+			name:       "forcePathStyle false",
+			parameters: `{"region":"us-east-1","endpointURL":"https://s3.us-east-1.amazonaws.com","forcePathStyle":false,"implementation":"aws"}`,
+			want:       "",
+		},
+		{
+			name:       "forcePathStyle unset",
+			parameters: `{"region":"us-east-1","endpointURL":"https://s3.us-east-1.amazonaws.com","implementation":"aws"}`,
+			want:       "",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			instance := backupInstance("pg", "uid-1", "s3")
+			bs := testBackupStorage("s3", tt.parameters, nil)
+			ctx, _ := storageTestContext(t, instance, bs)
+
+			cfg, err := ObjectStoreConfiguration(ctx, bs, "s3://backups/")
+			if err != nil {
+				t.Fatalf("ObjectStoreConfiguration: %v", err)
+			}
+			if cfg.S3AddressingStyle != tt.want {
+				t.Fatalf("S3AddressingStyle = %q, want %q", cfg.S3AddressingStyle, tt.want)
+			}
+			if cfg.AWS == nil || cfg.AWS.RegionReference != nil {
+				t.Fatalf("ObjectStoreConfiguration must leave RegionReference nil, got %+v", cfg.AWS)
+			}
+		})
+	}
+}
+
+func TestObjectStoreRegionSecret(t *testing.T) {
+	params := `{"region":"eu-west-1","endpointURL":"https://minio.minio.svc:9000","forcePathStyle":true,"implementation":"minio"}`
+	instance := backupInstance("pg", "uid-1", "s3")
+	ctx, cl := storageTestContext(t, instance, testBackupStorage("s3", params, nil))
+
+	if _, err := SyncBackupInfrastructure(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	storeName := ObjectStoreName("pg", "s3")
+	wantSecretName := RegionSecretName(storeName)
+
+	store := &barmancloudv1.ObjectStore{}
+	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: storeName}, store); err != nil {
+		t.Fatal(err)
+	}
+	ref := store.Spec.Configuration.AWS.RegionReference
+	if ref == nil || ref.Name != wantSecretName || ref.Key != RegionSecretKey {
+		t.Fatalf("RegionReference = %+v, want %s/%s", ref, wantSecretName, RegionSecretKey)
+	}
+
+	secret := &corev1.Secret{}
+	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: wantSecretName}, secret); err != nil {
+		t.Fatalf("get region Secret %q: %v", wantSecretName, err)
+	}
+	if got := string(secret.Data[RegionSecretKey]); got != "eu-west-1" {
+		t.Fatalf("region Secret Data[%q] = %q, want %q", RegionSecretKey, got, "eu-west-1")
+	}
+	if secret.Labels[StorageLabel] != "s3" {
+		t.Fatalf("region Secret labels = %v, want %s=s3", secret.Labels, StorageLabel)
+	}
+	if !metav1.IsControlledBy(secret, instance) {
+		t.Fatal("region Secret must be owned by the Instance")
+	}
+}
+
+func TestObjectStoreRegionUpdate(t *testing.T) {
+	bs := testBackupStorage("s3", minioParameters, nil)
+	instance := backupInstance("pg", "uid-1", "s3")
+	ctx, cl := storageTestContext(t, instance, bs)
+
+	if _, err := SyncBackupInfrastructure(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	bs.Generation = 2
+	bs.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"region":"eu-west-1","endpointURL":"https://minio.minio.svc:9000","forcePathStyle":true,"implementation":"minio"}`)}
+	bs.Status.Conditions[0].ObservedGeneration = 2
+	if err := cl.Update(context.Background(), bs); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, _ = storageTestContextWithClient(cl, instance)
+	if _, err := SyncBackupInfrastructure(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	secretName := RegionSecretName(ObjectStoreName("pg", "s3"))
+	secret := &corev1.Secret{}
+	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: secretName}, secret); err != nil {
+		t.Fatalf("get updated region Secret %q: %v", secretName, err)
+	}
+	if got := string(secret.Data[RegionSecretKey]); got != "eu-west-1" {
+		t.Fatalf("updated region Secret Data[%q] = %q, want %q", RegionSecretKey, got, "eu-west-1")
+	}
+}
+
+func TestObjectStoreRegionHoldAndReject(t *testing.T) {
+	t.Run("held storage keeps prior region Secret", func(t *testing.T) {
+		bs := testBackupStorage("s3", minioParameters, nil)
+		instance := backupInstance("pg", "uid-1", "s3")
+		ctx, cl := storageTestContext(t, instance, bs)
+
+		if _, err := SyncBackupInfrastructure(ctx); err != nil {
+			t.Fatal(err)
+		}
+
+		// Bump Generation without updating Accepted.ObservedGeneration -> hold rule applies.
+		bs.Generation = 2
+		bs.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"region":"eu-west-1","endpointURL":"https://minio.minio.svc:9000","forcePathStyle":true,"implementation":"minio"}`)}
+		if err := cl.Update(context.Background(), bs); err != nil {
+			t.Fatal(err)
+		}
+
+		ctx, _ = storageTestContextWithClient(cl, instance)
+		if _, err := SyncBackupInfrastructure(ctx); err != nil {
+			t.Fatal(err)
+		}
+
+		secretName := RegionSecretName(ObjectStoreName("pg", "s3"))
+		secret := &corev1.Secret{}
+		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: secretName}, secret); err != nil {
+			t.Fatalf("held region Secret %q missing: %v", secretName, err)
+		}
+		if got := string(secret.Data[RegionSecretKey]); got != "us-east-1" {
+			t.Fatalf("held region Secret Data[%q] = %q, want %q", RegionSecretKey, got, "us-east-1")
+		}
+	})
+
+	t.Run("rejected storage creates no region Secret", func(t *testing.T) {
+		instance := backupInstance("pg", "uid-1", "s3")
+		ctx, cl := storageTestContext(t, instance, testBackupStorage("s3", gcsParameters, nil))
+
+		if _, err := SyncBackupInfrastructure(ctx); err != nil {
+			t.Fatal(err)
+		}
+
+		secretName := RegionSecretName(ObjectStoreName("pg", "s3"))
+		err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: secretName}, &corev1.Secret{})
+		if !apierrors.IsNotFound(err) {
+			t.Fatalf("rejected storage region Secret get err = %v, want NotFound", err)
+		}
+	})
 }
 
 func TestObjectStoreName(t *testing.T) {

@@ -234,7 +234,7 @@ func syncRestoreSource(c *controller.Context, storage, location string) (string,
 		return "", fmt.Errorf("get BackupStorage %q: %w", storage, err)
 	}
 	name := ObjectStoreName(c.Name(), RestoreSourceRole)
-	store, err := BuildObjectStore(c, name, bs, location)
+	store, regionSecret, err := BuildObjectStore(c, name, bs, location)
 	if err != nil {
 		if apiStatus(err) != nil && !apierrors.IsNotFound(err) {
 			return "", fmt.Errorf("render BackupStorage %q: %w", storage, err)
@@ -242,6 +242,11 @@ func syncRestoreSource(c *controller.Context, storage, location string) (string,
 		return "", &controller.BackupConfigError{
 			Reason:  "RestoreSourceUnavailable",
 			Message: fmt.Sprintf("backup storage %s cannot be read: %v", storage, err),
+		}
+	}
+	if regionSecret != nil {
+		if err := c.Apply(regionSecret); err != nil {
+			return "", fmt.Errorf("apply region Secret %q: %w", regionSecret.Name, err)
 		}
 	}
 	// Recovery reads only, so the source keeps no WAL settings.
