@@ -324,7 +324,7 @@ install-barman-plugin: ## Install cert-manager (cluster-wide) and the Barman Clo
 	  --namespace $(HELM_NAMESPACE) \
 	  --create-namespace \
 	  cnpg/plugin-barman-cloud \
-	  --version 0.8.0
+	  --version 0.9.0
 
 .PHONY: install-backupclasses
 install-backupclasses: ## Install provider BackupClass CRs into the cluster.
