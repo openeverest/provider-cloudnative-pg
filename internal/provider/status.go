@@ -110,10 +110,14 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 		return controller.Status{}, err
 	}
 	status := observeCluster(pg, seedingMessage(c))
-	if c.Instance().StopRequested() &&
-		!slices.ContainsFunc(status.Problems, func(problem controller.Problem) bool { return problem.Terminal }) {
-		stopped, err := stopStatus(c, pg)
-		return withDesiredReplicas(c, stopped), err
+	if c.Instance().StopRequested() {
+		status.Problems = slices.DeleteFunc(status.Problems, func(problem controller.Problem) bool {
+			return problem.Reason == reasonHibernatedOutsideOpenEverest
+		})
+		if !slices.ContainsFunc(status.Problems, func(problem controller.Problem) bool { return problem.Terminal }) {
+			stopped, err := stopStatus(c, pg)
+			return withDesiredReplicas(c, stopped), err
+		}
 	}
 
 	failure, waiting := cnpg.ManagedRoles(pg)

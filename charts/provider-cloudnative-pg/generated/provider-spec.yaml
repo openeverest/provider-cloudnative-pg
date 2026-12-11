@@ -4242,6 +4242,8 @@ spec:
           type: object
       type: pgbouncer
   defaultVersion: "18.7"
+  lifecycle:
+    stop: {}
   monitoring:
     componentTypes:
       postgresql:
