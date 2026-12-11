@@ -386,6 +386,17 @@ This chart's bundled operator defaults:
   single-node clusters still schedule both replicas
 - A [PodDisruptionBudget](https://kubernetes.io/docs/concepts/workloads/pods/disruptions/) with `minAvailable: 1`
   (`cnpgOperatorPodDisruptionBudget`; rendered only when `replicaCount` is above 1)
+- `ENABLE_INSTANCE_MANAGER_INPLACE_UPDATES=true`, which avoids database Pod
+  recreation for ordinary operator-only upgrades
+
+Pod-definition changes still require a rollout. In particular, upgrading from
+CNPG 1.30 to 1.31 rolls every database once because 1.31 changes the liveness
+probe and ServiceAccount token mount. Before upgrade, the chart preflight checks
+the catalog and operator path, then applies the bundled CNPG CRDs; use
+`CLUSTERS_ROLLOUT_DELAY` and `INSTANCES_ROLLOUT_DELAY` under
+`cloudnative-pg.config.data` to spread the one-time rollout.
+When `cloudnative-pg.enabled=false`, the hook still checks the externally
+managed operator version but does not apply CRDs owned by that installation.
 
 Set `cloudnative-pg.replicaCount=1` for a single operator (for example on development clusters).
 When you manage the operator yourself (`cloudnative-pg.enabled=false`), apply the same settings

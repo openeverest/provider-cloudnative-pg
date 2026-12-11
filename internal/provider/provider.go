@@ -199,6 +199,11 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return err
 	}
 
+	rolloutAllowed, err := gateDisruptiveClusterChanges(c, pg)
+	if err != nil {
+		return err
+	}
+
 	if err := c.Apply(pg); err != nil {
 		return err
 	}
@@ -221,10 +226,12 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return nil
 	}
 
-	databaseCustom := custom
-	databaseCustom.Managed = pg.Spec.Managed
-	if err := cnpg.SyncExtensionsDatabase(c, &databaseCustom, extensionImages); err != nil {
-		return err
+	if rolloutAllowed {
+		databaseCustom := custom
+		databaseCustom.Managed = pg.Spec.Managed
+		if err := cnpg.SyncExtensionsDatabase(c, &databaseCustom, extensionImages); err != nil {
+			return err
+		}
 	}
 
 	return barman.SyncScheduledBackups(c)
