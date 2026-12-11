@@ -93,6 +93,14 @@ type CNPGCustomSpec struct {
 	// (spec.dataSource).
 	Bootstrap *BootstrapConfiguration `json:"bootstrap,omitempty"`
 
+	// ExternalClusters lists PostgreSQL servers this instance can reach as
+	// sources. Required when bootstrap.initdb.import is set: the import's
+	// source.externalCluster must name an entry here with connectionParameters
+	// (logical import connects over the network) and usually a password Secret.
+	// Ignored when the Instance restores a backup (spec.dataSource), which
+	// supplies its own external cluster for recovery.
+	ExternalClusters []cnpgv1.ExternalCluster `json:"externalClusters,omitempty"`
+
 	// Monitoring configures CNPG's metrics exporter on port 9187 of every
 	// instance pod: custom queries, the default queries, TLS and relabeling.
 	// The provider adds the queries of pg_stat_statements when that extension
@@ -321,12 +329,15 @@ type ExtensionToggle struct {
 }
 
 // BootstrapConfiguration sets how a new instance is initialized: an empty
-// database (initdb) or a VolumeSnapshot of another instance.
+// database (initdb), a logical import into that database, or a VolumeSnapshot
+// of another instance.
 type BootstrapConfiguration struct {
 	// InitDB is CNPG's initdb bootstrap: the application database and its
 	// owner (both CNPG's default, app, when unset; set both or neither), the
-	// Secret with the owner's password, locale and encoding, and SQL to run
-	// after initialization.
+	// Secret with the owner's password, locale and encoding, SQL to run
+	// after initialization, and optional import of databases from an
+	// externalClusters entry (initdb.import). Import is only applied at
+	// creation and cannot change once the Cluster exists.
 	InitDB *cnpgv1.BootstrapInitDB `json:"initdb,omitempty"`
 	// VolumeSnapshot starts the instance from a VolumeSnapshot of another
 	// instance's data volume, in the same namespace, instead of an empty
@@ -335,7 +346,7 @@ type BootstrapConfiguration struct {
 	// after a crash. On storage whose snapshots are copy-on-write clones, such
 	// as ZFS, the instance starts in seconds whatever the size. Only read at
 	// creation; initdb's database and owner name the existing application
-	// database and owner.
+	// database and owner. Mutually exclusive with initdb.import.
 	VolumeSnapshot *VolumeSnapshotSource `json:"volumeSnapshot,omitempty"`
 }
 

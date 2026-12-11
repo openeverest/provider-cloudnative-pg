@@ -46,4 +46,22 @@ func TestBuildBootstrap(t *testing.T) {
 	t.Run("none", func(t *testing.T) {
 		require.Nil(t, buildBootstrap(components.CNPGCustomSpec{}))
 	})
+
+	t.Run("initdb import keeps InitDB", func(t *testing.T) {
+		initdb := &cnpgv1.BootstrapInitDB{
+			Database: "app",
+			Owner:    "app",
+			Import: &cnpgv1.Import{
+				Type:      cnpgv1.MicroserviceSnapshotType,
+				Databases: []string{"angus"},
+				Source:    cnpgv1.ImportSource{ExternalCluster: "source-pg"},
+			},
+		}
+		got := buildBootstrap(components.CNPGCustomSpec{
+			Bootstrap: &components.BootstrapConfiguration{InitDB: initdb},
+		})
+		require.Same(t, initdb, got.InitDB)
+		require.Equal(t, cnpgv1.MicroserviceSnapshotType, got.InitDB.Import.Type)
+		require.Nil(t, got.Recovery)
+	})
 }

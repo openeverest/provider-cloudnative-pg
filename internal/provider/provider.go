@@ -134,6 +134,9 @@ func (p *Provider) Sync(c *controller.Context) error {
 	applyScheduling(pg, engine.SchedulingPolicy)
 
 	pg.Spec.Bootstrap = buildBootstrap(custom)
+	if len(custom.ExternalClusters) > 0 {
+		pg.Spec.ExternalClusters = custom.ExternalClusters
+	}
 
 	var providerSpec *corev1alpha1.ProviderSpec
 	if engine.Image == "" {

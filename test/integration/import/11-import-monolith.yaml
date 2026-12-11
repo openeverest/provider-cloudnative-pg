@@ -1,0 +1,45 @@
+# Applied after the test enables superuser access on import-src and creates
+# import-src-superuser-pass from the CNPG-generated superuser Secret.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: import-mono
+spec:
+  providerRef:
+    name: provider-cloudnative-pg
+  version: "18.7"
+  components:
+    engine:
+      type: postgresql
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+      storage:
+        size: 1Gi
+      parameters:
+        bootstrap:
+          initdb:
+            database: app
+            owner: app
+            import:
+              type: monolith
+              databases:
+                - angus
+              roles:
+                - angus
+              source:
+                externalCluster: import-src
+        externalClusters:
+          - name: import-src
+            connectionParameters:
+              host: import-src-rw
+              user: postgres
+              dbname: postgres
+            password:
+              name: import-src-superuser-pass
+              key: password

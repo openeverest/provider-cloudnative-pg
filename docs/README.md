@@ -748,6 +748,8 @@ The technology-specific knobs worth knowing about:
 | Parameter | Applies to | Purpose |
 |---|---|---|
 | `bootstrap.initdb` | `engine` | Initial database name, owner, and optional credentials Secret |
+| `bootstrap.initdb.import` | `engine` | Logical import from an external PostgreSQL server; see [Import a database](#import-a-database) |
+| `externalClusters` | `engine` | Source servers for import (and other CNPG external-cluster uses); required with `initdb.import` |
 | `bootstrap.volumeSnapshot.name` | `engine` | Start from a VolumeSnapshot instead of an empty database; see [Start from a volume snapshot](#start-from-a-volume-snapshot) |
 | `configuration` | `engine` | PostgreSQL parameters in postgresql.conf syntax, merged into `postgresql.parameters`; see [PostgreSQL configuration](#postgresql-configuration) |
 | `postgresql` | `engine` | Full CloudNativePG `PostgresConfiguration` (GUCs, sync replicas, …); see [PostgreSQL configuration](https://cloudnative-pg.io/docs/current/postgresql_conf/) |
@@ -787,6 +789,70 @@ spec:
   matches the value CloudNativePG would set itself.
 - CloudNativePG reloads PostgreSQL for settings that support it, and restarts
   instances one at a time for settings that require a restart.
+
+### Import a database
+
+`bootstrap.initdb.import` bootstraps a new instance by logically importing one
+or more databases from an existing PostgreSQL server over the network
+(`pg_dump` / `pg_restore`), as in CloudNativePG's
+[database import](https://cloudnative-pg.io/docs/current/database_import/).
+The source is named by `source.externalCluster` and must appear in
+`externalClusters` with **`connectionParameters`** (and usually a `password`
+Secret). Import runs only at Cluster creation and is immutable afterward;
+mutually exclusive with `spec.dataSource` and with `bootstrap.volumeSnapshot`.
+
+```yaml
+spec:
+  components:
+    engine:
+      parameters:
+        bootstrap:
+          initdb:
+            database: app
+            owner: app
+            import:
+              type: microservice   # or monolith
+              databases:
+                - angus
+              source:
+                externalCluster: source-pg
+        externalClusters:
+          - name: source-pg
+            connectionParameters:
+              host: source-pg.example.com
+              user: postgres
+              dbname: postgres
+            password:
+              name: source-pg-superuser
+              key: password
+```
+
+**Privileges.** The configured user must be able to `pg_dump` every listed
+database (own the objects, or be a superuser). For CloudNativePG-managed
+sources, enable superuser access on the source Cluster (or use an application
+owner that owns the data). For `type: monolith`, include every role that owns
+imported databases or objects in `roles` (or use `"*"`); otherwise
+`pg_restore` fails with `role "…" does not exist`.
+
+Validation of import **type / databases / roles** matches CloudNativePG's
+webhook:
+
+- `type: microservice` — exactly one database, no wildcards, no `roles`
+- `type: monolith` — at least one database; `"*"` alone may import all
+  databases or roles; `postImportApplicationSQL` is not allowed
+
+The provider also enforces (stricter than CNPG's import webhook; aligned with
+how CNPG validates recovery / `pg_basebackup` sources, and with what logical
+import needs at runtime):
+
+- the named `source.externalCluster` must exist in `externalClusters`
+- that entry must have non-empty `connectionParameters` (Barman or plugin
+  alone is not enough for logical import)
+- each external cluster needs `connectionParameters`, `plugin`, or
+  `barmanObjectStore`, and names / SSL Secret selectors cannot contain path
+  separators or `..`
+
+See `examples/instance-import.yaml`.
 
 ### Bring your own credentials
 
@@ -1238,7 +1304,7 @@ Quick start commands: [Development](../README.md#development).
 | `docs/README.md` | This documentation (detailed guides) |
 | `docs/reference.md` | Generated parameter reference — do not edit; document fields with doc comments in `definition/` |
 | `hack/reference-docs/` | Generator of `docs/reference.md` (run by `make generate`) |
-| `test/integration/` | Chainsaw suites: `core/admission`, `core/replicaset`, `extensions/bundled`, `extensions/imagevolume`, `extensions/pg-stat-statements`, `extensions/pgcron-pgrepack`, `extensions/pgpartman`, `presets`, `tls-only`, `wal-storage` |
+| `test/integration/` | Chainsaw suites: `core/admission`, `core/replicaset`, `extensions/bundled`, `extensions/imagevolume`, `extensions/pg-stat-statements`, `extensions/pgcron-pgrepack`, `extensions/pgpartman`, `import`, `presets`, `tls-only`, `wal-storage` |
 | `test/e2e-cluster/` | Chainsaw e2e suites on the full OpenEverest platform: `backup`, `backup-restore`, `backup-deletion`, `monitoring` |
 | `test/testdata/` | Fixtures shared by the suites (S3Mock object store) |
 | `test/e2e/` | Playwright UI tests against the OpenEverest UI |

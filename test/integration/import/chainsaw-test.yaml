@@ -1,0 +1,198 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+# bootstrap.initdb.import: microservice and monolith logical import from an
+# in-cluster source Instance, plus admission rejects for invalid import specs.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: import
+spec:
+  description: |
+    Logical import (CNPG initdb.import): seed a source Instance, import via
+    microservice into a new Instance and verify the row; import via monolith
+    with an explicit role; reject invalid import admission (two microservice
+    databases, missing externalCluster, import source without
+    connectionParameters); and refuse changing import after the Cluster exists.
+  timeouts:
+    cleanup: 5m
+  catch:
+    - script:
+        content: kubectl get instance,cluster,pod,job -n "$NAMESPACE" -o wide
+    - script:
+        content: kubectl get instance,cluster -n "$NAMESPACE" -o yaml
+  steps:
+    - name: create-source
+      try:
+        - apply:
+            file: 00-source.yaml
+        - script:
+            timeout: 6m
+            content: |
+              set -eu
+              kubectl wait --for=create cluster/import-src -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=condition=Ready cluster/import-src -n "$NAMESPACE" --timeout=300s
+              kubectl wait --for=condition=Ready instance/import-src -n "$NAMESPACE" --timeout=120s
+      catch:
+        - script:
+            content: kubectl get instance/import-src cluster/import-src -n "$NAMESPACE" -o yaml
+        - script:
+            content: kubectl get pods -n "$NAMESPACE" -o wide
+
+    - name: seed-source-data
+      try:
+        - script:
+            content: |
+              set -eu
+              kubectl exec -n "$NAMESPACE" import-src-1 -c postgres -- \
+                psql -v ON_ERROR_STOP=1 -U postgres -d angus -c \
+                "CREATE TABLE IF NOT EXISTS import_marker (id int PRIMARY KEY, note text NOT NULL);
+                 INSERT INTO import_marker(id, note) VALUES (1, 'import-ok')
+                 ON CONFLICT (id) DO UPDATE SET note = EXCLUDED.note;
+                 ALTER TABLE import_marker OWNER TO angus;"
+              test "$(kubectl exec -n "$NAMESPACE" import-src-1 -c postgres -- \
+                psql -U postgres -d angus -tAc "SELECT note FROM import_marker WHERE id = 1")" = import-ok
+
+    - name: reject-invalid-import
+      try:
+        - script:
+            content: kubectl apply --dry-run=server -n "$NAMESPACE" -f 20-invalid-two-dbs.yaml
+            check:
+              ($error != null): true
+              (contains($stderr, 'spec.components[engine].parameters.bootstrap.initdb.import.databases')): true
+              (contains($stderr, 'single database')): true
+        - script:
+            content: kubectl apply --dry-run=server -n "$NAMESPACE" -f 21-invalid-missing-ext.yaml
+            check:
+              ($error != null): true
+              (contains($stderr, 'spec.components[engine].parameters.bootstrap.initdb.import.source.externalCluster')): true
+              (contains($stderr, 'not found')): true
+        - script:
+            content: kubectl apply --dry-run=server -n "$NAMESPACE" -f 22-invalid-no-conn.yaml
+            check:
+              ($error != null): true
+              (contains($stderr, 'connectionParameters')): true
+
+    - name: microservice-import
+      try:
+        - apply:
+            file: 10-import-microservice.yaml
+        - script:
+            timeout: 8m
+            content: |
+              set -eu
+              kubectl wait --for=create cluster/import-ms -n "$NAMESPACE" --timeout=60s
+              test "$(kubectl get cluster import-ms -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.initdb.import.type}')" = microservice
+              test "$(kubectl get cluster import-ms -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.initdb.import.databases[0]}')" = angus
+              test "$(kubectl get cluster import-ms -n "$NAMESPACE" -o jsonpath='{.spec.externalClusters[0].name}')" = import-src
+              kubectl wait --for=condition=Ready cluster/import-ms -n "$NAMESPACE" --timeout=420s
+              kubectl wait --for=condition=Ready instance/import-ms -n "$NAMESPACE" --timeout=120s
+      catch:
+        - script:
+            content: kubectl get instance/import-ms cluster/import-ms -n "$NAMESPACE" -o yaml
+        - script:
+            content: kubectl get pods,jobs -n "$NAMESPACE" -o wide
+        - script:
+            content: |
+              for p in $(kubectl get pods -n "$NAMESPACE" -l cnpg.io/cluster=import-ms -o name 2>/dev/null); do
+                kubectl logs -n "$NAMESPACE" "$p" --all-containers --tail=80 || true
+              done
+
+    - name: verify-microservice-data
+      try:
+        - script:
+            content: |
+              set -eu
+              # Microservice maps the source DB into the destination application DB.
+              got="$(kubectl exec -n "$NAMESPACE" import-ms-1 -c postgres -- \
+                psql -U postgres -d app -tAc "SELECT note FROM import_marker WHERE id = 1")"
+              echo "imported row: $got"
+              test "$got" = import-ok
+              # Source still has its data.
+              got="$(kubectl exec -n "$NAMESPACE" import-src-1 -c postgres -- \
+                psql -U postgres -d angus -tAc "SELECT note FROM import_marker WHERE id = 1")"
+              test "$got" = import-ok
+
+    - name: import-immutable-after-create
+      try:
+        - script:
+            timeout: 3m
+            content: |
+              set -eu
+              # Changing import after the Cluster exists must not stick: Sync
+              # rejects it (ValidateReferences). Admission may only warn.
+              kubectl patch instance/import-ms -n "$NAMESPACE" --type=json \
+                -p '[{"op":"replace","path":"/spec/components/engine/parameters/bootstrap/initdb/import/databases","value":["other"]}]'
+              saw=
+              for _ in $(seq 1 30); do
+                type="$(kubectl get cluster import-ms -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.initdb.import.databases[0]}')"
+                msg="$(kubectl get instance import-ms -n "$NAMESPACE" -o jsonpath='{.status.conditions[?(@.type=="Ready")].message}')"
+                echo "cluster.db=$type ready.msg=$msg"
+                if [ "$type" != angus ]; then
+                  echo "cluster import.databases changed unexpectedly"; exit 1
+                fi
+                case "$msg" in *immutable*) saw=1; break ;; esac
+                sleep 2
+              done
+              test "$(kubectl get cluster import-ms -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.initdb.import.databases[0]}')" = angus
+              test -n "$saw"
+              # Put the Instance Spec back so ValidateReferences can succeed again.
+              kubectl patch instance/import-ms -n "$NAMESPACE" --type=json \
+                -p '[{"op":"replace","path":"/spec/components/engine/parameters/bootstrap/initdb/import/databases","value":["angus"]}]'
+              kubectl wait --for=condition=Ready instance/import-ms -n "$NAMESPACE" --timeout=120s
+      catch:
+        - script:
+            content: kubectl get instance/import-ms cluster/import-ms -n "$NAMESPACE" -o yaml
+
+    - name: monolith-import
+      try:
+        - script:
+            timeout: 10m
+            content: |
+              set -eu
+              # Monolith role import reads pg_authid and needs a superuser on the source.
+              # enableSuperuserAccess is a CNPG Cluster field (not an Instance parameter).
+              kubectl patch cluster/import-src -n "$NAMESPACE" --type=merge \
+                -p '{"spec":{"enableSuperuserAccess":true}}'
+              for _ in $(seq 1 60); do
+                kubectl get secret import-src-superuser -n "$NAMESPACE" >/dev/null 2>&1 && break
+                sleep 2
+              done
+              kubectl get secret import-src-superuser -n "$NAMESPACE" >/dev/null
+              pw="$(kubectl get secret import-src-superuser -n "$NAMESPACE" -o jsonpath='{.data.password}' | base64 -d)"
+              kubectl delete secret import-src-superuser-pass -n "$NAMESPACE" --ignore-not-found
+              kubectl create secret generic import-src-superuser-pass -n "$NAMESPACE" \
+                --from-literal=password="$pw"
+              # 11-import-monolith.yaml already uses user postgres + this Secret.
+              kubectl apply -n "$NAMESPACE" -f 11-import-monolith.yaml
+
+              kubectl wait --for=create cluster/import-mono -n "$NAMESPACE" --timeout=60s
+              test "$(kubectl get cluster import-mono -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.initdb.import.type}')" = monolith
+              test "$(kubectl get cluster import-mono -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.initdb.import.roles[0]}')" = angus
+              test "$(kubectl get cluster import-mono -n "$NAMESPACE" -o jsonpath='{.spec.externalClusters[0].connectionParameters.user}')" = postgres
+              kubectl wait --for=condition=Ready cluster/import-mono -n "$NAMESPACE" --timeout=420s
+              kubectl wait --for=condition=Ready instance/import-mono -n "$NAMESPACE" --timeout=120s
+              # Monolith restores the DB under its original name.
+              got="$(kubectl exec -n "$NAMESPACE" import-mono-1 -c postgres -- \
+                psql -U postgres -d angus -tAc "SELECT note FROM import_marker WHERE id = 1")"
+              echo "monolith imported row: $got"
+              test "$got" = import-ok
+              test "$(kubectl exec -n "$NAMESPACE" import-mono-1 -c postgres -- \
+                psql -U postgres -d postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'angus'")" = 1
+      catch:
+        - script:
+            content: kubectl get instance/import-mono cluster/import-mono -n "$NAMESPACE" -o yaml
+        - script:
+            content: kubectl get pods,jobs -n "$NAMESPACE" -o wide
+        - script:
+            content: |
+              for p in $(kubectl get pods -n "$NAMESPACE" -l cnpg.io/cluster=import-mono -o name 2>/dev/null); do
+                kubectl logs -n "$NAMESPACE" "$p" --all-containers --tail=80 || true
+              done
+
+    - name: cleanup
+      try:
+        - script:
+            timeout: 5m
+            content: |
+              set -eu
+              kubectl delete instance/import-ms instance/import-mono instance/import-src -n "$NAMESPACE" --ignore-not-found --wait=true --timeout=180s
+              kubectl wait --for=delete cluster/import-ms cluster/import-mono cluster/import-src -n "$NAMESPACE" --timeout=120s || true

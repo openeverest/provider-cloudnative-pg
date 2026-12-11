@@ -66,6 +66,7 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 	errs = append(errs, invalid(engineParams.Child("postgresql", "synchronous"), cnpg.ValidateSynchronous(engine, &custom))...)
 	errs = append(errs, invalid(engineParams.Child("replicationSlots"), cnpg.ValidateReplicationSlots(&custom, engine.Version, instance.Spec.Version))...)
 	errs = append(errs, invalid(engineParams.Child("bootstrap", "volumeSnapshot"), cnpg.ValidateVolumeSnapshotBootstrap(&custom, instance.Spec.DataSource != nil))...)
+	errs = append(errs, cnpg.ValidateImportBootstrap(engineParams, &custom, instance.Spec.DataSource != nil)...)
 	errs = append(errs, invalid(enginePath.Child("schedulingPolicy"), cnpg.ValidateScheduling(engine.SchedulingPolicy, &custom))...)
 	_, hasProxy := instance.Spec.Components[common.ComponentProxy]
 	serviceErrs, serviceWarnings := validateService(instance.Name, engine.Service, &custom, hasProxy)
@@ -116,12 +117,13 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 // ValidateReferences checks the rules that read the cluster: the extension
 // images in the ClusterImageCatalog, and the live Cluster and Database for
 // writes admission didn't see, including a change of the HA replication slot
-// prefix CloudNativePG would refuse, and the bootstrap VolumeSnapshot: authorized
-// for this Instance, and unchanged once the Cluster exists, the certificate
-// Secrets CloudNativePG would otherwise get stuck on, and that the
-// certificates the Cluster uses don't change, and the Secret spec.userSecretRef
-// refers to, before the Cluster is created. At admission its errors are
-// warnings; before Sync they block it.
+// prefix CloudNativePG would refuse, the bootstrap VolumeSnapshot (authorized
+// for this Instance, and unchanged once the Cluster exists), bootstrap
+// initdb.import (unchanged once the Cluster exists), the certificate Secrets
+// CloudNativePG would otherwise get stuck on, and that the certificates the
+// Cluster uses don't change, and the Secret spec.userSecretRef refers to,
+// before the Cluster is created. At admission its errors are warnings; before
+// Sync they block it.
 func (p *Provider) ValidateReferences(c *controller.Context) (field.ErrorList, error) {
 	engine := c.Instance().Spec.Components[common.ComponentEngine]
 	custom, err := engineCustomSpec(engine)
@@ -132,6 +134,7 @@ func (p *Provider) ValidateReferences(c *controller.Context) (field.ErrorList, e
 	extensionsPath := engineParams.Child("extensions")
 	slotPrefixPath := engineParams.Child("replicationSlots", "highAvailability", "slotPrefix")
 	volumeSnapshotPath := engineParams.Child("bootstrap", "volumeSnapshot")
+	importPath := engineParams.Child("bootstrap", "initdb", "import")
 
 	var errs field.ErrorList
 	for _, check := range []struct {
@@ -146,6 +149,7 @@ func (p *Provider) ValidateReferences(c *controller.Context) (field.ErrorList, e
 		{extensionsPath, func() error { return cnpg.ValidateExtensionsAtCreation(c, &custom) }},
 		{slotPrefixPath, func() error { return cnpg.ValidateReplicationSlotsChange(c, &custom) }},
 		{volumeSnapshotPath, func() error { return cnpg.ValidateVolumeSnapshot(c, &custom) }},
+		{importPath, func() error { return cnpg.ValidateImportImmutable(c, &custom) }},
 	} {
 		err := check.run()
 		if err == nil {
