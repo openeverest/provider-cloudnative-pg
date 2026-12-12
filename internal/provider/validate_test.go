@@ -24,6 +24,16 @@ const (
 	instanceFixture  = "testdata/validate/instance.yaml"
 )
 
+func TestProviderDeclaresStop(t *testing.T) {
+	v := validationtest.New(t, New(), providerSpecPath)
+	in := validationtest.Load(t, instanceFixture)
+	in.Spec.Lifecycle = &corev1alpha1.InstanceLifecycleSpec{
+		RunPolicy: corev1alpha1.InstanceLifecycleRunPolicyStopped,
+	}
+
+	assert.Empty(t, v.Run(in, nil).Errors)
+}
+
 // engineParameters sets the engine component's parameters.
 func engineParameters(raw string) func(*corev1alpha1.Instance) {
 	return func(in *corev1alpha1.Instance) {
