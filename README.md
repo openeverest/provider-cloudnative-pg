@@ -296,6 +296,10 @@ tilt up -f dev/Tiltfile
 is not stamped with the OpenEverest the provider is built against — run `make generate` and
 commit the result.
 
+To release, run `make bump VERSION=X.Y.Z`, commit the result through a pull request, merge it,
+then tag `vX.Y.Z` on that commit; a pre-release needs its own bump commit. The release workflow
+fails before building anything unless the tag matches the committed `appVersion`.
+
 The provider contract (`Validate` / `Sync` / `Status` / `Cleanup`), RBAC markers, watches,
 code generation, and the backup/restore interfaces are documented once for all providers in
 [PROVIDER_DEVELOPMENT.md](https://github.com/openeverest/provider-sdk/blob/main/PROVIDER_DEVELOPMENT.md).

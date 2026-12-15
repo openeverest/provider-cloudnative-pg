@@ -4,6 +4,10 @@
 #   - Tag vX.Y.Z          -> provider-cloudnative-pg:X.Y.Z and :latest, chart X.Y.Z, GitHub release
 #   - Tag vX.Y.Z-<suffix> -> provider-cloudnative-pg-dev:X.Y.Z-<suffix>, chart, GitHub pre-release
 #
+# To release, run `make bump VERSION=X.Y.Z`, commit the result through a pull
+# request, merge it, then tag vX.Y.Z on that commit. A pre-release needs its
+# own bump commit: the tag must match the committed appVersion.
+#
 # The chart and the GitHub release are published only once the image exists.
 name: Provider CloudNativePG Release
 on:
@@ -24,7 +28,7 @@ jobs:
   authorize:
     name: Authorize
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
@@ -57,6 +61,23 @@ jobs:
           # OCI/Docker repository names must be lowercase
           owner_lc="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
           echo "image_prefix=ghcr.io/${owner_lc}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v4
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+
+      # The image embeds the BackupClasses generate stamped with the release,
+      # and the chart is packaged from the same commit, so the tag must point
+      # at a commit stamped with it: commit `make bump VERSION=X.Y.Z`, then
+      # tag vX.Y.Z. Checked once, before any image is built.
+      - name: Verify the tagged commit is stamped for this release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: go tool provider-sdk verify --release --version "$VERSION" --chart-dir charts/provider-cloudnative-pg
 
   build:
     name: Build (${{ matrix.arch }})
@@ -92,32 +113,6 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v4
-
-      - name: Install yq
-        run: |
-          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.6/yq_linux_${{ matrix.arch }}
-          sudo chmod +x /usr/local/bin/yq
-
-      - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
-        with:
-          go-version-file: go.mod
-
-      # The image embeds definition/backupclasses, so stamp it with the release
-      # version here too, as prepare-chart does for the chart.
-      - name: Stamp the release version into the embedded BackupClasses
-        run: |
-          yq eval -i '.appVersion = strenv(VERSION)' charts/provider-cloudnative-pg/Chart.yaml
-          go tool provider-sdk generate
-          file=definition/backupclasses/zz_generated.backupclasses.yaml
-          if ! grep -q 'openeverest.io/provider-version:' "$file"; then
-            echo "::error::$file has no openeverest.io/provider-version"
-            exit 1
-          fi
-          if grep 'openeverest.io/provider-version:' "$file" | grep -vq "provider-version: ${VERSION}\$"; then
-            echo "::error::$file does not carry provider-version $VERSION"
-            exit 1
-          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
@@ -238,6 +233,15 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # A release tells users the oldest OpenEverest it works with, so it must
+      # be built against an OpenEverest they can install: this fails on a chart
+      # stamped for an unreleased OpenEverest, or a go.mod that replaces
+      # OpenEverest or takes it from a local directory. It also fails unless
+      # the tagged commit is stamped with this release (`make bump`), which
+      # the authorize job already checked before building the image from it.
+      - name: Verify the chart is stamped for this release and a released OpenEverest
+        run: go tool provider-sdk verify --release --version "$VERSION" --chart-dir charts/provider-cloudnative-pg
+
       - name: Prepare RC chart
         if: env.IS_RC == 'true'
         run: |
@@ -249,26 +253,6 @@ jobs:
         run: |
           cd charts/provider-cloudnative-pg
           VERSION=${{ env.VERSION }} IMAGE_PREFIX=${{ env.IMAGE_PREFIX }} make release
-
-      - name: Check the generated files carry the release version
-        run: |
-          cd charts/provider-cloudnative-pg
-          got="$(yq '.spec.release.version' generated/provider-spec.yaml)"
-          if [[ "$got" != "$VERSION" ]]; then
-            echo "::error::generated/provider-spec.yaml has release version $got, expected $VERSION"
-            exit 1
-          fi
-          if grep -rh 'openeverest.io/provider-version:' generated/backupclasses | grep -vq "provider-version: ${VERSION}\$"; then
-            echo "::error::generated/backupclasses do not carry provider-version $VERSION"
-            exit 1
-          fi
-
-      # A release tells users the oldest OpenEverest it works with, so it must
-      # be built against an OpenEverest they can install: this fails on a chart
-      # stamped for an unreleased OpenEverest, or a go.mod that replaces
-      # OpenEverest or takes it from a local directory.
-      - name: Verify the chart is stamped for a released OpenEverest
-        run: go tool provider-sdk verify --release --chart-dir charts/provider-cloudnative-pg
 
       # chart-releaser's cr upload is incompatible with GitHub immutable releases:
       # it publishes an empty release, then fails uploading assets (422).

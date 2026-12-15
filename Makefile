@@ -131,6 +131,17 @@ verify: ## Verify that generated files are up-to-date and the chart is stamped w
 	fi
 	go tool provider-sdk verify --chart-dir $(CHART_DIR)
 
+##@ Release
+
+.PHONY: bump
+bump: yq ## Set the provider release to VERSION in Chart.yaml and values.yaml and regenerate; commit the result, then tag vVERSION.
+	@if [ -z "$(VERSION)" ]; then echo "Usage: make bump VERSION=X.Y.Z"; exit 1; fi
+	$(YQ) -i '.version = "$(VERSION)" | .appVersion = "$(VERSION)"' $(CHART_DIR)/Chart.yaml
+	@# sed, not yq, which would strip the blank lines of values.yaml.
+	sed -i -E '/^image:/,/^[^ #]/ s/^(  tag: ).*/\1"$(VERSION)"/' $(CHART_DIR)/values.yaml
+	@grep -q '^  tag: "$(VERSION)"$$' $(CHART_DIR)/values.yaml || { echo "ERROR: could not set image.tag in $(CHART_DIR)/values.yaml"; exit 1; }
+	@$(MAKE) generate
+
 ##@ Build
 
 .PHONY: build
