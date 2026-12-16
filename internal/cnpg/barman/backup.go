@@ -1,6 +1,7 @@
 package barman
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -67,10 +68,19 @@ func SyncBackupInfrastructure(c *controller.Context) ([]cnpgv1.PluginConfigurati
 			c.RejectBackupStorage(s.Name(), err)
 			continue
 		}
-		if regionSecret != nil {
-			regionSecret.Labels[StorageLabel] = s.Name()
-			if err := c.Apply(regionSecret); err != nil {
-				return nil, fmt.Errorf("apply region Secret %q: %w", regionSecret.Name, err)
+		pathStyle := objStore.Spec.Configuration.S3AddressingStyle == barmanapi.S3AddressingStylePath
+		// Create the Secret before publishing a reference. If a working store
+		// already uses it, keep its region until the new field is accepted.
+		deferRegionUpdate := false
+		if pathStyle && regionSecret != nil {
+			deferRegionUpdate, err = regionUpdateInUse(c, objStore.Name, regionSecret)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if regionSecret != nil && !deferRegionUpdate {
+			if err := applyRegionSecret(c, regionSecret, s.Name()); err != nil {
+				return nil, err
 			}
 		}
 		objStore.Labels[StorageLabel] = s.Name()
@@ -79,7 +89,17 @@ func SyncBackupInfrastructure(c *controller.Context) ([]cnpgv1.PluginConfigurati
 			if bce := ObjectStoreCRDMissing(err); bce != nil {
 				return nil, bce
 			}
+			if pathStyle && objectStoreFieldUnsupported(err) {
+				c.RejectBackupStorage(s.Name(), fmt.Errorf(
+					"forcePathStyle requires the ObjectStore CRD from plugin-barman-cloud v0.16.0 or later: %w", err))
+				continue
+			}
 			return nil, fmt.Errorf("apply ObjectStore %q: %w", objStore.Name, err)
+		}
+		if deferRegionUpdate {
+			if err := applyRegionSecret(c, regionSecret, s.Name()); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := deleteStaleObjectStores(c, keep); err != nil {
@@ -143,6 +163,61 @@ func RenderedObjectStores(c *controller.Context) (map[string]string, error) {
 		}
 	}
 	return out, nil
+}
+
+func applyRegionSecret(c *controller.Context, secret *corev1.Secret, storageName string) error {
+	secret.Labels[StorageLabel] = storageName
+	if err := c.Apply(secret); err != nil {
+		return fmt.Errorf("apply region Secret %q: %w", secret.Name, err)
+	}
+	return nil
+}
+
+// regionUpdateInUse reports whether applying desired would change the region
+// of the ObjectStore we must keep if its replacement is rejected.
+func regionUpdateInUse(c *controller.Context, storeName string, desired *corev1.Secret) (bool, error) {
+	current := &corev1.Secret{}
+	if err := c.Get(current, desired.Name); err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("get region Secret %q: %w", desired.Name, err)
+	}
+	region := current.Data[RegionSecretKey]
+	if len(region) == 0 || bytes.Equal(region, desired.Data[RegionSecretKey]) {
+		return false, nil
+	}
+	existing := &barmancloudv1.ObjectStore{}
+	if err := c.Get(existing, storeName); err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
+		if bce := ObjectStoreCRDMissing(err); bce != nil {
+			return false, bce
+		}
+		return false, fmt.Errorf("get ObjectStore %q: %w", storeName, err)
+	}
+	aws := existing.Spec.Configuration.AWS
+	return aws != nil && aws.RegionReference != nil &&
+		aws.RegionReference.Name == desired.Name && aws.RegionReference.Key == RegionSecretKey, nil
+}
+
+// Kubernetes can report an unknown field as a 500 with no status reason.
+// Match only the single schema error, never timeout or multi-field failures.
+func objectStoreFieldUnsupported(err error) bool {
+	status := apiStatus(err)
+	if status == nil {
+		return false
+	}
+	if !apierrors.IsInternalError(err) && !apierrors.IsBadRequest(err) && !apierrors.IsInvalid(err) {
+		return false
+	}
+	const unsupported = ".spec.configuration.s3AddressingStyle: field not declared in schema"
+	msg := status.Status().Message
+	if patch, ok := strings.CutPrefix(msg, "failed to create typed patch object ("); ok {
+		_, msg, _ = strings.Cut(patch, "): ")
+	}
+	return msg == unsupported
 }
 
 // deleteStaleObjectStores deletes the archive ObjectStores of the Instance
