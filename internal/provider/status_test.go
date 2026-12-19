@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
@@ -240,6 +239,9 @@ func TestObserveCluster(t *testing.T) {
 func TestObserveClusterDivergence(t *testing.T) {
 	t.Parallel()
 
+	const rebuild = "Timeline divergence affects pg-2. Rebuild the affected replicas from the current primary."
+	const blocked = "No instance can be promoted. Timeline divergence affects pg-2, pg-3. Manual intervention is required."
+
 	diverged := func(pg *cnpgv1.Cluster) {
 		pg.Status.ReadyInstances = 1
 		pg.Status.InstancesStatus = map[cnpgv1.PodStatus][]string{
@@ -258,9 +260,8 @@ func TestObserveClusterDivergence(t *testing.T) {
 		got := observeCluster(pg, "")
 
 		assert.Equal(t, controller.Available, got.Available)
-		assert.Contains(t, got.Message, "pg-2")
-		assert.Contains(t, strings.ToLower(got.Message), "diverg")
-		assert.Contains(t, strings.ToLower(got.Message), "rebuild")
+		assert.Equal(t, rebuild, got.Message)
+		assert.Equal(t, []controller.Problem{{Reason: "ReplicaDiverged", Message: rebuild}}, got.Problems)
 	})
 
 	t.Run("unrecoverable phase keeps the original reason", func(t *testing.T) {
@@ -277,6 +278,7 @@ func TestObserveClusterDivergence(t *testing.T) {
 		got := observeCluster(pg, "Restoring the backup of the data source")
 
 		assert.Equal(t, "Restoring the backup of the data source", got.Message)
+		assert.Empty(t, got.Problems)
 	})
 
 	t.Run("image rollout still reports the diverged replica", func(t *testing.T) {
@@ -285,8 +287,8 @@ func TestObserveClusterDivergence(t *testing.T) {
 		pg.Status.PGDataImageInfo.Image = imageOld
 		got := observeCluster(pg, "")
 
-		assert.Contains(t, got.Message, "pg-2")
-		assert.Contains(t, strings.ToLower(got.Message), "rebuild")
+		assert.Equal(t, rebuild, got.Message)
+		assert.Equal(t, []controller.Problem{{Reason: "ReplicaDiverged", Message: rebuild}}, got.Problems)
 		require.Len(t, got.Operations, 1)
 		assert.Equal(t, reasonRollingOutImage, got.Operations[0].Reason)
 	})
@@ -309,9 +311,8 @@ func TestObserveClusterDivergence(t *testing.T) {
 		got := observeCluster(pg, "")
 
 		assert.Equal(t, controller.Unavailable, got.Available)
-		assert.Contains(t, got.Message, "pg-2, pg-3")
-		assert.Contains(t, strings.ToLower(got.Message), "promot")
-		assert.Contains(t, strings.ToLower(got.Message), "manual intervention")
+		assert.Equal(t, blocked, got.Message)
+		assert.Equal(t, []controller.Problem{{Reason: "NoPromotableInstance", Message: blocked}}, got.Problems)
 	})
 }
 
