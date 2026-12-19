@@ -49,7 +49,8 @@ manages pods directly — all lifecycle work is delegated to the operator.
 |---|---|---|---|
 | `0.2.x` | `2.0.0-dev.2` | `1.29.x` | `1.30` – `1.34` |
 | `0.4.x` | `2.0.0-alpha.1` | `1.30.x` | `1.34` – `1.36` |
-| `main` | `2.0.0-alpha.1` (Instance status as conditions, openeverest/openeverest#3652) | `1.31.x` | `1.35` – `1.37` |
+| `0.5.x` | `2.0.0-alpha.2` | `1.31.x` | `1.35` – `1.37` |
+| `main` | `2.0.0-alpha.2` | `1.31.x` | `1.35` – `1.37` |
 
 Each chart also names the OpenEverest it is built for, in the `openeverest.io/contract-version`
 annotation of its `Chart.yaml`, which `make generate` writes. A Helm install on an OpenEverest
@@ -98,7 +99,7 @@ The provider chart is published as an OCI artifact:
 ```bash
 helm install provider-cloudnative-pg \
   oci://ghcr.io/openeverest/charts/provider-cloudnative-pg \
-  --version 0.4.0 \
+  --version 0.5.0 \
   --namespace everest-system
 ```
 
@@ -150,7 +151,7 @@ Upgrade and uninstall:
 
 ```bash
 helm upgrade provider-cloudnative-pg \
-  oci://ghcr.io/openeverest/charts/provider-cloudnative-pg --version 0.4.0
+  oci://ghcr.io/openeverest/charts/provider-cloudnative-pg --version 0.5.0
 helm uninstall provider-cloudnative-pg --namespace everest-system
 ```
 
