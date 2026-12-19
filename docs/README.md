@@ -1299,7 +1299,7 @@ Quick start commands: [Development](../README.md#development).
 | `internal/cnpg/` | CloudNativePG helpers — TimescaleDB, roles; `barman/` for backup, restore, and schedules |
 | `internal/common/` | Component name constants |
 | `definition/` | Provider identity, component types, versions, topologies, backup classes |
-| `charts/provider-cloudnative-pg/` | Helm chart (`generated/` is produced by `make generate`) |
+| `charts/provider-cloudnative-pg/` | Helm chart (`generated/`, the `Chart.yaml` stamp, `templates/_openeverest_contract.tpl` and `templates/openeverest-compat-check.yaml` are produced by `make generate`) |
 | `config/rbac/role.yaml` | Generated `ClusterRole` — do not edit |
 | `docs/README.md` | This documentation (detailed guides) |
 | `docs/reference.md` | Generated parameter reference — do not edit; document fields with doc comments in `definition/` |
@@ -1337,10 +1337,11 @@ Quick start commands: [Development](../README.md#development).
   StorageClass expands volumes (e.g. a CSI driver with a resizer).
 - **E2E cluster tests** — chainsaw suites under [test/e2e-cluster/](../test/e2e-cluster/) that run
   user journeys on the full platform: OpenEverest core (server, controller and CRDs) installed by
-  `make install-openeverest`, plus this provider. Until the next core release that is core `main`:
-  the [openeverest/helm-charts](https://github.com/openeverest/helm-charts) chart at
-  `OPENEVEREST_CHARTS_REF`, the image core's CI publishes from `main`, and the CRDs of the core
-  pinned in `go.mod`; `OPENEVEREST_CHARTS_REF=` installs the release instead.
+  `make install-openeverest`, plus this provider. That is the core release `go.mod` requires.
+  While `go.mod` requires a commit of core `main`, set `OPENEVEREST_CHARTS_REF=main` to run core
+  `main` instead: the [openeverest/helm-charts](https://github.com/openeverest/helm-charts) chart
+  at that ref, the image core's CI publishes from `main`, and the CRDs of the core commit `go.mod`
+  requires.
   `backup` (`make test-e2e-cluster-backup`) takes a scheduled and an on-demand backup, checks the
   Instance's ObjectStore and its path in the bucket, and deletes a Backup with its data. It needs
   core, which accepts the BackupClass and the BackupStorage.
@@ -1378,6 +1379,7 @@ kubectl logs -n everest-system deploy/provider-cloudnative-pg -f
 | `Instance` stuck in `Creating` | `kubectl describe instance <name>` conditions, then the provider logs |
 | No `Provider` resource in the cluster | Is the chart installed? Check the provider deployment logs |
 | `Instance` ignored entirely | `spec.providerRef.name` must be `provider-cloudnative-pg` |
+| New provider pod running but never `Ready` | It waits until the installed OpenEverest supports this build: the Warning Event in `kubectl describe provider provider-cloudnative-pg` says why |
 | `Cluster` created but not reconciled | Confirm CloudNativePG is running ([Troubleshooting](https://cloudnative-pg.io/docs/current/troubleshooting/)); for Barman, confirm [cert-manager](https://cert-manager.io/docs/) is installed |
 | `Cluster` created but no pods | Inspect the CloudNativePG `Cluster` status — the failure is upstream in the operator ([Failure modes](https://cloudnative-pg.io/docs/current/failure_modes/)) |
 | `BackupConfigured=False` / reason `BarmanPluginMissing` | Install cert-manager, then install/upgrade with `plugin-barman-cloud.enabled=true` (the chart default) |
