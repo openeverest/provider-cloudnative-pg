@@ -1337,10 +1337,11 @@ Quick start commands: [Development](../README.md#development).
   StorageClass expands volumes (e.g. a CSI driver with a resizer).
 - **E2E cluster tests** — chainsaw suites under [test/e2e-cluster/](../test/e2e-cluster/) that run
   user journeys on the full platform: OpenEverest core (server, controller and CRDs) installed by
-  `make install-openeverest`, plus this provider. Until the next core release that is core `main`:
-  the [openeverest/helm-charts](https://github.com/openeverest/helm-charts) chart at
-  `OPENEVEREST_CHARTS_REF`, the image core's CI publishes from `main`, and the CRDs of the core
-  pinned in `go.mod`; `OPENEVEREST_CHARTS_REF=` installs the release instead.
+  `make install-openeverest`, plus this provider. That is the core release `go.mod` requires.
+  While `go.mod` requires a commit of core `main`, set `OPENEVEREST_CHARTS_REF=main` to run core
+  `main` instead: the [openeverest/helm-charts](https://github.com/openeverest/helm-charts) chart
+  at that ref, the image core's CI publishes from `main`, and the CRDs of the core commit `go.mod`
+  requires.
   `backup` (`make test-e2e-cluster-backup`) takes a scheduled and an on-demand backup, checks the
   Instance's ObjectStore and its path in the bucket, and deletes a Backup with its data. It needs
   core, which accepts the BackupClass and the BackupStorage.

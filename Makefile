@@ -32,18 +32,20 @@ CNPG_HELM_REPO ?= https://cloudnative-pg.github.io/charts
 # Namespace for standalone operator/plugin install (`make install-cloudnative-pg`).
 HELM_NAMESPACE ?= default
 
-# Released OpenEverest core used by the e2e tests; follows the API version pinned in go.mod.
-# While go.mod pins an unreleased commit (a pseudo-version, which has no chart),
-# the latest release is installed instead, with its own CRDs.
+# OpenEverest core used by the e2e tests: the release go.mod requires, an
+# exact version (a range would pick 2.0.0-dev.4, which SemVer ranks above
+# 2.0.0-alpha.2).
 OPENEVEREST_HELM_REPO ?= https://openeverest.github.io/helm-charts/
 OPENEVEREST_GO_VERSION := $(shell go list -m -f '{{.Version}}' github.com/openeverest/openeverest/v2 2>/dev/null | sed 's/^v//')
-OPENEVEREST_LATEST_RELEASE ?= 2.0.0-dev.4
-OPENEVEREST_CHART_VERSION ?= $(if $(shell echo '$(OPENEVEREST_GO_VERSION)' | grep -E '[0-9]{14}-[0-9a-f]{12}$$'),$(OPENEVEREST_LATEST_RELEASE),$(OPENEVEREST_GO_VERSION))
-# Until the next core release, run core main instead of the released chart:
-# the openeverest/helm-charts chart at this ref (a branch or tag) and the image
-# core's CI publishes from main (amd64 only). Empty installs the released
-# OPENEVEREST_CHART_VERSION.
-OPENEVEREST_CHARTS_REF ?= main
+# Set while go.mod requires a commit of core main (a pseudo-version).
+OPENEVEREST_GO_PSEUDO := $(shell echo '$(OPENEVEREST_GO_VERSION)' | grep -E '[0-9]{14}-[0-9a-f]{12}$$')
+OPENEVEREST_CHART_VERSION ?= $(OPENEVEREST_GO_VERSION)
+# While go.mod requires a commit of core main, which has no chart and whose
+# contract no release serves, run core main instead of the released chart:
+# set this to the openeverest/helm-charts ref (a branch or tag) to install,
+# e.g. main, with the image core's CI publishes from main (amd64 only). Empty
+# installs the released OPENEVEREST_CHART_VERSION.
+OPENEVEREST_CHARTS_REF ?=
 OPENEVEREST_CHARTS_DIR ?= $(LOCALBIN)/helm-charts
 OPENEVEREST_MAIN_IMAGE ?= ghcr.io/openeverest/openeverest-dev:0.0.0
 EVEREST_NAMESPACE ?= everest-system
@@ -271,7 +273,7 @@ deploy-provider-ci: helm-deps ## Deploy the provider via Helm for CI (IMG must a
 		--wait --timeout 5m
 
 .PHONY: install-openeverest
-install-openeverest: ## Install OpenEverest core (CRDs, server, controller, UI): core main while OPENEVEREST_CHARTS_REF is set, else the release matching go.mod.
+install-openeverest: ## Install OpenEverest core (CRDs, server, controller, UI): the release go.mod requires, or core main while OPENEVEREST_CHARTS_REF is set.
 ifneq ($(OPENEVEREST_CHARTS_REF),)
 	rm -rf $(OPENEVEREST_CHARTS_DIR)
 	git clone --quiet --depth 1 --branch $(OPENEVEREST_CHARTS_REF) https://github.com/openeverest/helm-charts $(OPENEVEREST_CHARTS_DIR)
@@ -287,9 +289,15 @@ ifneq ($(OPENEVEREST_CHARTS_REF),)
 	  --set server.image.tag=$(lastword $(subst :, ,$(OPENEVEREST_MAIN_IMAGE))) \
 	  --set server.image.pullPolicy=Always \
 	  --wait --timeout 10m
-	@# The CRDs of the core pinned in go.mod, which may be ahead of the chart's.
+ifneq ($(OPENEVEREST_GO_PSEUDO),)
+	@# The CRDs of the core commit go.mod requires, which may be ahead of the chart's.
 	$(MAKE) install-openeverest-crds
+endif
 else
+ifneq ($(OPENEVEREST_GO_PSEUDO),)
+	@echo "go.mod requires a commit of core main ($(OPENEVEREST_GO_VERSION)), which no released chart serves: set OPENEVEREST_CHARTS_REF=main." >&2
+	@exit 1
+endif
 	helm repo add openeverest $(OPENEVEREST_HELM_REPO) >/dev/null 2>&1 || true
 	helm repo update openeverest
 	helm upgrade --install everest-core openeverest/openeverest \
