@@ -1,6 +1,7 @@
 package barman
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -18,6 +19,7 @@ import (
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 	"github.com/openeverest/provider-cloudnative-pg/definition/backupclasses"
 	cnpgbarmanplugin "github.com/openeverest/provider-cloudnative-pg/definition/backupclasses/cnpg-barman-plugin"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -34,7 +36,10 @@ import (
 func SyncBackupInfrastructure(c *controller.Context) ([]cnpgv1.PluginConfiguration, error) {
 	backupCfg := c.Instance().Spec.Backup
 	if backupCfg == nil || !backupCfg.Enabled || len(backupCfg.Storages) == 0 {
-		return nil, deleteStaleObjectStores(c, nil)
+		if err := deleteStaleObjectStores(c, nil); err != nil {
+			return nil, err
+		}
+		return nil, deleteStaleRegionSecrets(c, nil)
 	}
 
 	if err := EnsureObjectStoreAvailable(c); err != nil {
@@ -55,7 +60,7 @@ func SyncBackupInfrastructure(c *controller.Context) ([]cnpgv1.PluginConfigurati
 		if err != nil {
 			return nil, &controller.BackupConfigError{Reason: "InvalidBackupRetention", Message: err.Error()}
 		}
-		objStore, err := BuildObjectStore(c, ObjectStoreName(c.Name(), s.Name()), s.Storage, s.Path)
+		objStore, regionSecret, err := BuildObjectStore(c, ObjectStoreName(c.Name(), s.Name()), s.Storage, s.Path)
 		if err != nil {
 			if apiErr := apiStatus(err); apiErr != nil {
 				return nil, fmt.Errorf("render BackupStorage %q: %w", s.Name(), err)
@@ -63,16 +68,44 @@ func SyncBackupInfrastructure(c *controller.Context) ([]cnpgv1.PluginConfigurati
 			c.RejectBackupStorage(s.Name(), err)
 			continue
 		}
+		pathStyle := objStore.Spec.Configuration.S3AddressingStyle == barmanapi.S3AddressingStylePath
+		// Create the Secret before publishing a reference. If a working store
+		// already uses it, keep its region until the new field is accepted.
+		deferRegionUpdate := false
+		if pathStyle && regionSecret != nil {
+			deferRegionUpdate, err = regionUpdateInUse(c, objStore.Name, regionSecret)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if regionSecret != nil && !deferRegionUpdate {
+			if err := applyRegionSecret(c, regionSecret, s.Name()); err != nil {
+				return nil, err
+			}
+		}
 		objStore.Labels[StorageLabel] = s.Name()
 		objStore.Spec.RetentionPolicy = retention
 		if err := c.Apply(objStore); err != nil {
 			if bce := ObjectStoreCRDMissing(err); bce != nil {
 				return nil, bce
 			}
+			if pathStyle && objectStoreFieldUnsupported(err) {
+				c.RejectBackupStorage(s.Name(), fmt.Errorf(
+					"forcePathStyle requires the ObjectStore CRD from plugin-barman-cloud v0.16.0 or later: %w", err))
+				continue
+			}
 			return nil, fmt.Errorf("apply ObjectStore %q: %w", objStore.Name, err)
+		}
+		if deferRegionUpdate {
+			if err := applyRegionSecret(c, regionSecret, s.Name()); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := deleteStaleObjectStores(c, keep); err != nil {
+		return nil, err
+	}
+	if err := deleteStaleRegionSecrets(c, keep); err != nil {
 		return nil, err
 	}
 
@@ -132,6 +165,61 @@ func RenderedObjectStores(c *controller.Context) (map[string]string, error) {
 	return out, nil
 }
 
+func applyRegionSecret(c *controller.Context, secret *corev1.Secret, storageName string) error {
+	secret.Labels[StorageLabel] = storageName
+	if err := c.Apply(secret); err != nil {
+		return fmt.Errorf("apply region Secret %q: %w", secret.Name, err)
+	}
+	return nil
+}
+
+// regionUpdateInUse reports whether applying desired would change the region
+// of the ObjectStore we must keep if its replacement is rejected.
+func regionUpdateInUse(c *controller.Context, storeName string, desired *corev1.Secret) (bool, error) {
+	current := &corev1.Secret{}
+	if err := c.Get(current, desired.Name); err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("get region Secret %q: %w", desired.Name, err)
+	}
+	region := current.Data[RegionSecretKey]
+	if len(region) == 0 || bytes.Equal(region, desired.Data[RegionSecretKey]) {
+		return false, nil
+	}
+	existing := &barmancloudv1.ObjectStore{}
+	if err := c.Get(existing, storeName); err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
+		if bce := ObjectStoreCRDMissing(err); bce != nil {
+			return false, bce
+		}
+		return false, fmt.Errorf("get ObjectStore %q: %w", storeName, err)
+	}
+	aws := existing.Spec.Configuration.AWS
+	return aws != nil && aws.RegionReference != nil &&
+		aws.RegionReference.Name == desired.Name && aws.RegionReference.Key == RegionSecretKey, nil
+}
+
+// Kubernetes can report an unknown field as a 500 with no status reason.
+// Match only the single schema error, never timeout or multi-field failures.
+func objectStoreFieldUnsupported(err error) bool {
+	status := apiStatus(err)
+	if status == nil {
+		return false
+	}
+	if !apierrors.IsInternalError(err) && !apierrors.IsBadRequest(err) && !apierrors.IsInvalid(err) {
+		return false
+	}
+	const unsupported = ".spec.configuration.s3AddressingStyle: field not declared in schema"
+	msg := status.Status().Message
+	if patch, ok := strings.CutPrefix(msg, "failed to create typed patch object ("); ok {
+		_, msg, _ = strings.Cut(patch, "): ")
+	}
+	return msg == unsupported
+}
+
 // deleteStaleObjectStores deletes the archive ObjectStores of the Instance
 // whose storage is no longer in spec.backup.storages.
 func deleteStaleObjectStores(c *controller.Context, keep map[string]bool) error {
@@ -155,6 +243,32 @@ func deleteStaleObjectStores(c *controller.Context, keep map[string]bool) error 
 	return nil
 }
 
+// deleteStaleRegionSecrets deletes the provider-owned region Secrets of the
+// Instance whose storage is no longer in spec.backup.storages.
+func deleteStaleRegionSecrets(c *controller.Context, keep map[string]bool) error {
+	secrets := &corev1.SecretList{}
+	if err := c.List(secrets); err != nil {
+		return fmt.Errorf("list Secrets: %w", err)
+	}
+	for i := range secrets.Items {
+		secret := &secrets.Items[i]
+		storage, ok := secret.Labels[StorageLabel]
+		if !ok || keep[storage] || !metav1.IsControlledBy(secret, c.Instance()) {
+			continue
+		}
+		if err := c.Delete(secret); err != nil && !apierrors.IsNotFound(err) {
+			return fmt.Errorf("delete region Secret %q: %w", secret.Name, err)
+		}
+	}
+	return nil
+}
+
+// RegionSecretName returns the name of the provider-owned Secret holding the
+// S3 region for the ObjectStore named objectStoreName.
+func RegionSecretName(objectStoreName string) string {
+	return objectStoreName + "-region"
+}
+
 // ObjectStoreName returns the name of the ObjectStore the Instance uses for
 // role, a BackupStorage name or RestoreSourceRole. The hash keeps names of
 // different Instances and roles apart, and long names within a label value.
@@ -170,17 +284,32 @@ func ObjectStoreName(instance, role string) string {
 }
 
 // BuildObjectStore renders an s3 BackupStorage as an ObjectStore named name
-// whose WALs and base backups go under location in the storage's bucket.
+// whose WALs and base backups go under location in the storage's bucket,
+// together with the provider-owned region Secret when the storage sets a region.
 func BuildObjectStore(
 	c *controller.Context,
 	name string,
 	bs *backupv1alpha1.BackupStorage,
 	location string,
-) (*barmancloudv1.ObjectStore, error) {
-	config, err := ObjectStoreConfiguration(c, bs, DestinationPath(bs, location))
+) (*barmancloudv1.ObjectStore, *corev1.Secret, error) {
+	config, s3, err := objectStoreConfiguration(c, bs, DestinationPath(bs, location))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	var regionSecret *corev1.Secret
+	if s3.Region != "" {
+		regionSecret = &corev1.Secret{
+			ObjectMeta: c.ObjectMeta(RegionSecretName(name)),
+			Data: map[string][]byte{
+				RegionSecretKey: []byte(s3.Region),
+			},
+		}
+		config.AWS.RegionReference = &machineryapi.SecretKeySelector{
+			LocalObjectReference: machineryapi.LocalObjectReference{Name: regionSecret.Name},
+			Key:                  RegionSecretKey,
+		}
+	}
+
 	config.Wal = &barmanapi.WalBackupConfiguration{
 		Compression: barmanapi.CompressionTypeGzip,
 	}
@@ -189,7 +318,7 @@ func BuildObjectStore(
 		Spec: barmancloudv1.ObjectStoreSpec{
 			Configuration: config,
 		},
-	}, nil
+	}, regionSecret, nil
 }
 
 // DestinationPath is the Barman destination path for location in bs's
@@ -208,23 +337,36 @@ func DestinationPath(bs *backupv1alpha1.BackupStorage, location string) string {
 
 // ObjectStoreConfiguration renders the connection to an s3 BackupStorage
 // writing to destination. Barman reads the AWS_ACCESS_KEY_ID and
-// AWS_SECRET_ACCESS_KEY of the storage's credentials Secret.
+// AWS_SECRET_ACCESS_KEY of the storage's credentials Secret. RegionReference
+// stays nil so callers without an ObjectStore (backup deletion Jobs) read the
+// plain region from the BackupStorage instead of a provider-owned Secret.
 func ObjectStoreConfiguration(
 	c *controller.Context,
 	bs *backupv1alpha1.BackupStorage,
 	destination string,
 ) (barmanapi.BarmanObjectStoreConfiguration, error) {
+	config, _, err := objectStoreConfiguration(c, bs, destination)
+	return config, err
+}
+
+// objectStoreConfiguration builds the BarmanObjectStoreConfiguration and
+// returns the decoded s3 parameters.
+func objectStoreConfiguration(
+	c *controller.Context,
+	bs *backupv1alpha1.BackupStorage,
+	destination string,
+) (barmanapi.BarmanObjectStoreConfiguration, s3class.Parameters, error) {
 	s3, _, err := c.BackupStorageS3(bs)
 	if err != nil {
-		return barmanapi.BarmanObjectStoreConfiguration{}, err
+		return barmanapi.BarmanObjectStoreConfiguration{}, s3class.Parameters{}, err
 	}
 	if s3.EffectiveImplementation() == s3class.ImplementationGCS {
-		return barmanapi.BarmanObjectStoreConfiguration{}, fmt.Errorf(
+		return barmanapi.BarmanObjectStoreConfiguration{}, s3class.Parameters{}, fmt.Errorf(
 			"barman cloud cannot use GCS through its S3 client: %w", controller.ErrImplementationUnsupported)
 	}
 	tls, err := c.BackupStorageTLS(bs, backupclasses.TLSSupport(BackupClassName, s3class.ClassName))
 	if err != nil {
-		return barmanapi.BarmanObjectStoreConfiguration{}, err
+		return barmanapi.BarmanObjectStoreConfiguration{}, s3class.Parameters{}, err
 	}
 	secretName := bs.Spec.Authentication.CredentialsSecretRef.Name
 
@@ -244,13 +386,16 @@ func ObjectStoreConfiguration(
 			},
 		},
 	}
+	if s3.ForcePathStyle {
+		config.S3AddressingStyle = barmanapi.S3AddressingStylePath
+	}
 	if ref := tls.CASecretKeyRef; ref != nil {
 		config.EndpointCA = &machineryapi.SecretKeySelector{
 			LocalObjectReference: machineryapi.LocalObjectReference{Name: ref.Name},
 			Key:                  ref.Key,
 		}
 	}
-	return config, nil
+	return config, s3, nil
 }
 
 // apiStatus returns err as an API error, nil when it is not one: a failure
