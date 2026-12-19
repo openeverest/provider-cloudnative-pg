@@ -300,6 +300,8 @@ func clusterWait(pg *cnpgv1.Cluster, seeding string) string {
 		return "CloudNativePG reports: " + phaseMessage(pg)
 	case !pg.IsInitialized():
 		return initializingMessage(pg)
+	case len(st.DivergedInstances) > 0:
+		return divergenceMessage(pg)
 	case pg.Spec.ImageName != "" && st.Image != pg.Spec.ImageName:
 		return "Waiting for CloudNativePG to roll out image " + pg.Spec.ImageName
 	case st.Instances != pg.Spec.Instances:
@@ -314,6 +316,26 @@ func clusterWait(pg *cnpgv1.Cluster, seeding string) string {
 		return "Waiting for volumes to be resized: " + strings.Join(st.ResizingPVC, ", ")
 	}
 	return ""
+}
+
+// divergenceMessage identifies the affected replicas in a stable order.
+func divergenceMessage(pg *cnpgv1.Cluster) string {
+	var names []string
+	for name := range pg.Status.DivergedInstances {
+		names = append(names, string(name))
+	}
+	slices.Sort(names)
+	replicas := strings.Join(names, ", ")
+	noPromotableInstance := meta.IsStatusConditionTrue(
+		pg.Status.Conditions,
+		string(cnpgv1.ConditionNoPromotableInstance),
+	)
+
+	if noPromotableInstance {
+		return "No instance can be promoted. Timeline divergence affects " + replicas +
+			". Manual intervention is required."
+	}
+	return "Timeline divergence affects " + replicas + ". Rebuild the affected replicas."
 }
 
 func initializingMessage(pg *cnpgv1.Cluster) string {

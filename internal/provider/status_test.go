@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
@@ -140,6 +141,24 @@ func TestObserveCluster(t *testing.T) {
 			wantAvailable: controller.Available,
 		},
 		{
+			name: "failover in progress",
+			cluster: healthyCluster(phase(cnpgv1.PhaseFailOver, ""), func(pg *cnpgv1.Cluster) {
+				pg.Status.TargetPrimary = cnpgv1.PendingFailoverMarker
+				pg.Status.ReadyInstances = 1
+				pg.Status.InstancesStatus = map[cnpgv1.PodStatus][]string{cnpgv1.PodHealthy: {"pg-2"}, cnpgv1.PodFailed: {"pg-1"}}
+			}),
+			wantMessage:   "Waiting for the instances to become ready (1 of 2 ready)",
+			wantAvailable: controller.Unavailable,
+		},
+		{
+			name: "switchover in progress",
+			cluster: healthyCluster(phase(cnpgv1.PhaseSwitchover, ""), func(pg *cnpgv1.Cluster) {
+				pg.Status.TargetPrimary = "pg-2"
+			}),
+			wantMessage:   "Waiting for CloudNativePG: " + cnpgv1.PhaseSwitchover,
+			wantAvailable: controller.Unavailable,
+		},
+		{
 			name:          "volumes being resized",
 			cluster:       healthyCluster(func(pg *cnpgv1.Cluster) { pg.Status.ResizingPVC = []string{"pg-1", "pg-2"} }),
 			wantMessage:   "Waiting for volumes to be resized: pg-1, pg-2",
@@ -216,6 +235,84 @@ func TestObserveCluster(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestObserveClusterDivergence(t *testing.T) {
+	t.Parallel()
+
+	diverged := func(pg *cnpgv1.Cluster) {
+		pg.Status.ReadyInstances = 1
+		pg.Status.InstancesStatus = map[cnpgv1.PodStatus][]string{
+			cnpgv1.PodHealthy: {"pg-1"}, cnpgv1.PodReplicating: {"pg-2"},
+		}
+		pg.Status.DivergedInstances = map[cnpgv1.PodName]cnpgv1.DivergedInstanceStatus{"pg-2": {}}
+		pg.Status.Conditions = append(pg.Status.Conditions, metav1.Condition{
+			Type:   string(cnpgv1.ConditionReplicasHealthy),
+			Status: metav1.ConditionFalse,
+			Reason: string(cnpgv1.ConditionReasonReplicasDiverged),
+		})
+	}
+
+	t.Run("diverged replica with a healthy primary", func(t *testing.T) {
+		pg := healthyCluster(phase(cnpgv1.PhaseWaitingForInstancesToBeActive, ""), diverged)
+		got := observeCluster(pg, "")
+
+		assert.Equal(t, controller.Available, got.Available)
+		assert.Contains(t, got.Message, "pg-2")
+		assert.Contains(t, strings.ToLower(got.Message), "diverg")
+		assert.Contains(t, strings.ToLower(got.Message), "rebuild")
+	})
+
+	t.Run("unrecoverable phase keeps the original reason", func(t *testing.T) {
+		pg := healthyCluster(phase(cnpgv1.PhaseUnrecoverable, "recovery failed"), diverged)
+		got := observeCluster(pg, "")
+
+		assert.Equal(t, "CloudNativePG reports: "+cnpgv1.PhaseUnrecoverable+": recovery failed", got.Message)
+		require.Len(t, got.Problems, 1)
+		assert.True(t, got.Problems[0].Terminal)
+	})
+
+	t.Run("seeding keeps its progress message", func(t *testing.T) {
+		pg := healthyCluster(diverged)
+		got := observeCluster(pg, "Restoring the backup of the data source")
+
+		assert.Equal(t, "Restoring the backup of the data source", got.Message)
+	})
+
+	t.Run("image rollout still reports the diverged replica", func(t *testing.T) {
+		pg := healthyCluster(diverged)
+		pg.Status.Image = imageOld
+		pg.Status.PGDataImageInfo.Image = imageOld
+		got := observeCluster(pg, "")
+
+		assert.Contains(t, got.Message, "pg-2")
+		assert.Contains(t, strings.ToLower(got.Message), "rebuild")
+		require.Len(t, got.Operations, 1)
+		assert.Equal(t, reasonRollingOutImage, got.Operations[0].Reason)
+	})
+
+	t.Run("only diverged instances remain", func(t *testing.T) {
+		pg := healthyCluster(phase(cnpgv1.PhaseFailOver, ""), diverged)
+		pg.Spec.Instances, pg.Status.Instances = 3, 3
+		pg.Status.ReadyInstances = 0
+		pg.Status.TargetPrimary = cnpgv1.PendingFailoverMarker
+		pg.Status.InstancesStatus = map[cnpgv1.PodStatus][]string{
+			cnpgv1.PodFailed: {"pg-1"}, cnpgv1.PodReplicating: {"pg-2", "pg-3"},
+		}
+		pg.Status.DivergedInstances["pg-3"] = cnpgv1.DivergedInstanceStatus{}
+		pg.Status.Conditions = append(pg.Status.Conditions, metav1.Condition{
+			Type:   string(cnpgv1.ConditionNoPromotableInstance),
+			Status: metav1.ConditionTrue,
+			Reason: string(cnpgv1.ConditionReasonOnlyDivergedInstances),
+		})
+
+		got := observeCluster(pg, "")
+
+		assert.Equal(t, controller.Unavailable, got.Available)
+		assert.Contains(t, got.Message, "pg-2, pg-3")
+		assert.Contains(t, strings.ToLower(got.Message), "promot")
+		assert.Contains(t, strings.ToLower(got.Message), "manual intervention")
+	})
 }
 
 func TestAvailability(t *testing.T) {
