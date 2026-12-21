@@ -16,7 +16,13 @@ import (
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 )
 
-const volumeSnapshotAPIGroup = "snapshot.storage.k8s.io"
+const (
+	volumeSnapshotAPIGroup = "snapshot.storage.k8s.io"
+
+	// VolumeSnapshotBackupNameLabel is the CloudNativePG label on every
+	// VolumeSnapshot that belongs to a volumeSnapshot Backup.
+	VolumeSnapshotBackupNameLabel = "cnpg.io/backupName"
+)
 
 // BootstrapInstanceAnnotation authorizes a VolumeSnapshot to start the
 // Instance it names. Everest checks that a user may read an Instance's data
@@ -25,7 +31,10 @@ const volumeSnapshotAPIGroup = "snapshot.storage.k8s.io"
 // as the Branching plugin, can authorize a snapshot.
 const BootstrapInstanceAnnotation = "provider-cloudnative-pg.openeverest.io/bootstrap-instance"
 
-var volumeSnapshotGVK = schema.GroupVersionKind{Group: volumeSnapshotAPIGroup, Version: "v1", Kind: "VolumeSnapshot"}
+var (
+	volumeSnapshotGVK     = schema.GroupVersionKind{Group: volumeSnapshotAPIGroup, Version: "v1", Kind: "VolumeSnapshot"}
+	volumeSnapshotListGVK = schema.GroupVersionKind{Group: volumeSnapshotAPIGroup, Version: "v1", Kind: "VolumeSnapshotList"}
+)
 
 // VolumeSnapshotRecovery is the CloudNativePG recovery that starts the
 // cluster from the bootstrap's VolumeSnapshot. It has no WAL source: the

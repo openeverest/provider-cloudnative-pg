@@ -6,10 +6,16 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
+
+// ReasonVolumeSnapshotCRDMissing is published on BackupConfigured when the
+// CSI VolumeSnapshot CRDs are absent, so a missing CRD is not reported as a
+// rejected VolumeSnapshotClass name.
+const ReasonVolumeSnapshotCRDMissing = "VolumeSnapshotCRDMissing"
 
 // volumeSnapshotClassGVK is the cluster-scoped CSI VolumeSnapshotClass CRD.
 var volumeSnapshotClassGVK = schema.GroupVersionKind{
@@ -43,7 +49,14 @@ func ApplyVolumeSnapshotBackup(c *controller.Context, pg *cnpgv1.Cluster) error 
 	if resolved != nil && resolved.Apply() {
 		if className := resolved.Entry.ClassName; className != "" {
 			if err := ValidateVolumeSnapshotClass(c, className); err != nil {
-				c.RejectVolumeSnapshot(err)
+				switch {
+				case apierrors.IsNotFound(err):
+					c.RejectVolumeSnapshot(fmt.Errorf("VolumeSnapshotClass %q not found", className))
+				case meta.IsNoMatchError(err):
+					return VolumeSnapshotCRDMissing(err)
+				default:
+					return fmt.Errorf("get VolumeSnapshotClass %q: %w", className, err)
+				}
 			}
 		}
 	}
@@ -75,8 +88,8 @@ func ApplyVolumeSnapshotBackup(c *controller.Context, pg *cnpgv1.Cluster) error 
 
 // VolumeSnapshotConfiguration is the CNPG Cluster stanza for volume snapshot
 // backups. SnapshotOwnerReference is left empty so the API server applies
-// CNPG's CRD default of "none": VolumeSnapshot objects persist after the
-// Backup CR is deleted (Cleanup of snapshot data is a later phase).
+// CNPG's CRD default of "none": Retain must keep VolumeSnapshot objects after
+// the Backup CR is deleted. Delete cleanup removes those objects itself.
 func VolumeSnapshotConfiguration(className string) *cnpgv1.VolumeSnapshotConfiguration {
 	return &cnpgv1.VolumeSnapshotConfiguration{
 		ClassName: className,
@@ -85,18 +98,50 @@ func VolumeSnapshotConfiguration(className string) *cnpgv1.VolumeSnapshotConfigu
 
 // ValidateVolumeSnapshotClass checks that a cluster-scoped VolumeSnapshotClass
 // exists. Missing classes are a permanent CSI misconfiguration that CNPG would
-// otherwise retry until backup.cnpg.io/volumeSnapshotDeadline.
+// otherwise retry until backup.cnpg.io/volumeSnapshotDeadline. The Get error
+// is returned as-is so the caller can reject only NotFound and retry or report
+// missing CRDs for every other failure.
 func ValidateVolumeSnapshotClass(c *controller.Context, name string) error {
 	snapClass := &unstructured.Unstructured{}
 	snapClass.SetGroupVersionKind(volumeSnapshotClassGVK)
 	// VolumeSnapshotClass is cluster-scoped; Context.Get always namespaces.
-	if err := c.Client().Get(c.Context(), client.ObjectKey{Name: name}, snapClass); err != nil {
-		if apierrors.IsNotFound(err) {
-			return fmt.Errorf("VolumeSnapshotClass %q not found", name)
-		}
-		return err
+	return c.Client().Get(c.Context(), client.ObjectKey{Name: name}, snapClass)
+}
+
+// VolumeSnapshotCRDMissing maps a VolumeSnapshotClass Get that failed because
+// the CSI snapshot CRDs are not installed to a BackupConfigError.
+func VolumeSnapshotCRDMissing(err error) *controller.BackupConfigError {
+	if !meta.IsNoMatchError(err) {
+		return nil
 	}
-	return nil
+	return &controller.BackupConfigError{
+		Reason: ReasonVolumeSnapshotCRDMissing,
+		Message: "CSI VolumeSnapshot CRDs are not installed. Install the snapshot " +
+			"CRDs and snapshot-controller before CloudNativePG starts.",
+	}
+}
+
+// DeleteBackupVolumeSnapshots deletes the VolumeSnapshots CloudNativePG
+// labelled for backupName and reports whether none remain. SnapshotOwnerReference
+// is none, so deleting the CNPG Backup does not remove them.
+func DeleteBackupVolumeSnapshots(c *controller.Context, backupName string) (bool, error) {
+	list := &unstructured.UnstructuredList{}
+	list.SetGroupVersionKind(volumeSnapshotListGVK)
+	if err := c.List(list, client.MatchingLabels{VolumeSnapshotBackupNameLabel: backupName}); err != nil {
+		return false, fmt.Errorf("list VolumeSnapshots for backup %q: %w", backupName, err)
+	}
+	remaining := false
+	for i := range list.Items {
+		snap := &list.Items[i]
+		snap.SetGroupVersionKind(volumeSnapshotGVK)
+		if snap.GetDeletionTimestamp().IsZero() {
+			if err := c.Delete(snap); err != nil {
+				return false, fmt.Errorf("delete VolumeSnapshot %q: %w", snap.GetName(), err)
+			}
+		}
+		remaining = true
+	}
+	return !remaining, nil
 }
 
 func holdVolumeSnapshotBackup(c *controller.Context, pg *cnpgv1.Cluster) error {

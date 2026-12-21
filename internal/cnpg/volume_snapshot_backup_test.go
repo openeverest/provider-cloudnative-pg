@@ -2,6 +2,7 @@ package cnpg
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
@@ -10,11 +11,16 @@ import (
 	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 	"github.com/stretchr/testify/require"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+
+	"github.com/openeverest/provider-cloudnative-pg/definition/backupclasses"
 )
 
 const (
@@ -33,6 +39,8 @@ func volumeSnapshotScheme(t *testing.T) *runtime.Scheme {
 		require.NoError(t, add(scheme))
 	}
 	scheme.AddKnownTypeWithName(volumeSnapshotClassGVK, &unstructured.Unstructured{})
+	scheme.AddKnownTypeWithName(volumeSnapshotGVK, &unstructured.Unstructured{})
+	scheme.AddKnownTypeWithName(volumeSnapshotListGVK, &unstructured.UnstructuredList{})
 	metav1.AddToGroupVersion(scheme, volumeSnapshotClassGVK.GroupVersion())
 	return scheme
 }
@@ -180,5 +188,127 @@ func TestValidateVolumeSnapshotClass(t *testing.T) {
 
 	require.NoError(t, ValidateVolumeSnapshotClass(c, testSnapClass))
 	err := ValidateVolumeSnapshotClass(c, "missing")
-	require.ErrorContains(t, err, `VolumeSnapshotClass "missing" not found`)
+	require.True(t, apierrors.IsNotFound(err), "missing class must stay NotFound, got %v", err)
+}
+
+type volumeSnapshotClassGetClient struct {
+	client.Client
+	err error
+}
+
+func (c volumeSnapshotClassGetClient) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+	if u, ok := obj.(*unstructured.Unstructured); ok && u.GroupVersionKind() == volumeSnapshotClassGVK {
+		return c.err
+	}
+	return c.Client.Get(ctx, key, obj, opts...)
+}
+
+func TestApplyVolumeSnapshotBackupClassLookupErrors(t *testing.T) {
+	in := &corev1alpha1.Instance{
+		ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS},
+		Spec: corev1alpha1.InstanceSpec{
+			Backup: &corev1alpha1.InstanceBackupSpec{
+				Enabled:        true,
+				ClassRef:       commonv1alpha1.ObjectRef{Name: testClassName},
+				VolumeSnapshot: &corev1alpha1.InstanceBackupVolumeSnapshot{ClassName: testSnapClass},
+			},
+		},
+	}
+	class := volumeSnapshotBackupClass(backupv1alpha1.VolumeSnapshotOptionSupported)
+
+	t.Run("transient Get error is retried, not rejected", func(t *testing.T) {
+		cl := fake.NewClientBuilder().WithScheme(volumeSnapshotScheme(t)).WithObjects(in, class).Build()
+		wrapped := volumeSnapshotClassGetClient{
+			Client: cl,
+			err:    apierrors.NewInternalError(fmt.Errorf("apiserver unavailable")),
+		}
+		c := controller.NewContext(context.Background(), wrapped, in, "provider-cloudnative-pg")
+		pg := &cnpgv1.Cluster{ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS}}
+
+		err := ApplyVolumeSnapshotBackup(c, pg)
+		require.Error(t, err)
+		require.Nil(t, controller.AsBackupConfigError(err))
+		resolved, resolveErr := c.BackupVolumeSnapshot()
+		require.NoError(t, resolveErr)
+		require.True(t, resolved.Apply(), "a transient lookup must not reject the className")
+		require.Nil(t, pg.Spec.Backup)
+	})
+
+	t.Run("missing VolumeSnapshot CRDs is a BackupConfigError", func(t *testing.T) {
+		cl := fake.NewClientBuilder().WithScheme(volumeSnapshotScheme(t)).WithObjects(in, class).Build()
+		wrapped := volumeSnapshotClassGetClient{
+			Client: cl,
+			err:    &meta.NoKindMatchError{GroupKind: schema.GroupKind{Group: volumeSnapshotAPIGroup, Kind: "VolumeSnapshotClass"}},
+		}
+		c := controller.NewContext(context.Background(), wrapped, in, "provider-cloudnative-pg")
+		pg := &cnpgv1.Cluster{ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS}}
+
+		err := ApplyVolumeSnapshotBackup(c, pg)
+		bce := controller.AsBackupConfigError(err)
+		require.NotNil(t, bce)
+		require.Equal(t, ReasonVolumeSnapshotCRDMissing, bce.Reason)
+		resolved, resolveErr := c.BackupVolumeSnapshot()
+		require.NoError(t, resolveErr)
+		require.True(t, resolved.Apply(), "missing CRDs must not look like a rejected className")
+	})
+}
+
+func TestDeleteBackupVolumeSnapshots(t *testing.T) {
+	snap := func(name, backupName string) *unstructured.Unstructured {
+		obj := &unstructured.Unstructured{}
+		obj.SetGroupVersionKind(volumeSnapshotGVK)
+		obj.SetNamespace(testNS)
+		obj.SetName(name)
+		obj.SetLabels(map[string]string{VolumeSnapshotBackupNameLabel: backupName})
+		return obj
+	}
+	in := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS}}
+	cl := fake.NewClientBuilder().WithScheme(volumeSnapshotScheme(t)).WithObjects(
+		in,
+		snap("b", "b"),
+		snap("b-wal", "b"),
+		snap("other", "other"),
+	).Build()
+	c := controller.NewContext(context.Background(), cl, in, "provider-cloudnative-pg")
+
+	done, err := DeleteBackupVolumeSnapshots(c, "b")
+	require.NoError(t, err)
+	require.False(t, done, "cleanup waits until the labelled snapshots are gone")
+
+	for _, name := range []string{"b", "b-wal"} {
+		got := &unstructured.Unstructured{}
+		got.SetGroupVersionKind(volumeSnapshotGVK)
+		require.True(t, apierrors.IsNotFound(cl.Get(context.Background(), client.ObjectKey{Namespace: testNS, Name: name}, got)))
+	}
+	kept := &unstructured.Unstructured{}
+	kept.SetGroupVersionKind(volumeSnapshotGVK)
+	require.NoError(t, cl.Get(context.Background(), client.ObjectKey{Namespace: testNS, Name: "other"}, kept))
+
+	done, err = DeleteBackupVolumeSnapshots(c, "b")
+	require.NoError(t, err)
+	require.True(t, done)
+}
+
+func TestShippedBackupClassSupportsVolumeSnapshot(t *testing.T) {
+	classes := backupclasses.Shipped()
+	require.NotEmpty(t, classes)
+	var found bool
+	for _, class := range classes {
+		if class.Name != testClassName {
+			continue
+		}
+		found = true
+		require.True(t, class.Spec.SupportsVolumeSnapshot())
+		require.NotNil(t, class.Spec.VolumeSnapshot)
+		require.Equal(t, backupv1alpha1.VolumeSnapshotOptionSupported, class.Spec.VolumeSnapshot.ClassName)
+	}
+	require.True(t, found, "shipped class %q", testClassName)
+}
+
+func TestVolumeSnapshotCRDMissing(t *testing.T) {
+	require.Nil(t, VolumeSnapshotCRDMissing(nil))
+	require.Nil(t, VolumeSnapshotCRDMissing(apierrors.NewNotFound(schema.GroupResource{Resource: "volumesnapshotclasses"}, "x")))
+	got := VolumeSnapshotCRDMissing(&meta.NoKindMatchError{GroupKind: schema.GroupKind{Group: volumeSnapshotAPIGroup, Kind: "VolumeSnapshotClass"}})
+	require.NotNil(t, got)
+	require.Equal(t, ReasonVolumeSnapshotCRDMissing, got.Reason)
 }
