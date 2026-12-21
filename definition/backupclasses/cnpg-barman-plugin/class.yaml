@@ -15,6 +15,7 @@ parametersSchema:
     openAPIV3Schema: CnpgBarmanPluginBackupConfig
 description: CloudNativePG backups via the CNPG-I Barman Cloud Plugin (object-store WAL archiving and base backups).
 displayName: CNPG Barman Cloud Plugin
+supportsImport: true
 backupStorageClasses:
     - name: s3
       authModes:

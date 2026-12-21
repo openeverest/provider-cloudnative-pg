@@ -2,6 +2,8 @@ package barman
 
 import (
 	"fmt"
+	"path"
+	"strings"
 	"time"
 
 	"github.com/AlekSi/pointer"
@@ -72,18 +74,33 @@ func BuildRecoveryConfig(c *controller.Context, custom components.CNPGCustomSpec
 			return nil, cnpgv1.ExternalCluster{}, err
 		}
 
-		serverName = cnpgBackup.Status.ServerName
-		if serverName == "" {
-			serverName = cnpgBackup.Spec.Cluster.Name
-		}
-		if serverName == "" {
-			return nil, cnpgv1.ExternalCluster{}, fmt.Errorf(
-				"CloudNativePG Backup %q has no server name (status.serverName / spec.cluster.name)",
-				cnpgBackup.Name)
+		var backupID string
+		if cnpgBackup == nil {
+			cfg, cfgErr := DecodeBackupConfig(oeBackup)
+			if cfgErr != nil {
+				return nil, cnpgv1.ExternalCluster{}, importedBackupConfigError(
+					oeBackup, fmt.Sprintf("invalid provider parameters: %v", cfgErr))
+			}
+			serverName, backupID = cfg.ServerName, cfg.BackupID
+			if serverName == "" || backupID == "" {
+				return nil, cnpgv1.ExternalCluster{}, importedBackupConfigError(
+					oeBackup, "provider parameters must contain serverName and backupID")
+			}
+		} else {
+			serverName = cnpgBackup.Status.ServerName
+			if serverName == "" {
+				serverName = cnpgBackup.Spec.Cluster.Name
+			}
+			if serverName == "" {
+				return nil, cnpgv1.ExternalCluster{}, fmt.Errorf(
+					"CloudNativePG Backup %q has no server name (status.serverName / spec.cluster.name)",
+					cnpgBackup.Name)
+			}
+			backupID = cnpgBackup.Status.BackupID
 		}
 
 		recoveryTarget = &cnpgv1.RecoveryTarget{
-			BackupID:        cnpgBackup.Status.BackupID,
+			BackupID:        backupID,
 			TargetImmediate: pointer.To(true),
 		}
 	}
@@ -147,6 +164,22 @@ func resolveSourceBackup(c *controller.Context, ds *backupv1alpha1.DataSource) (
 		}
 	}
 
+	if oeBackup.Spec.Origin.External != nil {
+		cfg, err := DecodeBackupConfig(oeBackup)
+		if err != nil {
+			return nil, nil, importedBackupConfigError(
+				oeBackup, fmt.Sprintf("invalid provider parameters: %v", err))
+		}
+		if cfg.ServerName == "" || cfg.BackupID == "" {
+			return nil, nil, importedBackupConfigError(
+				oeBackup, "provider parameters must contain serverName and backupID")
+		}
+		if _, err := importedArchivePath(oeBackup.Spec.Origin.External.Path, cfg.ServerName, cfg.BackupID); err != nil {
+			return nil, nil, importedBackupConfigError(oeBackup, err.Error())
+		}
+		return nil, oeBackup, nil
+	}
+
 	cnpgBackupName := backupName
 	if ref := oeBackup.Status.OperatorBackupRef; ref != nil && ref.Name != "" {
 		cnpgBackupName = ref.Name
@@ -192,7 +225,49 @@ func sourceBackupLocation(c *controller.Context, backup *backupv1alpha1.Backup) 
 			Message: fmt.Sprintf("source Backup %q has no recorded path in storage %q", backup.Name, bs.Name),
 		}
 	}
+	if backup.Spec.Origin.External != nil {
+		cfg, err := DecodeBackupConfig(backup)
+		if err != nil {
+			return "", importedBackupConfigError(
+				backup, fmt.Sprintf("invalid provider parameters: %v", err))
+		}
+		externalArchive, err := importedArchivePath(
+			backup.Spec.Origin.External.Path, cfg.ServerName, cfg.BackupID)
+		if err != nil {
+			return "", importedBackupConfigError(backup, err.Error())
+		}
+		suffix := strings.TrimPrefix(backup.Spec.Origin.External.Path, externalArchive)
+		if !strings.HasSuffix(location, suffix) {
+			return "", importedBackupConfigError(
+				backup, "external path does not identify the selected Barman archive")
+		}
+		location = strings.TrimSuffix(location, suffix)
+	}
 	return location, nil
+}
+
+func importedArchivePath(externalPath, serverName, backupID string) (string, error) {
+	externalPath = strings.Trim(path.Clean(externalPath), "/")
+	suffix := path.Join(serverName, "base", backupID)
+	if serverName == "" || backupID == "" || !strings.HasSuffix(externalPath, "/"+suffix) {
+		return "", fmt.Errorf(
+			"external path %q does not end in Barman %q/%q",
+			externalPath, serverName, backupID)
+	}
+	archive := strings.TrimSuffix(externalPath, "/"+suffix)
+	if archive == "" {
+		return "", fmt.Errorf("external path %q has no Barman archive root", externalPath)
+	}
+	return archive, nil
+}
+
+func importedBackupConfigError(
+	backup *backupv1alpha1.Backup, message string,
+) *controller.BackupConfigError {
+	return &controller.BackupConfigError{
+		Reason:  "ImportedBackupInvalid",
+		Message: fmt.Sprintf("source Backup %q: %s", backup.Name, message),
+	}
 }
 
 // sourceInstanceLocation returns where the Instance named instance writes
