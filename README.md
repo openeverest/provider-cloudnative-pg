@@ -49,7 +49,8 @@ manages pods directly — all lifecycle work is delegated to the operator.
 |---|---|---|---|
 | `0.2.x` | `2.0.0-dev.2` | `1.29.x` | `1.30` – `1.34` |
 | `0.4.x` | `2.0.0-alpha.1` | `1.30.x` | `1.34` – `1.36` |
-| `main` | `2.0.0-alpha.1` (Instance status as conditions, openeverest/openeverest#3652) | `1.31.x` | `1.35` – `1.37` |
+| `0.5.x` | `2.0.0-alpha.2` | `1.31.x` | `1.35` – `1.37` |
+| `main` | `2.0.0-alpha.2` | `1.31.x` | `1.35` – `1.37` |
 
 Each chart also names the OpenEverest it is built for, in the `openeverest.io/contract-version`
 annotation of its `Chart.yaml`, which `make generate` writes. A Helm install on an OpenEverest
@@ -86,6 +87,7 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Connection pooling | ✅ | optional `proxy` component → CloudNativePG [`Pooler`](https://cloudnative-pg.io/docs/current/connection_pooling/) (PgBouncer, type `rw`); `parameters.readOnly` also creates a type `ro` Pooler; see [Connection pooling](docs/README.md#connection-pooling) |
 | Pod scheduling | ✅ | `spec.components.engine.schedulingPolicy` (all fields), or `parameters.affinity` — not both |
 | Pod priority | ✅ | `parameters.priorityClassName` → CloudNativePG `spec.priorityClassName`; the PriorityClass must exist, and changing it rolls the instance pods |
+| Stop and start | ✅ | `spec.lifecycle.runPolicy: Stopped` hibernates the CloudNativePG Cluster and scales PgBouncer to zero while keeping the volumes |
 | Maintenance approval | ✅ | Pod-driving engine image, resource, scheduling, configuration and extension changes stay at the live spec until `spec.maintenance` allows the rollout |
 | Service exposure | ✅ | `spec.components.engine.service` (`serviceType`, `annotations`, `loadBalancerService.sourceRanges`) → CNPG `managed.services.additional` selecting `rw`; see [Service exposure](docs/README.md#service-exposure) |
 | Monitoring | ✅ | Metrics of the PostgreSQL pods, and a monitoring user for agents that log in, published for monitoring extensions through `spec.monitoring.destinations`. See [Monitoring](docs/README.md#monitoring) |
@@ -98,7 +100,7 @@ The provider chart is published as an OCI artifact:
 ```bash
 helm install provider-cloudnative-pg \
   oci://ghcr.io/openeverest/charts/provider-cloudnative-pg \
-  --version 0.4.0 \
+  --version 0.5.0 \
   --namespace everest-system
 ```
 
@@ -150,7 +152,7 @@ Upgrade and uninstall:
 
 ```bash
 helm upgrade provider-cloudnative-pg \
-  oci://ghcr.io/openeverest/charts/provider-cloudnative-pg --version 0.4.0
+  oci://ghcr.io/openeverest/charts/provider-cloudnative-pg --version 0.5.0
 helm uninstall provider-cloudnative-pg --namespace everest-system
 ```
 
@@ -230,8 +232,24 @@ More examples live in [examples/](examples/), including
 [restore](examples/instance-restore.yaml),
 [PITR](examples/instance-pitr.yaml),
 [pooler](examples/instance-pooler.yaml),
+[stop/start lifecycle](examples/instance-stopped.yaml),
 [service exposure](examples/instance-services.yaml), and
 [bring your own CA](examples/instance-tls.yaml).
+
+### Stop an instance
+
+Stop an instance's compute and keep its data with
+`spec.lifecycle.runPolicy: Stopped`; set it to `Running` to start it:
+
+```bash
+kubectl patch instance my-instance --type merge \
+  -p '{"spec":{"lifecycle":{"runPolicy":"Stopped"}}}'
+```
+
+The provider sets CloudNativePG's `cnpg.io/hibernation: "on"` annotation and scales PgBouncer to
+zero. It reports `Stopping`, then `Stopped` once the Cluster and proxy have no compute, and
+`Starting` after the Instance returns to `Running`. Scheduled backups, disruptive maintenance and
+new Backups or Restores wait while the Instance is stopped.
 
 Connection secrets, service exposure, Instance status, monitoring, and query statistics: [Usage](docs/README.md#usage).
 
