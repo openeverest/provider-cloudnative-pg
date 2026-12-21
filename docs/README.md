@@ -9,6 +9,7 @@ Detailed provider guides. Overview, compatibility, capability tables, installati
     - [pg_partman](#pg_partman)
     - [pg_repack](#pg_repack)
 - [Backup storages](#backup-storages)
+- [Volume snapshot backups](#volume-snapshot-backups)
 - [Backup retention and deletion](#backup-retention-and-deletion)
 - [Separate WAL volume](#separate-wal-volume)
 - [Operator high availability](#operator-high-availability)
@@ -298,6 +299,80 @@ Barman cannot skip certificate verification, so a storage with
 CA through `tls.ca` instead. GCS is not supported through the S3 class.
 Restores read the source backup through a dedicated
 `<instance>-restore-source-<hash>` ObjectStore.
+
+## Volume snapshot backups
+
+The shipped `cnpg-barman-plugin` BackupClass also takes CSI volume snapshot
+backups. CloudNativePG creates the VolumeSnapshot objects; this provider
+renders `Cluster.spec.backup.volumeSnapshot` and a Backup with
+`method: volumeSnapshot`.
+
+Install a CSI driver that can snapshot the Instance volumes, the Kubernetes
+VolumeSnapshot CRDs, and the snapshot-controller **before** CloudNativePG
+starts. The operator enables this backup method only when those CRDs exist
+at start. A StorageClass that is not CSI, such as k3d `local-path`, cannot
+take volume snapshots.
+
+Pick a VolumeSnapshotClass on the Instance, or leave `className` empty to use
+each CSI driver's default class:
+
+```yaml
+spec:
+  backup:
+    enabled: true
+    classRef:
+      name: cnpg-barman-plugin
+    volumeSnapshot:
+      className: csi-hostpath-snapclass
+```
+
+Recurring snapshot backups use `spec.backup.volumeSnapshot.schedules`. This
+provider renders a CloudNativePG `ScheduledBackup` with `method: volumeSnapshot`
+and mirrors each produced Backup. CloudNativePG volume snapshots do not support
+retention, so omit `retention` on these schedules:
+
+```yaml
+spec:
+  backup:
+    enabled: true
+    classRef:
+      name: cnpg-barman-plugin
+    volumeSnapshot:
+      className: csi-hostpath-snapclass
+      schedules:
+        - name: daily-snap
+          enabled: true
+          cron: "0 2 * * *"
+```
+
+An on-demand Backup names the snapshot target and omits `storageRef`:
+
+```yaml
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Backup
+metadata:
+  name: on-demand-vs-backup
+spec:
+  origin:
+    type: Instance
+    instanceRef:
+      name: pg
+  classRef:
+    name: cnpg-barman-plugin
+  volumeSnapshot: {}
+```
+
+A missing VolumeSnapshotClass is rejected: the Instance is not Ready with
+`VolumeSnapshotRejected`, and the live Cluster keeps the last snapshot
+configuration that applied. Creating the class later is retried. Missing
+VolumeSnapshot CRDs are reported as `VolumeSnapshotCRDMissing`.
+
+CloudNativePG names the PGDATA snapshot after the Backup and labels every
+snapshot of that backup `cnpg.io/backupName=<backup>`.
+`deletionPolicy: Delete` (the default) deletes those VolumeSnapshots, then
+the CloudNativePG Backup. `deletionPolicy: Retain` deletes only the
+CloudNativePG Backup and leaves the snapshots. Snapshot deletion runs while
+the source Instance exists; delete Backups before deleting their Instance.
 
 ## Backup retention and deletion
 
@@ -1350,7 +1425,8 @@ Quick start commands: [Development](../README.md#development).
   the Barman ObjectStore, that deleting a `Retain` Backup keeps its objects in the object store, and
   that deleting a `Delete` Backup removes them. `backup-volume-snapshot`
   (`make test-e2e-cluster-backup-volume-snapshot`) takes an on-demand Backup with
-  `spec.volumeSnapshot` on CSI hostpath storage (k3d `local-path` cannot snapshot; the suite and
+  `spec.volumeSnapshot` on CSI hostpath storage, then deletes it with `deletionPolicy: Delete`
+  and checks the VolumeSnapshots are gone (k3d `local-path` cannot snapshot; the suite and
   e2e platform run `make install-csi-snapshots`. CloudNativePG enables this backup method only
   when the VolumeSnapshot CRDs exist at operator start, so install CSI snapshots before the
   operator, or let `install-csi-snapshots` restart it). `monitoring` (`make test-e2e-cluster-monitoring`)

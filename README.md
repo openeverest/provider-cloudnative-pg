@@ -73,6 +73,7 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Bootstrap import (`initdb.import`) | ✅ | logical import via `pg_dump`/`pg_restore` from an `externalClusters` source; see [Import a database](docs/README.md#import-a-database) |
 | Bootstrap from a VolumeSnapshot | ✅ | `bootstrap.volumeSnapshot.name`: start from a snapshot of another instance's volume; see [Start from a volume snapshot](docs/README.md#start-from-a-volume-snapshot) |
 | Backup (on-demand and scheduled) | ✅ | `spec.backup` via the `cnpg-barman-plugin` BackupClass and S3 BackupStorages; see [Backup storages](docs/README.md#backup-storages) |
+| Volume snapshot backup | ✅ | on-demand Backup with `spec.volumeSnapshot`, and `spec.backup.volumeSnapshot.schedules`; see [Volume snapshot backups](docs/README.md#volume-snapshot-backups) |
 | Restore from a Backup | ✅ | `spec.dataSource.type: Backup`; see [examples/instance-restore.yaml](examples/instance-restore.yaml) |
 | Point-in-time recovery (PITR) | ✅ | `spec.dataSource.type: PointInTime` with WAL archiving (`storages[].pitr.enabled`); see [examples/instance-pitr.yaml](examples/instance-pitr.yaml) |
 | Managed roles | ✅ | CloudNativePG [managed roles](https://cloudnative-pg.io/docs/current/declarative_role_management/) via `parameters.managed.roles`, with readiness gating in `Status()` |
