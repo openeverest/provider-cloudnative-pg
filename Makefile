@@ -391,7 +391,19 @@ install-csi-snapshots: $(LOCALBIN) ## Install VolumeSnapshot CRDs, snapshot-cont
 	fi; \
 	kubectl apply -f test/testdata/csi-hostpath-storageclass.yaml; \
 	kubectl get storageclass csi-hostpath-sc; \
-	kubectl get volumesnapshotclass csi-hostpath-snapclass
+	kubectl get volumesnapshotclass csi-hostpath-snapclass; \
+	: "CloudNativePG enables volumeSnapshot only when the CRDs exist at operator start"; \
+	crd_created="$$(kubectl get crd volumesnapshots.snapshot.storage.k8s.io -o jsonpath='{.metadata.creationTimestamp}')"; \
+	for op in $$(kubectl get deploy -A -l app.kubernetes.io/name=cloudnative-pg -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {end}'); do \
+		ns="$${op%/*}"; name="$${op#*/}"; \
+		oldest="$$(kubectl get pods -n "$$ns" -l app.kubernetes.io/name=cloudnative-pg -o jsonpath='{range .items[*]}{.status.startTime}{"\n"}{end}' | awk 'NF' | sort | head -n 1)"; \
+		if [ -n "$$oldest" ] && [ "$$oldest" != "$$crd_created" ] && \
+			[ "$$(printf '%s\n%s\n' "$$oldest" "$$crd_created" | sort | head -n 1)" = "$$oldest" ]; then \
+			echo "Restarting $$ns/$$name so CloudNativePG can use VolumeSnapshot CRDs"; \
+			kubectl rollout restart "deploy/$$name" -n "$$ns"; \
+			kubectl rollout status "deploy/$$name" -n "$$ns" --timeout=180s; \
+		fi; \
+	done
 
 ##@ Local Development Cluster
 

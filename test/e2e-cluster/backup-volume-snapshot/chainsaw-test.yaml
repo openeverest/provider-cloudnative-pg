@@ -28,12 +28,14 @@ spec:
             timeout: 300s
             content: |
               set -e
-              kubectl wait --for=condition=Available -n everest-system deploy --all --timeout=60s
-              kubectl wait --for=condition=Available -n provider-system deploy/provider-cloudnative-pg deploy/cnpg-operator --timeout=60s
-              kubectl wait --for=condition=Accepted backupclass/cnpg-barman-plugin --timeout=60s
               # Idempotent: e2e-platform already installs this in CI.
+              # Install before waiting on the operator so a restart (when the
+              # VolumeSnapshot CRDs arrived after CloudNativePG started) can finish.
               root="${OPERATOR_ROOT_PATH:-$(git rev-parse --show-toplevel)}"
               make -C "$root" install-csi-snapshots
+              kubectl wait --for=condition=Available -n everest-system deploy --all --timeout=60s
+              kubectl wait --for=condition=Available -n provider-system deploy/provider-cloudnative-pg deploy/cnpg-operator --timeout=180s
+              kubectl wait --for=condition=Accepted backupclass/cnpg-barman-plugin --timeout=60s
 
     - name: create-instance
       try:
