@@ -232,7 +232,7 @@ More examples live in [examples/](examples/), including
 [restore](examples/instance-restore.yaml),
 [PITR](examples/instance-pitr.yaml),
 [pooler](examples/instance-pooler.yaml),
-[stopped instance](examples/instance-stopped.yaml),
+[stop/start lifecycle](examples/instance-stopped.yaml),
 [service exposure](examples/instance-services.yaml), and
 [bring your own CA](examples/instance-tls.yaml).
 

@@ -1,0 +1,103 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: lifecycle
+spec:
+  description: |
+    Stop and start a running Instance through OpenEverest's lifecycle policy.
+    The provider hibernates CloudNativePG, scales PgBouncer to zero, preserves
+    the PVC and database contents, then resumes both components.
+  catch:
+    - script:
+        content: kubectl get instance,cluster,pooler,deployment,pod,pvc -n "$NAMESPACE" -o yaml
+    - podLogs:
+        namespace: provider-system
+        selector: app.kubernetes.io/name=provider-cloudnative-pg
+        tail: 200
+  steps:
+    - name: create-running-instance
+      try:
+        - apply:
+            file: 00-instance.yaml
+        - script:
+            timeout: 600s
+            content: |
+              set -e
+              kubectl wait --for=create cluster/pg-lifecycle -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=condition=Ready cluster/pg-lifecycle -n "$NAMESPACE" --timeout=480s
+              kubectl wait --for=condition=Ready instance/pg-lifecycle -n "$NAMESPACE" --timeout=60s
+        - script:
+            content: |
+              kubectl exec -n "$NAMESPACE" pg-lifecycle-1 -c postgres -- \
+                psql -v ON_ERROR_STOP=1 -d app -c \
+                "CREATE TABLE lifecycle_marker (id int PRIMARY KEY, note text); INSERT INTO lifecycle_marker VALUES (1, 'preserved');"
+
+    - name: stop-instance
+      try:
+        - script:
+            timeout: 360s
+            content: |
+              set -e
+              kubectl patch instance/pg-lifecycle -n "$NAMESPACE" --type=merge \
+                -p '{"spec":{"lifecycle":{"runPolicy":"Stopped"}}}'
+              kubectl wait --for=condition=Stopped instance/pg-lifecycle -n "$NAMESPACE" --timeout=330s
+        - assert:
+            timeout: 30s
+            file: 10-stopped-assert.yaml
+        - script:
+            content: |
+              set -eu
+              pods="$(kubectl get pods -n "$NAMESPACE" \
+                -l core.openeverest.io/instance=pg-lifecycle \
+                -o name)"
+              [ -z "$pods" ] || {
+                echo "compute pods remain while stopped: $pods"
+                exit 1
+              }
+              pvc="$(kubectl get pvc -n "$NAMESPACE" \
+                -l cnpg.io/cluster=pg-lifecycle \
+                -o name)"
+              [ -n "$pvc" ] || {
+                echo "CloudNativePG PVC was not preserved"
+                exit 1
+              }
+
+    - name: start-instance
+      try:
+        - script:
+            timeout: 600s
+            content: |
+              set -e
+              kubectl patch instance/pg-lifecycle -n "$NAMESPACE" --type=merge \
+                -p '{"spec":{"lifecycle":{"runPolicy":"Running"}}}'
+              for _ in $(seq 1 90); do
+                hibernation="$(kubectl get cluster/pg-lifecycle -n "$NAMESPACE" \
+                  -o go-template='{{ with .metadata.annotations }}{{ index . "cnpg.io/hibernation" }}{{ end }}')"
+                ready="$(kubectl get cluster/pg-lifecycle -n "$NAMESPACE" \
+                  -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')"
+                if [ "$hibernation" != "on" ] && [ "$ready" = "True" ]; then
+                  break
+                fi
+                sleep 2
+              done
+              kubectl wait --for=condition=Ready instance/pg-lifecycle -n "$NAMESPACE" --timeout=360s
+              hibernation="$(kubectl get cluster/pg-lifecycle -n "$NAMESPACE" \
+                -o go-template='{{ with .metadata.annotations }}{{ index . "cnpg.io/hibernation" }}{{ end }}')"
+              [ -z "$hibernation" ] || {
+                echo "hibernation annotation remains after start: $hibernation"
+                exit 1
+              }
+        - assert:
+            timeout: 30s
+            file: 20-started-assert.yaml
+        - script:
+            content: |
+              set -eu
+              got="$(kubectl exec -n "$NAMESPACE" pg-lifecycle-1 -c postgres -- \
+                psql -v ON_ERROR_STOP=1 -d app -tAc \
+                "SELECT note FROM lifecycle_marker WHERE id = 1")"
+              [ "$got" = "preserved" ] || {
+                echo "database marker after restart = $got, want preserved"
+                exit 1
+              }

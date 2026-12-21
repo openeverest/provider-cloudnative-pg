@@ -1,8 +1,11 @@
-# A stopped instance: CloudNativePG hibernation stops PostgreSQL and PgBouncer
-# and keeps the volumes. Set runPolicy to Running to start it. Stopping or
-# starting can't be combined with other spec changes. Created stopped, the
-# instance starts, initializes, then hibernates: CloudNativePG
-# hibernates only a healthy cluster.
+# OpenEverest does not allow an Instance to be created stopped. Create it as
+# Running and wait for it to become Ready, then stop it:
+#
+# kubectl patch instance my-instance --type merge \
+#   -p '{"spec":{"lifecycle":{"runPolicy":"Stopped"}}}'
+#
+# Set runPolicy back to Running to start it. A stop or start cannot be
+# combined with other spec changes.
 apiVersion: core.openeverest.io/v1alpha1
 kind: Instance
 metadata:
@@ -12,7 +15,7 @@ spec:
     name: provider-cloudnative-pg
   version: "18.6"
   lifecycle:
-    runPolicy: Stopped
+    runPolicy: Running
   components:
     engine:
       type: postgresql

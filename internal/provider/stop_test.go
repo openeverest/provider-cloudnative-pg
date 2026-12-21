@@ -100,21 +100,21 @@ func TestStatusWhileStopped(t *testing.T) {
 	for _, tt := range []struct {
 		name        string
 		proxy       bool
+		readOnly    bool
 		cluster     *cnpgv1.Cluster
 		objs        []client.Object
-		wantReason  string
 		wantMessage string
+		wantStopped bool
+		wantReady   bool
 	}{
 		{
 			name:        "annotation not applied yet",
 			cluster:     hibernatingCluster(false, nil),
-			wantReason:  corev1alpha1.ReasonStopping,
 			wantMessage: "waiting for CloudNativePG to start hibernating the cluster",
 		},
 		{
 			name:        "operator not reconciled yet",
 			cluster:     hibernatingCluster(true, nil),
-			wantReason:  corev1alpha1.ReasonStopping,
 			wantMessage: "waiting for CloudNativePG to start hibernating the cluster",
 		},
 		{
@@ -122,21 +122,28 @@ func TestStatusWhileStopped(t *testing.T) {
 			cluster: hibernatingCluster(true, &metav1.Condition{
 				Status: metav1.ConditionFalse, Reason: hibernation.HibernationConditionReasonWaitingPodsDeletion, Message: "Waiting for pg-1 to be deleted",
 			}),
-			wantReason:  corev1alpha1.ReasonStopping,
 			wantMessage: "CloudNativePG: Waiting for pg-1 to be deleted",
 		},
 		{
 			name:        "hibernated",
 			cluster:     hibernatingCluster(true, hibernated),
-			wantReason:  corev1alpha1.ReasonStopped,
 			wantMessage: "the engine is stopped",
+			wantStopped: true,
+			wantReady:   true,
 		},
 		{
 			name:        "hibernated, PgBouncer still stopping",
 			proxy:       true,
 			cluster:     hibernatingCluster(true, hibernated),
 			objs:        []client.Object{poolerDeployment(poolerName("pg"), 1)},
-			wantReason:  corev1alpha1.ReasonStopping,
+			wantMessage: "waiting for PgBouncer pods to stop (1 left)",
+		},
+		{
+			name:        "hibernated, read-only PgBouncer still stopping",
+			proxy:       true,
+			readOnly:    true,
+			cluster:     hibernatingCluster(true, hibernated),
+			objs:        []client.Object{poolerDeployment(poolerName("pg"), 0), poolerDeployment(poolerROName("pg"), 1)},
 			wantMessage: "waiting for PgBouncer pods to stop (1 left)",
 		},
 		{
@@ -144,19 +151,27 @@ func TestStatusWhileStopped(t *testing.T) {
 			proxy:       true,
 			cluster:     hibernatingCluster(true, hibernated),
 			objs:        []client.Object{poolerDeployment(poolerName("pg"), 0)},
-			wantReason:  corev1alpha1.ReasonStopped,
 			wantMessage: "the engine is stopped",
+			wantStopped: true,
+			wantReady:   true,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.cluster.Name, tt.cluster.Namespace = "pg", testNamespace
-			c := stopContext(t, stoppedInstance(true, tt.proxy), append(tt.objs, tt.cluster)...)
+			in := stoppedInstance(true, tt.proxy)
+			if tt.readOnly {
+				proxy := in.Spec.Components[common.ComponentProxy]
+				proxy.Parameters = &runtime.RawExtension{Raw: []byte(`{"readOnly":true}`)}
+				in.Spec.Components[common.ComponentProxy] = proxy
+			}
+			c := stopContext(t, in, append(tt.objs, tt.cluster)...)
 			got, err := (&Provider{}).Status(c)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Reason != tt.wantReason || got.Message != tt.wantMessage {
-				t.Fatalf("status = %s %q, want %s %q", got.Reason, got.Message, tt.wantReason, tt.wantMessage)
+			if got.Stopped != tt.wantStopped || got.Converged != tt.wantReady || got.Message != tt.wantMessage {
+				t.Fatalf("status = stopped %v, converged %v, %q; want stopped %v, converged %v, %q",
+					got.Stopped, got.Converged, got.Message, tt.wantStopped, tt.wantReady, tt.wantMessage)
 			}
 		})
 	}

@@ -1,0 +1,19 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: pg-lifecycle
+spec:
+  lifecycle:
+    runPolicy: Running
+status:
+  phase: Provisioned
+  (conditions[?type == 'Ready'].status | [0]): "True"
+  (components[?name == 'engine'].desiredReplicas | [0]): 1
+  (components[?name == 'proxy'].desiredReplicas | [0]): 1
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: pg-lifecycle-pooler
+spec:
+  instances: 1

@@ -48,14 +48,26 @@ func stopStatus(c *controller.Context, pg *cnpgv1.Cluster) (controller.Status, e
 		return controller.Stopping("CloudNativePG: " + message), nil
 	}
 
-	if _, ok := c.Instance().Spec.Components[common.ComponentProxy]; ok {
-		deployment := &appsv1.Deployment{}
-		err := c.Get(deployment, poolerName(c.Name()))
-		if err != nil && !apierrors.IsNotFound(err) {
-			return controller.Status{}, fmt.Errorf("failed to get the PgBouncer deployment: %w", err)
+	if proxy, ok := c.Instance().Spec.Components[common.ComponentProxy]; ok {
+		names := []string{poolerName(c.Name())}
+		params, err := proxyParameters(proxy)
+		if err != nil {
+			return controller.Status{}, fmt.Errorf("failed to decode the PgBouncer parameters: %w", err)
 		}
-		if err == nil && deployment.Status.Replicas > 0 {
-			return controller.Stopping(fmt.Sprintf("waiting for PgBouncer pods to stop (%d left)", deployment.Status.Replicas)), nil
+		if params.ReadOnly {
+			names = append(names, poolerROName(c.Name()))
+		}
+		var remaining int32
+		for _, name := range names {
+			deployment := &appsv1.Deployment{}
+			err := c.Get(deployment, name)
+			if err != nil && !apierrors.IsNotFound(err) {
+				return controller.Status{}, fmt.Errorf("failed to get the PgBouncer deployment %q: %w", name, err)
+			}
+			remaining += deployment.Status.Replicas
+		}
+		if remaining > 0 {
+			return controller.Stopping(fmt.Sprintf("waiting for PgBouncer pods to stop (%d left)", remaining)), nil
 		}
 	}
 	return controller.Stopped(), nil
