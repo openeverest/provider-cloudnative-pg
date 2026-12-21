@@ -10,6 +10,7 @@ import (
 	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
 	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg"
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg/barman"
 	batchv1 "k8s.io/api/batch/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -362,8 +363,9 @@ func seedingRestoreStatus(c *controller.Context, _ *backupv1alpha1.Restore) (con
 	return exec, nil
 }
 
-// CleanupBackup removes Barman backup data first for DeletionPolicy: Delete, then
-// deletes the CNPG Backup resource. Retain only removes that resource.
+// CleanupBackup removes backup data first for DeletionPolicy: Delete, then
+// deletes the CNPG Backup resource. Snapshot backups delete VolumeSnapshots;
+// Barman backups run a deletion Job. Retain only removes the CNPG Backup.
 // Return true only when cleanup is complete, false to requeue.
 func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.Backup) (bool, error) {
 	l := log.FromContext(c.Context())
@@ -374,6 +376,9 @@ func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.B
 		if apierrors.IsNotFound(err) {
 			if backup.Spec.DeletionPolicy == backupv1alpha1.BackupDeletionPolicyRetain {
 				return true, nil
+			}
+			if isVolumeSnapshotBackup(backup, nil) {
+				return deleteVolumeSnapshotBackupData(c, backup)
 			}
 			job := &batchv1.Job{}
 			if jobErr := c.Get(job, backupDeletionJobName(backup.Name)); jobErr != nil {
@@ -391,8 +396,17 @@ func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.B
 		return false, fmt.Errorf("get CloudNativePG backup: %w", err)
 	}
 
+	snapshot := isVolumeSnapshotBackup(backup, cnpgBackup)
 	if backup.Spec.DeletionPolicy != backupv1alpha1.BackupDeletionPolicyRetain {
-		done, err := p.deleteBackupData(c, backup, cnpgBackup)
+		var (
+			done bool
+			err  error
+		)
+		if snapshot {
+			done, err = deleteVolumeSnapshotBackupData(c, backup, cnpgBackup)
+		} else {
+			done, err = p.deleteBackupData(c, backup, cnpgBackup)
+		}
 		if err != nil {
 			return false, err
 		}
@@ -407,6 +421,28 @@ func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.B
 		}
 	}
 	return false, nil
+}
+
+func isVolumeSnapshotBackup(backup *backupv1alpha1.Backup, cnpgBackup *cnpgv1.Backup) bool {
+	if backup.Spec.VolumeSnapshot != nil {
+		return true
+	}
+	return cnpgBackup != nil && cnpgBackup.Spec.Method == cnpgv1.BackupMethodVolumeSnapshot
+}
+
+// deleteVolumeSnapshotBackupData removes the VolumeSnapshots of a snapshot
+// Backup. It waits while the CNPG Backup is still running so snapshots are
+// not deleted under the operator. cnpgBackup is nil when that Backup is
+// already gone; leftover snapshots are still removed.
+func deleteVolumeSnapshotBackupData(c *controller.Context, backup *backupv1alpha1.Backup, cnpgBackup ...*cnpgv1.Backup) (bool, error) {
+	if len(cnpgBackup) > 0 && cnpgBackup[0] != nil {
+		switch cnpgBackup[0].Status.Phase {
+		case cnpgv1.BackupPhasePending, cnpgv1.BackupPhaseStarted,
+			cnpgv1.BackupPhaseRunning, cnpgv1.BackupPhaseFinalizing:
+			return false, nil
+		}
+	}
+	return cnpg.DeleteBackupVolumeSnapshots(c, backup.Name)
 }
 
 // CleanupRestore has nothing to delete: CNPG has no Restore CR, and seeding

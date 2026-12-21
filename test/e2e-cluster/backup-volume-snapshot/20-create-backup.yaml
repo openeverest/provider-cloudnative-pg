@@ -10,5 +10,4 @@ spec:
   classRef:
     name: cnpg-barman-plugin
   volumeSnapshot: {}
-  # Retain: Delete does not yet remove VolumeSnapshot objects (SnapshotOwnerReference none).
-  deletionPolicy: Retain
+  deletionPolicy: Delete

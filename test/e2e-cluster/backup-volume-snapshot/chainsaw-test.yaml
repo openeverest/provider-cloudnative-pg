@@ -81,5 +81,6 @@ spec:
             timeout: 120s
             content: |
               set -eu
-              kubectl delete backup.backup.openeverest.io/on-demand-vs-backup -n "$NAMESPACE" --wait=true --timeout=60s || true
+              kubectl delete backup.backup.openeverest.io/on-demand-vs-backup -n "$NAMESPACE" --wait=true --timeout=90s
+              kubectl wait --for=delete volumesnapshot -l cnpg.io/backupName=on-demand-vs-backup -n "$NAMESPACE" --timeout=60s
               kubectl delete instance/vs-backup-test -n "$NAMESPACE" --wait=true --timeout=60s
