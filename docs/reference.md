@@ -26,6 +26,7 @@ The fields of the Instance itself (`spec.version`, `spec.components.<name>.repli
 
 | Version | engine |
 |---|---|
+| `19.0` | 19.0 (`ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie`) |
 | `18.7` | 18.7 (`ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie`) |
 | `18.6` | 18.6 (`ghcr.io/cloudnative-pg/postgresql:18.6-standard-trixie`) |
 | `18.4` | 18.4 (`ghcr.io/cloudnative-pg/postgresql:18.4-standard-trixie`) |
@@ -1039,12 +1040,24 @@ creation, and ignored when the Instance restores a backup
 
 InitDB is CNPG's initdb bootstrap: the application database and its
 owner (both CNPG's default, app, when unset; set both or neither), the
-Secret with the owner's password, locale and encoding, and SQL to run
-after initialization.
+Secret with the owner's password, locale and encoding, SQL to run
+after initialization, and optional import of databases from an
+externalClusters entry (initdb.import). Import is only applied at
+creation and cannot change once the Cluster exists.
 
 - Rule: builtinLocale is only available when localeProvider is set to `builtin` (`!has(self.builtinLocale) || self.localeProvider == 'builtin'`)
 - Rule: icuLocale is only available when localeProvider is set to `icu` (`!has(self.icuLocale) || self.localeProvider == 'icu'`)
 - Rule: icuRules is only available when localeProvider is set to `icu` (`!has(self.icuRules) || self.localeProvider == 'icu'`)
+
+#### `bootstrap.initdb.allowPublicConnectToPostgres`
+
+`boolean`
+
+Allows the `PUBLIC` pseudo-role to keep the `CONNECT` privilege on the
+`postgres` database, as PostgreSQL grants it by default. When `false`
+(the default), the operator revokes it when the cluster is bootstrapped.
+It only applies when the cluster is bootstrapped with `initdb`: the
+privileges of existing databases are never changed.
 
 #### `bootstrap.initdb.builtinLocale`
 
@@ -1443,7 +1456,7 @@ can be crash-consistent: PostgreSQL recovers it from its own pg_wal, as
 after a crash. On storage whose snapshots are copy-on-write clones, such
 as ZFS, the instance starts in seconds whatever the size. Only read at
 creation; initdb's database and owner name the existing application
-database and owner.
+database and owner. Mutually exclusive with initdb.import.
 
 #### `bootstrap.volumeSnapshot.name`
 
@@ -1865,7 +1878,7 @@ CREATE EXTENSION pg_partman in the partman schema of the application
 database and grants its owner the privileges to manage partitions. The
 worker runs maintenance for that database as the owner
 (pg_partman_bgw.dbname and pg_partman_bgw.role), on the primary only.
-Requires PostgreSQL 18.7+. Can only be enabled at creation; cannot be
+Requires PostgreSQL 18.7 or later. Can only be enabled at creation; cannot be
 turned off.
 
 #### `extensions.pgpartman.enabled`
@@ -2065,8 +2078,8 @@ TimescaleDBCommunity (image volume, Community Edition) is TimescaleDB with
 the Timescale License (TSL) components such as compression and continuous
 aggregates. The TSL is not open source: it allows internal use but
 prohibits offering TimescaleDB to third parties as a database service.
-Requires PostgreSQL 18.6 or later (18.6 and 18.7 each have their own build,
-matched to the database version); cannot be combined with timescaledb. Can
+Requires PostgreSQL 18.6 or 18.7 (each has its own build matched to the
+database version); cannot be combined with timescaledb. Can
 only be enabled at creation; cannot be turned off.
 
 #### `extensions.timescaledbCommunity.enabled`
@@ -2128,6 +2141,640 @@ available to replication slots. There is no CREATE EXTENSION.
 
 Enabled turns the extension on. Whether it can be turned off again,
 or only enabled at creation, depends on the extension.
+
+### `externalClusters`
+
+`[]object`
+
+ExternalClusters lists PostgreSQL servers this instance can reach as
+sources. Required when bootstrap.initdb.import is set: the import's
+source.externalCluster must name an entry here with connectionParameters
+(logical import connects over the network) and usually a password Secret.
+Ignored when the Instance restores a backup (spec.dataSource), which
+supplies its own external cluster for recovery.
+
+#### `externalClusters[].barmanObjectStore`
+
+`object`
+
+The configuration for the barman-cloud tool suite
+
+- Rule: s3AddressingStyle requires s3Credentials (`!has(self.s3AddressingStyle) || has(self.s3Credentials)`)
+
+#### `externalClusters[].barmanObjectStore.azureCredentials`
+
+`object`
+
+The credentials to use to upload data to Azure Blob Storage
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.connectionString`
+
+`object`
+
+The connection string to be used
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.connectionString.key`
+
+`string` · required
+
+The key to select
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.connectionString.name`
+
+`string` · required
+
+Name of the referent.
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.inheritFromAzureAD`
+
+`boolean`
+
+Use the Azure AD based authentication without providing explicitly the keys.
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.storageAccount`
+
+`object`
+
+The storage account where to upload data
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.storageAccount.key`
+
+`string` · required
+
+The key to select
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.storageAccount.name`
+
+`string` · required
+
+Name of the referent.
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.storageKey`
+
+`object`
+
+The storage account key to be used in conjunction
+with the storage account name
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.storageKey.key`
+
+`string` · required
+
+The key to select
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.storageKey.name`
+
+`string` · required
+
+Name of the referent.
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.storageSasToken`
+
+`object`
+
+A shared-access-signature to be used in conjunction with
+the storage account name
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.storageSasToken.key`
+
+`string` · required
+
+The key to select
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.storageSasToken.name`
+
+`string` · required
+
+Name of the referent.
+
+#### `externalClusters[].barmanObjectStore.azureCredentials.useDefaultAzureCredentials`
+
+`boolean`
+
+Use the default Azure authentication flow, which includes DefaultAzureCredential.
+This allows authentication using environment variables and managed identities.
+
+#### `externalClusters[].barmanObjectStore.data`
+
+`object`
+
+The configuration to be used to backup the data files
+When not defined, base backups files will be stored uncompressed and may
+be unencrypted in the object store, according to the bucket default
+policy.
+
+#### `externalClusters[].barmanObjectStore.data.additionalCommandArgs`
+
+`[]string`
+
+AdditionalCommandArgs represents additional arguments that can be appended
+to the 'barman-cloud-backup' command-line invocation. These arguments
+provide flexibility to customize the backup process further according to
+specific requirements or configurations.
+
+Example:
+In a scenario where specialized backup options are required, such as setting
+a specific timeout or defining custom behavior, users can use this field
+to specify additional command arguments.
+
+Note:
+It's essential to ensure that the provided arguments are valid and supported
+by the 'barman-cloud-backup' command, to avoid potential errors or unintended
+behavior during execution.
+
+#### `externalClusters[].barmanObjectStore.data.compression`
+
+`string` · one of `bzip2`, `gzip`, `lz4`, `snappy`, `zstd`
+
+Compress a backup file (a tar file per tablespace) while streaming it
+to the object store. Available options are empty string (no
+compression, default), `gzip`, `bzip2`, `lz4`, `snappy`, and `zstd`.
+
+#### `externalClusters[].barmanObjectStore.data.encryption`
+
+`string` · one of `AES256`, `aws:kms`
+
+Whenever to force the encryption of files (if the bucket is
+not already configured for that).
+Allowed options are empty string (use the bucket policy, default),
+`AES256` and `aws:kms`
+
+#### `externalClusters[].barmanObjectStore.data.immediateCheckpoint`
+
+`boolean`
+
+Control whether the I/O workload for the backup initial checkpoint will
+be limited, according to the `checkpoint_completion_target` setting on
+the PostgreSQL server. If set to true, an immediate checkpoint will be
+used, meaning PostgreSQL will complete the checkpoint as soon as
+possible. `false` by default.
+
+#### `externalClusters[].barmanObjectStore.data.jobs`
+
+`integer (int32)` · minimum 1
+
+The number of parallel jobs to be used to upload the backup, defaults
+to 2
+
+#### `externalClusters[].barmanObjectStore.data.restoreAdditionalCommandArgs`
+
+`[]string`
+
+Additional arguments that can be appended to the 'barman-cloud-restore'
+command-line invocation. These arguments provide flexibility to customize
+the data restore process further, according to specific requirements or
+configurations.
+
+Example:
+In a scenario where specialized restore options are required, such as setting
+a specific read timeout or defining custom behavior, users can use this field
+to specify additional command arguments.
+
+Note:
+It's essential to ensure that the provided arguments are valid and supported
+by the 'barman-cloud-restore' command, to avoid potential errors or unintended
+behavior during execution.
+
+#### `externalClusters[].barmanObjectStore.destinationPath`
+
+`string` · required · at least 1 characters
+
+The path where to store the backup (i.e. s3://bucket/path/to/folder)
+this path, with different destination folders, will be used for WALs
+and for data
+
+#### `externalClusters[].barmanObjectStore.endpointCA`
+
+`object`
+
+EndpointCA store the CA bundle of the barman endpoint.
+Useful when using self-signed certificates to avoid
+errors with certificate issuer and barman-cloud-wal-archive
+
+#### `externalClusters[].barmanObjectStore.endpointCA.key`
+
+`string` · required
+
+The key to select
+
+#### `externalClusters[].barmanObjectStore.endpointCA.name`
+
+`string` · required
+
+Name of the referent.
+
+#### `externalClusters[].barmanObjectStore.endpointURL`
+
+`string`
+
+Endpoint to be used to upload data to the cloud,
+overriding the automatic endpoint discovery
+
+#### `externalClusters[].barmanObjectStore.googleCredentials`
+
+`object`
+
+The credentials to use to upload data to Google Cloud Storage
+
+#### `externalClusters[].barmanObjectStore.googleCredentials.applicationCredentials`
+
+`object`
+
+The secret containing the Google Cloud Storage JSON file with the credentials
+
+#### `externalClusters[].barmanObjectStore.googleCredentials.applicationCredentials.key`
+
+`string` · required
+
+The key to select
+
+#### `externalClusters[].barmanObjectStore.googleCredentials.applicationCredentials.name`
+
+`string` · required
+
+Name of the referent.
+
+#### `externalClusters[].barmanObjectStore.googleCredentials.gkeEnvironment`
+
+`boolean`
+
+If set to true, will presume that it's running inside a GKE environment,
+default to false.
+
+#### `externalClusters[].barmanObjectStore.historyTags`
+
+`map[string]string`
+
+HistoryTags is a list of key value pairs that will be passed to the
+Barman --history-tags option.
+
+#### `externalClusters[].barmanObjectStore.s3AddressingStyle`
+
+`string` · one of `auto`, `virtual`, `path`
+
+How bucket names appear in S3 requests: `virtual` (bucket.endpoint/key),
+`path` (endpoint/bucket/key) or `auto` (boto3 decides, same as unset).
+Requires s3Credentials and Barman 3.18 or later.
+
+#### `externalClusters[].barmanObjectStore.s3Credentials`
+
+`object`
+
+The credentials to use to upload data to S3
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.accessKeyId`
+
+`object`
+
+The reference to the access key id
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.accessKeyId.key`
+
+`string` · required
+
+The key to select
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.accessKeyId.name`
+
+`string` · required
+
+Name of the referent.
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.inheritFromIAMRole`
+
+`boolean`
+
+Use the role based authentication without providing explicitly the keys.
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.region`
+
+`object`
+
+The reference to the secret containing the region name
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.region.key`
+
+`string` · required
+
+The key to select
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.region.name`
+
+`string` · required
+
+Name of the referent.
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.secretAccessKey`
+
+`object`
+
+The reference to the secret access key
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.secretAccessKey.key`
+
+`string` · required
+
+The key to select
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.secretAccessKey.name`
+
+`string` · required
+
+Name of the referent.
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.sessionToken`
+
+`object`
+
+The references to the session key
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.sessionToken.key`
+
+`string` · required
+
+The key to select
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.sessionToken.name`
+
+`string` · required
+
+Name of the referent.
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.sseCustomerKey`
+
+`object`
+
+Reference to the secret holding the key for Server-Side Encryption with
+Customer-provided keys (SSE-C): a base64-encoded 256-bit AES key.
+barman-cloud uses it to encrypt the objects it uploads and to read them
+back. Meant for S3-compatible providers that only support SSE-C
+(e.g. Hetzner Object Storage). Cannot be combined with `encryption`.
+Works with any authentication method. Changing the key makes the
+existing objects unreadable: use a new `destinationPath` or `serverName`.
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.sseCustomerKey.key`
+
+`string` · required
+
+The key to select
+
+#### `externalClusters[].barmanObjectStore.s3Credentials.sseCustomerKey.name`
+
+`string` · required
+
+Name of the referent.
+
+#### `externalClusters[].barmanObjectStore.serverName`
+
+`string`
+
+The server name on S3, the cluster name is used if this
+parameter is omitted
+
+#### `externalClusters[].barmanObjectStore.tags`
+
+`map[string]string`
+
+Tags is a list of key value pairs that will be passed to the
+Barman --tags option.
+
+#### `externalClusters[].barmanObjectStore.wal`
+
+`object`
+
+The configuration for the backup of the WAL stream.
+When not defined, WAL files will be stored uncompressed and may be
+unencrypted in the object store, according to the bucket default policy.
+
+#### `externalClusters[].barmanObjectStore.wal.archiveAdditionalCommandArgs`
+
+`[]string`
+
+Additional arguments that can be appended to the 'barman-cloud-wal-archive'
+command-line invocation. These arguments provide flexibility to customize
+the WAL archive process further, according to specific requirements or configurations.
+
+Example:
+In a scenario where specialized backup options are required, such as setting
+a specific timeout or defining custom behavior, users can use this field
+to specify additional command arguments.
+
+Note:
+It's essential to ensure that the provided arguments are valid and supported
+by the 'barman-cloud-wal-archive' command, to avoid potential errors or unintended
+behavior during execution.
+
+#### `externalClusters[].barmanObjectStore.wal.compression`
+
+`string` · one of `bzip2`, `gzip`, `lz4`, `snappy`, `xz`, `zstd`
+
+Compress a WAL file before sending it to the object store. Available
+options are empty string (no compression, default), `gzip`, `bzip2`,
+`lz4`, `snappy`, `xz`, and `zstd`.
+
+#### `externalClusters[].barmanObjectStore.wal.encryption`
+
+`string` · one of `AES256`, `aws:kms`
+
+Whenever to force the encryption of files (if the bucket is
+not already configured for that).
+Allowed options are empty string (use the bucket policy, default),
+`AES256` and `aws:kms`
+
+#### `externalClusters[].barmanObjectStore.wal.maxParallel`
+
+`integer` · minimum 1
+
+Number of WAL files to be either archived in parallel (when the
+PostgreSQL instance is archiving to a backup object store) or
+restored in parallel (when a PostgreSQL standby is fetching WAL
+files from a recovery object store). If not specified, WAL files
+will be processed one at a time. It accepts a positive integer as a
+value - with 1 being the minimum accepted value.
+
+#### `externalClusters[].barmanObjectStore.wal.restoreAdditionalCommandArgs`
+
+`[]string`
+
+Additional arguments that can be appended to the 'barman-cloud-wal-restore'
+command-line invocation. These arguments provide flexibility to customize
+the WAL restore process further, according to specific requirements or configurations.
+
+Example:
+In a scenario where specialized backup options are required, such as setting
+a specific timeout or defining custom behavior, users can use this field
+to specify additional command arguments.
+
+Note:
+It's essential to ensure that the provided arguments are valid and supported
+by the 'barman-cloud-wal-restore' command, to avoid potential errors or unintended
+behavior during execution.
+
+#### `externalClusters[].connectionParameters`
+
+`map[string]string`
+
+The list of connection parameters, such as dbname, host, username, etc
+
+#### `externalClusters[].name`
+
+`string` · required
+
+The server name, required
+
+#### `externalClusters[].password`
+
+`object`
+
+The reference to the password to be used to connect to the server.
+If a password is provided, CloudNativePG creates a PostgreSQL
+passfile at `/controller/external/NAME/pass` (where "NAME" is the
+cluster's name). This passfile is automatically referenced in the
+connection string when establishing a connection to the remote
+PostgreSQL server from the current PostgreSQL `Cluster`. This ensures
+secure and efficient password management for external clusters.
+
+#### `externalClusters[].password.key`
+
+`string` · required
+
+The key of the secret to select from.  Must be a valid secret key.
+
+#### `externalClusters[].password.name`
+
+`string` · default `""`
+
+Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+
+#### `externalClusters[].password.optional`
+
+`boolean`
+
+Specify whether the Secret or its key must be defined
+
+#### `externalClusters[].plugin`
+
+`object`
+
+The configuration of the plugin that is taking care
+of WAL archiving and backups for this external cluster
+
+#### `externalClusters[].plugin.enabled`
+
+`boolean` · default `true`
+
+Enabled is true if this plugin will be used
+
+#### `externalClusters[].plugin.isWALArchiver`
+
+`boolean` · default `false`
+
+Marks the plugin as the WAL archiver. At most one plugin can be
+designated as a WAL archiver. This cannot be enabled if the
+`.spec.backup.barmanObjectStore` configuration is present.
+
+#### `externalClusters[].plugin.name`
+
+`string` · required
+
+Name is the plugin name
+
+#### `externalClusters[].plugin.parameters`
+
+`map[string]string`
+
+Parameters is the configuration of the plugin
+
+#### `externalClusters[].sslCert`
+
+`object`
+
+The reference to an SSL certificate to be used to connect to this
+instance
+
+#### `externalClusters[].sslCert.key`
+
+`string` · required
+
+The key of the secret to select from.  Must be a valid secret key.
+
+#### `externalClusters[].sslCert.name`
+
+`string` · default `""`
+
+Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+
+#### `externalClusters[].sslCert.optional`
+
+`boolean`
+
+Specify whether the Secret or its key must be defined
+
+#### `externalClusters[].sslKey`
+
+`object`
+
+The reference to an SSL private key to be used to connect to this
+instance
+
+#### `externalClusters[].sslKey.key`
+
+`string` · required
+
+The key of the secret to select from.  Must be a valid secret key.
+
+#### `externalClusters[].sslKey.name`
+
+`string` · default `""`
+
+Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+
+#### `externalClusters[].sslKey.optional`
+
+`boolean`
+
+Specify whether the Secret or its key must be defined
+
+#### `externalClusters[].sslRootCert`
+
+`object`
+
+The reference to an SSL CA public key to be used to connect to this
+instance
+
+#### `externalClusters[].sslRootCert.key`
+
+`string` · required
+
+The key of the secret to select from.  Must be a valid secret key.
+
+#### `externalClusters[].sslRootCert.name`
+
+`string` · default `""`
+
+Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+
+#### `externalClusters[].sslRootCert.optional`
+
+`boolean`
+
+Specify whether the Secret or its key must be defined
 
 ### `managed`
 
@@ -2265,6 +2912,10 @@ superuser to create a new superuser. Defaults is `false`.
 
 Date and time after which the role's password is no longer valid.
 When omitted, the password will never expire (default).
+On a `DatabaseRole` whose password the operator generates with a
+`password.duration`, this is controlled by the operator instead: the role
+is valid until the generated password expires, and setting `validUntil`
+explicitly is rejected.
 
 #### `managed.services`
 
@@ -2958,6 +3609,8 @@ replication slot settings. pg_hba cannot be combined with pgHBA. CNPG
 reloads PostgreSQL, or restarts the instances for parameters that need
 it.
 
+- Rule: syncReplicaElectionConstraint and synchronous failure domain keys are mutually exclusive (`!(has(self.syncReplicaElectionConstraint) && self.syncReplicaElectionConstraint.enabled && has(self.synchronous) && ((has(self.synchronous.podFailureDomainKeys) && self.synchronous.podFailureDomainKeys.size() > 0) || (has(self.synchronous.nodeFailureDomainKeys) && self.synchronous.nodeFailureDomainKeys.size() > 0)))`)
+
 #### `postgresql.enableAlterSystem`
 
 `boolean`
@@ -3214,6 +3867,12 @@ Lists of shared preload libraries to add to the default ones
 Requirements to be met by sync replicas. This will affect how the "synchronous_standby_names" parameter will be
 set up.
 
+This field only applies to the legacy synchronous replication method.
+
+Deprecated: this field will be removed in CloudNativePG 1.33.0, along
+with the method. Use the failure domain options of
+`.spec.postgresql.synchronous` instead.
+
 #### `postgresql.syncReplicaElectionConstraint.enabled`
 
 `boolean` · required
@@ -3233,6 +3892,7 @@ A list of node labels values to extract and compare to evaluate if the pods resi
 Configuration of the PostgreSQL synchronous replication feature
 
 - Rule: dataDurability set to 'preferred' requires empty 'standbyNamesPre' and empty 'standbyNamesPost' (`self.dataDurability!='preferred' || ((!has(self.standbyNamesPre) || self.standbyNamesPre.size()==0) && (!has(self.standbyNamesPost) || self.standbyNamesPost.size()==0))`)
+- Rule: podFailureDomainKeys and nodeFailureDomainKeys are mutually exclusive (`!(has(self.podFailureDomainKeys) && self.podFailureDomainKeys.size() > 0 && has(self.nodeFailureDomainKeys) && self.nodeFailureDomainKeys.size() > 0)`)
 
 #### `postgresql.synchronous.dataDurability`
 
@@ -3271,6 +3931,25 @@ Method to select synchronous replication standbys from the listed
 servers, accepting 'any' (quorum-based synchronous replication) or
 'first' (priority-based synchronous replication) as values.
 
+#### `postgresql.synchronous.nodeFailureDomainKeys`
+
+`[]string`
+
+NodeFailureDomainKeys is a list of Node label keys used to define
+failure domains. The values are read exclusively from the labels of the
+Node hosting each instance Pod: when a Node cannot be found (for
+example, drained or deleted after the Pod was scheduled), the whole
+topology extraction fails and the constraint is not applied. When set,
+the operator selects synchronous replicas from instances running on
+nodes whose label values differ from the primary's node for all the
+specified keys, so that synchronous replication spans failure domains
+such as availability zones or regions.
+When the replicas in failure domains different from the primary's are
+not enough to satisfy the configured number of synchronous standbys,
+the constraint is not applied and synchronous replicas are selected as
+if this field were not set.
+Mutually exclusive with `podFailureDomainKeys`.
+
 #### `postgresql.synchronous.number`
 
 `integer` · required
@@ -3279,6 +3958,28 @@ Specifies the number of synchronous standby servers that
 transactions must wait for responses from.
 
 - Rule: The number of synchronous replicas should be greater than zero (`self > 0`)
+
+#### `postgresql.synchronous.podFailureDomainKeys`
+
+`[]string`
+
+PodFailureDomainKeys is a list of Pod label keys used to define failure
+domains. The values are read exclusively from the labels of each
+instance Pod: a listed label that is not present on the Pod makes the
+whole topology extraction fail, so that the constraint is not applied,
+and the Node hosting the Pod is never consulted. When
+set, the operator selects synchronous replicas from instances whose
+label values differ from the primary's for all the specified keys, so
+that synchronous replication spans failure domains such as availability
+zones or regions. Starting from Kubernetes 1.35, the
+`topology.kubernetes.io/zone` and `topology.kubernetes.io/region`
+labels are automatically copied from the Node onto each Pod at
+scheduling time.
+When the replicas in failure domains different from the primary's are
+not enough to satisfy the configured number of synchronous standbys,
+the constraint is not applied and synchronous replicas are selected as
+if this field were not set.
+Mutually exclusive with `nodeFailureDomainKeys`.
 
 #### `postgresql.synchronous.standbyNamesPost`
 

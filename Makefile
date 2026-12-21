@@ -32,18 +32,20 @@ CNPG_HELM_REPO ?= https://cloudnative-pg.github.io/charts
 # Namespace for standalone operator/plugin install (`make install-cloudnative-pg`).
 HELM_NAMESPACE ?= default
 
-# Released OpenEverest core used by the e2e tests; follows the API version pinned in go.mod.
-# While go.mod pins an unreleased commit (a pseudo-version, which has no chart),
-# the latest release is installed instead, with its own CRDs.
+# OpenEverest core used by the e2e tests: the release go.mod requires, an
+# exact version (a range would pick 2.0.0-dev.4, which SemVer ranks above
+# 2.0.0-alpha.2).
 OPENEVEREST_HELM_REPO ?= https://openeverest.github.io/helm-charts/
 OPENEVEREST_GO_VERSION := $(shell go list -m -f '{{.Version}}' github.com/openeverest/openeverest/v2 2>/dev/null | sed 's/^v//')
-OPENEVEREST_LATEST_RELEASE ?= 2.0.0-dev.4
-OPENEVEREST_CHART_VERSION ?= $(if $(shell echo '$(OPENEVEREST_GO_VERSION)' | grep -E '[0-9]{14}-[0-9a-f]{12}$$'),$(OPENEVEREST_LATEST_RELEASE),$(OPENEVEREST_GO_VERSION))
-# Until the next core release, run core main instead of the released chart:
-# the openeverest/helm-charts chart at this ref (a branch or tag) and the image
-# core's CI publishes from main (amd64 only). Empty installs the released
-# OPENEVEREST_CHART_VERSION.
-OPENEVEREST_CHARTS_REF ?= main
+# Set while go.mod requires a commit of core main (a pseudo-version).
+OPENEVEREST_GO_PSEUDO := $(shell echo '$(OPENEVEREST_GO_VERSION)' | grep -E '[0-9]{14}-[0-9a-f]{12}$$')
+OPENEVEREST_CHART_VERSION ?= $(OPENEVEREST_GO_VERSION)
+# While go.mod requires a commit of core main, which has no chart and whose
+# contract no release serves, run core main instead of the released chart:
+# set this to the openeverest/helm-charts ref (a branch or tag) to install,
+# e.g. main, with the image core's CI publishes from main (amd64 only). Empty
+# installs the released OPENEVEREST_CHART_VERSION.
+OPENEVEREST_CHARTS_REF ?=
 OPENEVEREST_CHARTS_DIR ?= $(LOCALBIN)/helm-charts
 OPENEVEREST_MAIN_IMAGE ?= ghcr.io/openeverest/openeverest-dev:0.0.0
 EVEREST_NAMESPACE ?= everest-system
@@ -97,6 +99,16 @@ ci: mod-tidy build vet lint test verify helm-lint helm-template ## Run all CI ch
 manifests: controller-gen ## Generate RBAC manifests using controller-gen from kubebuilder markers.
 	$(CONTROLLER_GEN) rbac:roleName=manager-role paths="./..." output:rbac:dir=config/rbac
 
+.PHONY: operator-crds
+operator-crds: ## Copy the CRDs of the CloudNativePG version pinned in go.mod.
+	@tmp=$$(mktemp); \
+	for crd in "$$(go list -m -f '{{.Dir}}' github.com/cloudnative-pg/cloudnative-pg)"/config/crd/bases/*.yaml; do \
+		cat "$$crd" >> "$$tmp"; \
+		printf '%s\n' '---' >> "$$tmp"; \
+	done; \
+	install -m 0644 "$$tmp" internal/operatorcrds/crd.yaml; \
+	rm -f "$$tmp"
+
 .PHONY: helm-sync-rbac
 helm-sync-rbac: yq ## Sync generated RBAC rules into the Helm chart.
 	@echo "Syncing RBAC rules from config/rbac/role.yaml to Helm chart..."
@@ -104,20 +116,37 @@ helm-sync-rbac: yq ## Sync generated RBAC rules into the Helm chart.
 	@echo "Done."
 
 .PHONY: generate
-generate: manifests helm-sync-rbac ## Run all code generation (RBAC + Helm sync + provider spec and docs/reference.md from definition/).
+generate: manifests operator-crds helm-sync-rbac ## Run all code generation (RBAC + operator CRDs + Helm sync + provider spec and docs/reference.md).
 	go generate ./...
 	@echo "All generation complete."
 
+GENERATED_PATHS = config/ definition/ internal/operatorcrds/ $(CHART_DIR)/generated/ docs/ $(CHART_DIR)/Chart.yaml \
+	$(CHART_DIR)/templates/_openeverest_contract.tpl \
+	$(CHART_DIR)/templates/openeverest-compat-check.yaml
+
 .PHONY: verify
-verify: ## Verify that generated files are up-to-date (for CI).
+verify: ## Verify that generated files are up-to-date and the chart is stamped with the OpenEverest it is built against (for CI).
 	@$(MAKE) generate
-	@if git diff --quiet -- config/ definition/ $(CHART_DIR)/generated/ docs/ && [ -z "$$(git ls-files --others --exclude-standard -- docs/)" ]; then \
+	@if [ -z "$$(git status --porcelain -- $(GENERATED_PATHS))" ]; then \
 		echo "Generated files are up-to-date."; \
 	else \
 		echo "ERROR: Generated files are out of date. Run 'make generate' and commit the changes."; \
-		git diff -- config/ definition/ $(CHART_DIR)/generated/ docs/; \
+		git status --short -- $(GENERATED_PATHS); \
+		git diff -- $(GENERATED_PATHS); \
 		exit 1; \
 	fi
+	go tool provider-sdk verify --chart-dir $(CHART_DIR)
+
+##@ Release
+
+.PHONY: bump
+bump: yq ## Set the provider release to VERSION in Chart.yaml and values.yaml and regenerate; commit the result, then tag vVERSION.
+	@if [ -z "$(VERSION)" ]; then echo "Usage: make bump VERSION=X.Y.Z"; exit 1; fi
+	$(YQ) -i '.version = "$(VERSION)" | .appVersion = "$(VERSION)"' $(CHART_DIR)/Chart.yaml
+	@# sed, not yq, which would strip the blank lines of values.yaml.
+	sed -i -E '/^image:/,/^[^ #]/ s/^(  tag: ).*/\1"$(VERSION)"/' $(CHART_DIR)/values.yaml
+	@grep -q '^  tag: "$(VERSION)"$$' $(CHART_DIR)/values.yaml || { echo "ERROR: could not set image.tag in $(CHART_DIR)/values.yaml"; exit 1; }
+	@$(MAKE) generate
 
 ##@ Build
 
@@ -195,6 +224,10 @@ test-integration-extensions: ## Run the extensions integration test for extensio
 test-integration-imagevolume: ## Run the image-volume extensions integration test (needs PostgreSQL 18 images and Kubernetes ImageVolume).
 	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/extensions/imagevolume
 
+.PHONY: test-integration-import
+test-integration-import: ## Run bootstrap.initdb.import integration tests (chainsaw; needs a Ready provider + CNPG).
+	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/import
+
 .PHONY: test-e2e-cluster
 test-e2e-cluster: ## Run e2e-cluster suites (chainsaw) against OpenEverest core and this provider (see `make install-openeverest`).
 	. ./test/vars.sh && chainsaw test --config ./test/e2e-cluster/.chainsaw.yaml ./test/e2e-cluster
@@ -261,7 +294,7 @@ deploy-provider-ci: helm-deps ## Deploy the provider via Helm for CI (IMG must a
 		--wait --timeout 5m
 
 .PHONY: install-openeverest
-install-openeverest: ## Install OpenEverest core (CRDs, server, controller, UI): core main while OPENEVEREST_CHARTS_REF is set, else the release matching go.mod.
+install-openeverest: ## Install OpenEverest core (CRDs, server, controller, UI): the release go.mod requires, or core main while OPENEVEREST_CHARTS_REF is set.
 ifneq ($(OPENEVEREST_CHARTS_REF),)
 	rm -rf $(OPENEVEREST_CHARTS_DIR)
 	git clone --quiet --depth 1 --branch $(OPENEVEREST_CHARTS_REF) https://github.com/openeverest/helm-charts $(OPENEVEREST_CHARTS_DIR)
@@ -277,9 +310,15 @@ ifneq ($(OPENEVEREST_CHARTS_REF),)
 	  --set server.image.tag=$(lastword $(subst :, ,$(OPENEVEREST_MAIN_IMAGE))) \
 	  --set server.image.pullPolicy=Always \
 	  --wait --timeout 10m
-	@# The CRDs of the core pinned in go.mod, which may be ahead of the chart's.
+ifneq ($(OPENEVEREST_GO_PSEUDO),)
+	@# The CRDs of the core commit go.mod requires, which may be ahead of the chart's.
 	$(MAKE) install-openeverest-crds
+endif
 else
+ifneq ($(OPENEVEREST_GO_PSEUDO),)
+	@echo "go.mod requires a commit of core main ($(OPENEVEREST_GO_VERSION)), which no released chart serves: set OPENEVEREST_CHARTS_REF=main." >&2
+	@exit 1
+endif
 	helm repo add openeverest $(OPENEVEREST_HELM_REPO) >/dev/null 2>&1 || true
 	helm repo update openeverest
 	helm upgrade --install everest-core openeverest/openeverest \

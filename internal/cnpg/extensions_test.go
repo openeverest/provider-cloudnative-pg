@@ -115,7 +115,8 @@ func TestValidateExtensions(t *testing.T) {
 		wantErr         bool
 	}{
 		{name: "none enabled on PG 17", engineVersion: "17.10"},
-		{name: "image volume on PG 18", custom: withExtensions(components.ExtensionsSpec{TimescaleDB: on}), engineVersion: "18.4"},
+		{name: "image volume on PG 18", custom: withExtensions(components.ExtensionsSpec{PostGIS: on}), engineVersion: "18.4"},
+		{name: "image volume on PG 19", custom: withExtensions(components.ExtensionsSpec{PostGIS: on}), engineVersion: "19.0"},
 		{name: "image volume on PG 18 from spec.version", custom: withExtensions(components.ExtensionsSpec{PostGIS: on}), instanceVersion: "18.4"},
 		{name: "image volume on PG 17", custom: withExtensions(components.ExtensionsSpec{PgIVM: on}), engineVersion: "17.10", wantErr: true},
 		{name: "image volume on the default version (PG 18)", custom: withExtensions(components.ExtensionsSpec{Wal2JSON: on})},
@@ -124,17 +125,29 @@ func TestValidateExtensions(t *testing.T) {
 		{name: "pgrouting with postgis", custom: withExtensions(components.ExtensionsSpec{PostGIS: on, PgRouting: on}), engineVersion: "18.4"},
 		{name: "pgrouting without postgis", custom: withExtensions(components.ExtensionsSpec{PgRouting: on}), engineVersion: "18.4", wantErr: true},
 		{name: "timescaledb community on PG 18.6", custom: withExtensions(components.ExtensionsSpec{TimescaleDBCommunity: on}), engineVersion: "18.6"},
-		{name: "timescaledb community on PG 18.10", custom: withExtensions(components.ExtensionsSpec{TimescaleDBCommunity: on}), engineVersion: "18.10"},
+		{name: "timescaledb community on PG 18.10", custom: withExtensions(components.ExtensionsSpec{TimescaleDBCommunity: on}), engineVersion: "18.10", wantErr: true},
+		{name: "timescaledb oss on PG 18.6", custom: withExtensions(components.ExtensionsSpec{TimescaleDB: on}), engineVersion: "18.6"},
+		{name: "timescaledb oss on PG 18.7", custom: withExtensions(components.ExtensionsSpec{TimescaleDB: on}), engineVersion: "18.7"},
+		{name: "timescaledb oss on PG 18.8", custom: withExtensions(components.ExtensionsSpec{TimescaleDB: on}), engineVersion: "18.8", wantErr: true},
+		{name: "timescaledb oss on PG 19", custom: withExtensions(components.ExtensionsSpec{TimescaleDB: on}), engineVersion: "19.0", wantErr: true},
+		{name: "timescaledb oss on PG 18.4", custom: withExtensions(components.ExtensionsSpec{TimescaleDB: on}), engineVersion: "18.4", wantErr: true},
 		{name: "timescaledb community on PG 18.6 from spec.version", custom: withExtensions(components.ExtensionsSpec{TimescaleDBCommunity: on}), instanceVersion: "18.6"},
 		{name: "timescaledb community on PG 18.4", custom: withExtensions(components.ExtensionsSpec{TimescaleDBCommunity: on}), engineVersion: "18.4", wantErr: true},
 		{name: "both timescaledb editions", custom: withExtensions(components.ExtensionsSpec{TimescaleDB: on, TimescaleDBCommunity: on}), engineVersion: "18.6", wantErr: true},
 		{name: "pg_cron and pg_repack on PG 18", custom: withExtensions(components.ExtensionsSpec{PgCron: on, PgRepack: on}), engineVersion: "18.4"},
+		{name: "pg_cron on PG 19", custom: withExtensions(components.ExtensionsSpec{PgCron: on}), engineVersion: "19.0"},
+		{name: "pg_repack on PG 19", custom: withExtensions(components.ExtensionsSpec{PgRepack: on}), engineVersion: "19.0"},
 		{name: "pg_repack on PG 17", custom: withExtensions(components.ExtensionsSpec{PgRepack: on}), engineVersion: "17.10", wantErr: true},
 		{name: "pg_cron in the application database", custom: withCronDatabase(withExtensions(components.ExtensionsSpec{PgCron: on}), "app"), engineVersion: "18.4"},
 		{name: "pg_cron in the custom application database", custom: withCronDatabase(withBootstrapDatabase(withExtensions(components.ExtensionsSpec{PgCron: on}), "jobs"), "jobs"), engineVersion: "18.4"},
 		{name: "pg_cron in another database", custom: withCronDatabase(withExtensions(components.ExtensionsSpec{PgCron: on}), "postgres"), engineVersion: "18.4", wantErr: true},
 		{name: "cron.database_name without pg_cron", custom: withCronDatabase(withExtensions(components.ExtensionsSpec{PgVector: on}), "postgres"), engineVersion: "18.4"},
 		{name: "pg_partman on PG 18", custom: withExtensions(components.ExtensionsSpec{PgPartman: on}), engineVersion: "18.7"},
+		{name: "pg_partman on PG 19", custom: withExtensions(components.ExtensionsSpec{PgPartman: on}), engineVersion: "19.0"},
+		{name: "AGE on PG 19", custom: withExtensions(components.ExtensionsSpec{AGE: on}), engineVersion: "19.0", wantErr: true},
+		{name: "first-last-agg on PG 19", custom: withExtensions(components.ExtensionsSpec{FirstLastAgg: on}), engineVersion: "19.0", wantErr: true},
+		{name: "pg-jsonschema on PG 19", custom: withExtensions(components.ExtensionsSpec{PgJSONSchema: on}), engineVersion: "19.0", wantErr: true},
+		{name: "DocumentDB on PG 19", custom: withExtensions(components.ExtensionsSpec{DocumentDB: on}), engineVersion: "19.0", wantErr: true},
 		{name: "pg_partman on PG 18.6", custom: withExtensions(components.ExtensionsSpec{PgPartman: on}), engineVersion: "18.6", wantErr: true},
 		{name: "pg_partman on PG 17", custom: withExtensions(components.ExtensionsSpec{PgPartman: on}), engineVersion: "17.6", wantErr: true},
 		{name: "pg_partman worker in the application database", custom: withParameters(withExtensions(components.ExtensionsSpec{PgPartman: on}), map[string]string{"pg_partman_bgw.dbname": "app"}), engineVersion: "18.7"},
@@ -144,6 +157,7 @@ func TestValidateExtensions(t *testing.T) {
 		{name: "pg_duckdb on PG 17", custom: withExtensions(components.ExtensionsSpec{PgDuckDB: on}), engineVersion: "17.6", wantErr: true},
 		{name: "pg_partman worker as another role", custom: withParameters(withExtensions(components.ExtensionsSpec{PgPartman: on}), map[string]string{"pg_partman_bgw.role": "maintainer"}), engineVersion: "18.7"},
 		{name: "custom extension on PG 18.7", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom"}}}), engineVersion: "18.7"},
+		{name: "custom extension on PG 19", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom"}}}), engineVersion: "19.0"},
 		{name: "custom extension on PG 17", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom"}}}), engineVersion: "17.10", wantErr: true},
 		{name: "custom extension missing name", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{}}}), engineVersion: "18.7", wantErr: true},
 		{name: "custom direct image missing reference", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom", Image: &corev1.ImageVolumeSource{}}}}), engineVersion: "18.7", wantErr: true},
@@ -533,6 +547,7 @@ func TestResolveExtensionImages(t *testing.T) {
 				ExtensionAnnotationPrefix + "18.pg-repack-a":       "pg-repack",
 				ExtensionAnnotationPrefix + "18.pg-repack-b":       "pg-repack",
 				MaxVersionAnnotationPrefix + "18.pg-repack-b":      "18.7",
+				SQLVersionAnnotationPrefix + "19.pg-cron":          "1.6",
 			},
 		},
 		Spec: cnpgv1.ImageCatalogSpec{Images: []cnpgv1.CatalogImage{
@@ -547,6 +562,9 @@ func TestResolveExtensionImages(t *testing.T) {
 				{Name: "postgis"},
 				{Name: "rum"},
 				{Name: "documentdb"},
+			}},
+			{Major: 19, Image: "pg:19", Extensions: []cnpgv1.ExtensionConfiguration{
+				{Name: "pg-cron", ImageVolumeSource: corev1.ImageVolumeSource{Reference: "registry.example/pg-cron:19"}},
 			}},
 		}},
 	}
@@ -582,6 +600,10 @@ func TestResolveExtensionImages(t *testing.T) {
 		{
 			name: "minimum compares numerically", custom: withExtensions(components.ExtensionsSpec{PgCron: on}),
 			version: "18.10", want: ExtensionImages{"pg-cron": {Config: cron("registry.example/pg-cron:new"), SQLVersion: "1.6"}},
+		},
+		{
+			name: "PostgreSQL 19 build", custom: withExtensions(components.ExtensionsSpec{PgCron: on}),
+			version: "19.0", want: ExtensionImages{"pg-cron": {Config: cron("registry.example/pg-cron:19"), SQLVersion: "1.6"}},
 		},
 		{name: "overlapping entries", custom: withExtensions(components.ExtensionsSpec{PgRepack: on}), version: "18.6", wantErr: true},
 		{
@@ -768,6 +790,26 @@ func TestBuildExtensionsDatabase(t *testing.T) {
 	if db.Spec.Name != "embeddings" || db.Spec.Owner != "ml" {
 		t.Fatalf("unexpected identity: name=%q owner=%q", db.Spec.Name, db.Spec.Owner)
 	}
+
+	custom.Managed = &cnpgv1.ManagedConfiguration{Roles: []cnpgv1.RoleConfiguration{
+		{Name: "reporting", Ensure: cnpgv1.EnsurePresent},
+		{Name: "retired", Ensure: cnpgv1.EnsureAbsent},
+	}}
+	db = BuildExtensionsDatabase("my-pg", custom, nil)
+	wantConnect := []cnpgv1.UsageSpec{
+		{Name: "reporting", Type: cnpgv1.GrantUsageSpecType},
+	}
+	if db.Spec.Permissions == nil || !reflect.DeepEqual(db.Spec.Permissions.Connect, wantConnect) {
+		t.Fatalf("managed role permissions = %+v, want %+v", db.Spec.Permissions, wantConnect)
+	}
+
+	custom.Managed = &cnpgv1.ManagedConfiguration{Roles: []cnpgv1.RoleConfiguration{
+		{Name: "retired", Ensure: cnpgv1.EnsureAbsent},
+	}}
+	custom.Extensions = nil
+	if db := BuildExtensionsDatabase("my-pg", custom, nil); db != nil {
+		t.Fatalf("expected no Database for absent managed roles only, got %+v", db)
+	}
 }
 
 func TestSyncExtensionsDatabase(t *testing.T) {
@@ -785,6 +827,21 @@ func TestSyncExtensionsDatabase(t *testing.T) {
 	}
 	if len(db.OwnerReferences) != 1 || db.OwnerReferences[0].Name != "pg" {
 		t.Errorf("ownerReferences = %+v, want the Instance", db.OwnerReferences)
+	}
+
+	c, cl = newExtensionsTestContext(t)
+	managed := &components.CNPGCustomSpec{Managed: &cnpgv1.ManagedConfiguration{
+		Roles: []cnpgv1.RoleConfiguration{{Name: "cert_user"}},
+	}}
+	if err := SyncExtensionsDatabase(c, managed, nil); err != nil {
+		t.Fatalf("SyncExtensionsDatabase with managed roles: %v", err)
+	}
+	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: "ns", Name: "pg-extensions"}, db); err != nil {
+		t.Fatalf("get managed-role Database: %v", err)
+	}
+	if db.Spec.Permissions == nil || len(db.Spec.Permissions.Connect) != 1 ||
+		db.Spec.Permissions.Connect[0].Name != "cert_user" {
+		t.Errorf("managed role permissions = %+v", db.Spec.Permissions)
 	}
 
 	c, cl = newExtensionsTestContext(t)
@@ -832,6 +889,13 @@ func TestValidateExtensionsNotDisabled(t *testing.T) {
 
 func TestExtensionsWait(t *testing.T) {
 	pgvector := withExtensions(components.ExtensionsSpec{PgVector: on})
+	managed := &components.CNPGCustomSpec{Managed: &cnpgv1.ManagedConfiguration{
+		Roles: []cnpgv1.RoleConfiguration{{Name: "reporting"}},
+	}}
+	pendingPermission := extensionsDatabase(1, 1, true)
+	pendingPermission.Status.Permissions = []cnpgv1.DatabasePermissionStatus{{
+		Privilege: "CONNECT", Name: "reporting", Applied: false,
+	}}
 	tests := []struct {
 		name        string
 		custom      *components.CNPGCustomSpec
@@ -844,6 +908,8 @@ func TestExtensionsWait(t *testing.T) {
 		{name: "status from a previous generation", custom: pgvector, db: extensionsDatabase(2, 1, true, "vector"), wantBlocked: true},
 		{name: "extension not applied", custom: pgvector, db: extensionsDatabase(1, 1, false, "vector"), wantBlocked: true},
 		{name: "extension applied", custom: pgvector, db: extensionsDatabase(1, 1, true, "vector")},
+		{name: "managed role Database missing", custom: managed, wantBlocked: true},
+		{name: "managed role permission pending", custom: managed, db: pendingPermission, wantBlocked: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

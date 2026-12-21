@@ -153,6 +153,21 @@ func TestValidate(t *testing.T) {
 			want: []string{"spec.components[engine].parameters.bootstrap.volumeSnapshot"},
 		},
 		{
+			name: "bootstrap initdb import without the named external cluster",
+			mutate: engineParameters(`{"bootstrap":{"initdb":{"import":{"type":"microservice","databases":["angus"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"other","connectionParameters":{"host":"pg"}}]}`),
+			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import.source.externalCluster"},
+		},
+		{
+			name: "bootstrap initdb import microservice with two databases",
+			mutate: engineParameters(`{"bootstrap":{"initdb":{"import":{"type":"microservice","databases":["a","b"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"source-pg","connectionParameters":{"host":"pg"}}]}`),
+			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import.databases"},
+		},
+		{
+			name: "bootstrap initdb import with a volumeSnapshot",
+			mutate: engineParameters(`{"bootstrap":{"volumeSnapshot":{"name":"snap-1"},"initdb":{"import":{"type":"microservice","databases":["angus"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"source-pg","connectionParameters":{"host":"pg"}}]}`),
+			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import"},
+		},
+		{
 			name: "proxy with an unsupported pool mode",
 			mutate: func(in *corev1alpha1.Instance) {
 				in.Spec.Components[common.ComponentProxy] = corev1alpha1.ComponentSpec{

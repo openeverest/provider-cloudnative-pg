@@ -17,7 +17,7 @@ import (
 )
 
 // Image volumes need extension_control_path, added in PostgreSQL 18.
-const imageVolumePostgresMajor = "18"
+const imageVolumeMinPostgresMajor = 18
 
 // SQLVersionAnnotationPrefix keys, on the extensions ClusterImageCatalog, the
 // CREATE EXTENSION version of each image as <prefix><major>.<extension name>;
@@ -65,6 +65,9 @@ type extension struct {
 	// extension image runs on, when its binaries need a newer minor than the
 	// image-volume major alone guarantees.
 	minPostgresVersion string
+	// maxPostgresVersion is the first unsupported release (exclusive), used
+	// for images compiled for an exact PostgreSQL minor range.
+	maxPostgresVersion string
 	preloadLibraries   []string
 	// defaultParameters apply unless set in parameters.postgresql.parameters.
 	defaultParameters map[string]string
@@ -97,12 +100,14 @@ type extensionSQL struct {
 // Ordered so that dependencies are created first (postgis before pgrouting).
 var firstClassExtensions = []extension{
 	{
-		field:            "timescaledb",
-		toggle:           func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.TimescaleDB },
-		catalogEntry:     "timescaledb-oss",
-		sqlExtension:     "timescaledb",
-		preloadLibraries: []string{"timescaledb"},
-		conflicts:        []string{"timescaledbCommunity"},
+		field:              "timescaledb",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.TimescaleDB },
+		catalogEntry:       "timescaledb-oss",
+		sqlExtension:       "timescaledb",
+		minPostgresVersion: "18.6",
+		maxPostgresVersion: "18.8",
+		preloadLibraries:   []string{"timescaledb"},
+		conflicts:          []string{"timescaledbCommunity"},
 		// From the upstream timescaledb-oss Cluster example.
 		defaultParameters: map[string]string{
 			"timescaledb.telemetry_level": "off",
@@ -117,6 +122,7 @@ var firstClassExtensions = []extension{
 		// Timescale builds the TSL library against the latest minor; 2.30+
 		// calls visibilitymap_clear_locked, which PostgreSQL added in 18.6.
 		minPostgresVersion: "18.6",
+		maxPostgresVersion: "18.8",
 		preloadLibraries:   []string{"timescaledb"},
 		conflicts:          []string{"timescaledb"},
 		defaultParameters: map[string]string{
@@ -171,10 +177,11 @@ var firstClassExtensions = []extension{
 		outputPlugin: "wal2json",
 	},
 	{
-		field:        "age",
-		toggle:       func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.AGE },
-		catalogEntry: "age",
-		sqlExtension: "age",
+		field:              "age",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.AGE },
+		catalogEntry:       "age",
+		sqlExtension:       "age",
+		maxPostgresVersion: "19.0",
 		// Non-superusers cannot LOAD it from an image volume (only $libdir/plugins).
 		preloadLibraries: []string{"age"},
 		// CREATE EXTENSION creates ag_catalog as the superuser, and AGE refuses a
@@ -219,11 +226,10 @@ var firstClassExtensions = []extension{
 		bootstrapSQL:    grantOwnerPartman,
 	},
 	{
-		field:        "pgduckdb",
-		toggle:       func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgDuckDB },
-		catalogEntry: "pg-duckdb",
-		sqlExtension: "pg_duckdb",
-		// Only built for 18.7, which changed the extension ABI.
+		field:              "pgduckdb",
+		toggle:             func(e *components.ExtensionsSpec) *components.ExtensionToggle { return e.PgDuckDB },
+		catalogEntry:       "pg-duckdb",
+		sqlExtension:       "pg_duckdb",
 		minPostgresVersion: "18.7",
 		preloadLibraries:   []string{"pg_duckdb"},
 		// Only superusers and members of this role can run queries in DuckDB.
@@ -263,6 +269,7 @@ var firstClassExtensions = []extension{
 		catalogEntry:       "first-last-agg",
 		sqlExtension:       "first_last_agg",
 		minPostgresVersion: "18.7",
+		maxPostgresVersion: "19.0",
 	},
 	{
 		field:              "ip4r",
@@ -361,6 +368,7 @@ var firstClassExtensions = []extension{
 		catalogEntry:       "pg-jsonschema",
 		sqlExtension:       "pg_jsonschema",
 		minPostgresVersion: "18.7",
+		maxPostgresVersion: "19.0",
 	},
 	{
 		field:              "pgcsv",
@@ -389,6 +397,7 @@ var firstClassExtensions = []extension{
 		catalogEntry:             "documentdb",
 		sqlExtension:             "documentdb",
 		minPostgresVersion:       "18.7",
+		maxPostgresVersion:       "19.0",
 		additionalCatalogEntries: []string{"pg-cron", "postgis", "rum"},
 		sqlExtensions: []extensionSQL{
 			{name: "pg_cron", catalogEntry: "pg-cron"},
@@ -476,7 +485,7 @@ func enabledExtensions(custom *components.CNPGCustomSpec) []extension {
 	return enabled
 }
 
-// ValidateExtensions checks that image-volume extensions run on PostgreSQL 18
+// ValidateExtensions checks that image-volume extensions run on PostgreSQL 18+
 // (and their minimum minor), that dependencies are enabled too, that no
 // conflicting extensions are enabled together, and that parameters naming the
 // extension's database point to the application database. ImageVolume support
@@ -485,16 +494,23 @@ func enabledExtensions(custom *components.CNPGCustomSpec) []extension {
 func ValidateExtensions(custom *components.CNPGCustomSpec, engineVersion, instanceVersion string) error {
 	version := postgresVersion(engineVersion, instanceVersion)
 	major := postgresMajor(engineVersion, instanceVersion)
+	majorNumber, majorErr := strconv.Atoi(major)
+	if majorErr != nil {
+		return fmt.Errorf("invalid PostgreSQL major %q: %w", major, majorErr)
+	}
 	enabled := enabledExtensions(custom)
 	for _, ext := range enabled {
-		if ext.catalogEntry != "" && major != imageVolumePostgresMajor {
+		if ext.catalogEntry != "" && majorNumber < imageVolumeMinPostgresMajor {
 			return fmt.Errorf(
-				"extensions.%s requires PostgreSQL 18 (got major %q); set spec.version to a 18.x release (e.g. %q); also requires Kubernetes ImageVolume (1.35+, or 1.33/1.34 with the ImageVolume feature gate)",
-				ext.field, major, common.PostgresDefaultVersion,
+				"extensions.%s requires PostgreSQL 18 or later (got major %q); set spec.version to a supported 18.x release; also requires Kubernetes ImageVolume (1.35+, or 1.33/1.34 with the ImageVolume feature gate)",
+				ext.field, major,
 			)
 		}
 		if ext.minPostgresVersion != "" && !versionAtLeast(version, ext.minPostgresVersion) {
 			return fmt.Errorf("extensions.%s requires PostgreSQL %s or later (got %q)", ext.field, ext.minPostgresVersion, version)
+		}
+		if ext.maxPostgresVersion != "" && versionAtLeast(version, ext.maxPostgresVersion) {
+			return fmt.Errorf("extensions.%s requires PostgreSQL earlier than %s (got %q)", ext.field, ext.maxPostgresVersion, version)
 		}
 		for _, required := range ext.requires {
 			if !slices.ContainsFunc(enabled, func(e extension) bool { return e.field == required }) {
@@ -530,8 +546,8 @@ func ValidateExtensions(custom *components.CNPGCustomSpec, engineVersion, instan
 		if ext.Name == "" {
 			return fmt.Errorf("extensions.custom name is required")
 		}
-		if major != imageVolumePostgresMajor {
-			return fmt.Errorf("extensions.custom.%s requires PostgreSQL 18 (got major %q)", ext.Name, major)
+		if majorNumber < imageVolumeMinPostgresMajor {
+			return fmt.Errorf("extensions.custom.%s requires PostgreSQL 18 or later (got major %q)", ext.Name, major)
 		}
 		if seenNames[ext.Name] {
 			return fmt.Errorf("extensions.custom.%s duplicates an enabled extension image name", ext.Name)
@@ -907,15 +923,18 @@ func createdExtensions(custom *components.CNPGCustomSpec) []extension {
 	return created
 }
 
-// BuildExtensionsDatabase builds the CNPG Database CR that runs CREATE EXTENSION
-// for the enabled extensions in the application database, or nil if none need it.
+// BuildExtensionsDatabase builds the CNPG Database CR that manages extensions
+// and database-level CONNECT privileges in the application database.
 func BuildExtensionsDatabase(clusterName string, custom *components.CNPGCustomSpec, images ExtensionImages) *cnpgv1.Database {
 	created := createdExtensions(custom)
 	var customCreated []components.CustomExtension
 	if custom != nil && custom.Extensions != nil {
 		customCreated = custom.Extensions.Custom
 	}
-	if len(created) == 0 && !slices.ContainsFunc(customCreated, func(ext components.CustomExtension) bool { return ext.SQLName != "" }) {
+	connect := managedRoleConnectPermissions(custom)
+	if len(created) == 0 &&
+		!slices.ContainsFunc(customCreated, func(ext components.CustomExtension) bool { return ext.SQLName != "" }) &&
+		len(connect) == 0 {
 		return nil
 	}
 
@@ -957,6 +976,10 @@ func BuildExtensionsDatabase(clusterName string, custom *components.CNPGCustomSp
 	}
 
 	dbName, owner := applicationDatabaseIdentity(custom)
+	var permissions *cnpgv1.DatabasePermissionsSpec
+	if len(connect) > 0 {
+		permissions = &cnpgv1.DatabasePermissionsSpec{Connect: connect}
+	}
 	return &cnpgv1.Database{
 		Spec: cnpgv1.DatabaseSpec{
 			Name:  dbName,
@@ -967,8 +990,23 @@ func BuildExtensionsDatabase(clusterName string, custom *components.CNPGCustomSp
 			// retain: deleting this CR must not DROP the application database.
 			ReclaimPolicy: cnpgv1.DatabaseReclaimRetain,
 			Extensions:    specs,
+			Permissions:   permissions,
 		},
 	}
+}
+
+func managedRoleConnectPermissions(custom *components.CNPGCustomSpec) []cnpgv1.UsageSpec {
+	if custom == nil || custom.Managed == nil {
+		return nil
+	}
+	connect := make([]cnpgv1.UsageSpec, 0, len(custom.Managed.Roles))
+	for _, role := range custom.Managed.Roles {
+		if role.Ensure == cnpgv1.EnsureAbsent {
+			continue
+		}
+		connect = append(connect, cnpgv1.UsageSpec{Name: role.Name, Type: cnpgv1.GrantUsageSpecType})
+	}
+	return connect
 }
 
 // SyncExtensionsDatabase applies the owned extensions Database CR. Disabling an
@@ -1034,8 +1072,8 @@ func ValidateExtensionsNotDisabled(c *controller.Context, custom *components.CNP
 	return nil
 }
 
-// ExtensionsWait says what the extensions Database CR is waiting for while an
-// enabled extension is still being created, and "" when none is.
+// ExtensionsWait says what the application Database CR is waiting for while an
+// extension or managed-role database privilege is being reconciled.
 func ExtensionsWait(c *controller.Context, custom *components.CNPGCustomSpec) string {
 	created := createdExtensions(custom)
 	var customSQLNames []string
@@ -1046,13 +1084,13 @@ func ExtensionsWait(c *controller.Context, custom *components.CNPGCustomSpec) st
 			}
 		}
 	}
-	if len(created) == 0 && len(customSQLNames) == 0 {
-		return ""
-	}
-
 	db := &cnpgv1.Database{}
 	if err := c.Get(db, ExtensionsDatabaseName(c.Name())); err != nil {
 		if controller.IsNotFound(err) {
+			if len(created) == 0 && len(customSQLNames) == 0 &&
+				len(managedRoleConnectPermissions(custom)) == 0 {
+				return ""
+			}
 			return "Waiting for the extensions Database resource"
 		}
 		return fmt.Sprintf("Waiting to get the extensions Database: %v", err)
@@ -1080,6 +1118,13 @@ func ExtensionsWait(c *controller.Context, custom *components.CNPGCustomSpec) st
 			if status.Name == name && !status.Applied {
 				return cmp.Or(status.Message, fmt.Sprintf("Waiting for extension %s to be created", name))
 			}
+		}
+	}
+	for _, status := range db.Status.Permissions {
+		if !status.Applied {
+			return cmp.Or(status.Message, fmt.Sprintf(
+				"Waiting for %s on database for role %s", status.Privilege, status.Name,
+			))
 		}
 	}
 

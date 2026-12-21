@@ -1,0 +1,37 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: import-bad-missing-ext
+spec:
+  providerRef:
+    name: provider-cloudnative-pg
+  version: "18.7"
+  components:
+    engine:
+      type: postgresql
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+      storage:
+        size: 1Gi
+      parameters:
+        bootstrap:
+          initdb:
+            database: app
+            owner: app
+            import:
+              type: microservice
+              databases: ["angus"]
+              source:
+                externalCluster: import-src
+        externalClusters:
+          - name: other
+            connectionParameters:
+              host: other-rw
+              user: postgres
+              dbname: postgres

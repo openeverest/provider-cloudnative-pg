@@ -6,10 +6,10 @@ echo "OPERATOR_ROOT_PATH=${OPERATOR_ROOT_PATH}"
 
 ## ======= Upstream DB operator params for testing ===============
 
-export CNPG_OPERATOR_VERSION=${CNPG_OPERATOR_VERSION:-"0.29.2"}
+export CNPG_OPERATOR_VERSION=${CNPG_OPERATOR_VERSION:-"0.30.0"}
 echo "CNPG_OPERATOR_VERSION=${CNPG_OPERATOR_VERSION}"
 
-export CNPG_PG_VERSION=${CNPG_PG_VERSION:-"18.6"}
+export CNPG_PG_VERSION=${CNPG_PG_VERSION:-"19.0"}
 echo "CNPG_PG_VERSION=${CNPG_PG_VERSION}"
 
 ## ============== K3D cluster configuration ===================

@@ -130,6 +130,7 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 		}
 		// Validate reports an invalid configuration.
 		_ = cnpg.ApplyConfiguration(&custom)
+		custom.Managed = pg.Spec.Managed
 		status.Message = cnpg.ExtensionsWait(c, &custom)
 	}
 

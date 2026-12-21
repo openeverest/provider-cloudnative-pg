@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: core-maintenance
+spec:
+  timeouts:
+    cleanup: 3m
+  steps:
+    - name: create-instance
+      try:
+        - apply:
+            file: 00-instance.yaml
+        - script:
+            timeout: 6m
+            content: |
+              set -eu
+              kubectl wait --for=condition=Ready instance/maintenance -n "$NAMESPACE" --timeout=300s
+              test "$(kubectl get cluster/maintenance -n "$NAMESPACE" -o jsonpath='{.spec.resources.requests.cpu}')" = 100m
+
+    - name: resource-change-waits-for-approval
+      try:
+        - script:
+            timeout: 3m
+            content: |
+              set -eu
+              kubectl patch instance/maintenance -n "$NAMESPACE" --type=merge \
+                -p '{"spec":{"components":{"engine":{"resources":{"requests":{"cpu":"200m"},"limits":{"cpu":"600m"}}}}}}'
+              token=""
+              for _ in $(seq 1 60); do
+                token="$(kubectl get instance/maintenance -n "$NAMESPACE" -o jsonpath='{.status.pendingMaintenance[0].approvalToken}')"
+                [ -n "$token" ] && break
+                sleep 2
+              done
+              test -n "$token"
+              test "$(kubectl get instance/maintenance -n "$NAMESPACE" -o jsonpath='{.status.pendingMaintenance[0].severity}')" = Downtime
+              test "$(kubectl get cluster/maintenance -n "$NAMESPACE" -o jsonpath='{.spec.resources.requests.cpu}')" = 100m
+              kubectl patch instance/maintenance -n "$NAMESPACE" --type=merge \
+                -p "{\"spec\":{\"maintenance\":{\"approved\":\"$token\"}}}"
+
+    - name: approved-change-rolls-out
+      try:
+        - script:
+            timeout: 6m
+            content: |
+              set -eu
+              for _ in $(seq 1 90); do
+                cpu="$(kubectl get cluster/maintenance -n "$NAMESPACE" -o jsonpath='{.spec.resources.requests.cpu}')"
+                pending="$(kubectl get instance/maintenance -n "$NAMESPACE" -o jsonpath='{.status.pendingMaintenance}')"
+                [ "$cpu" = 200m ] && [ -z "$pending" ] && break
+                sleep 2
+              done
+              test "$cpu" = 200m
+              test -z "$pending"
+              kubectl wait --for=condition=Ready instance/maintenance -n "$NAMESPACE" --timeout=300s
+      catch:
+        - script:
+            content: kubectl get instance,cluster,pod -n "$NAMESPACE" -o wide
+        - script:
+            content: kubectl get instance/maintenance cluster/maintenance -n "$NAMESPACE" -o yaml

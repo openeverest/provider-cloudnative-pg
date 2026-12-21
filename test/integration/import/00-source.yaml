@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: import-src-credentials
+type: kubernetes.io/basic-auth
+stringData:
+  username: angus
+  password: Import-Source-Pass-1
+---
+# Source Instance: application DB "angus" owned by angus with known credentials
+# so the import destination can pg_dump over the network.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: import-src
+spec:
+  providerRef:
+    name: provider-cloudnative-pg
+  version: "18.7"
+  userSecretRef:
+    name: import-src-credentials
+  components:
+    engine:
+      type: postgresql
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+      storage:
+        size: 1Gi
+      parameters:
+        bootstrap:
+          initdb:
+            database: angus
+            owner: angus

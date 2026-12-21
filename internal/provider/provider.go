@@ -134,6 +134,9 @@ func (p *Provider) Sync(c *controller.Context) error {
 	applyScheduling(pg, engine.SchedulingPolicy)
 
 	pg.Spec.Bootstrap = buildBootstrap(custom)
+	if len(custom.ExternalClusters) > 0 {
+		pg.Spec.ExternalClusters = custom.ExternalClusters
+	}
 
 	var providerSpec *corev1alpha1.ProviderSpec
 	if engine.Image == "" {
@@ -205,6 +208,11 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return err
 	}
 
+	rolloutAllowed, err := gateDisruptiveClusterChanges(c, pg)
+	if err != nil {
+		return err
+	}
+
 	if err := c.Apply(pg); err != nil {
 		return err
 	}
@@ -227,8 +235,12 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return nil
 	}
 
-	if err := cnpg.SyncExtensionsDatabase(c, &custom, extensionImages); err != nil {
-		return err
+	if rolloutAllowed {
+		databaseCustom := custom
+		databaseCustom.Managed = pg.Spec.Managed
+		if err := cnpg.SyncExtensionsDatabase(c, &databaseCustom, extensionImages); err != nil {
+			return err
+		}
 	}
 
 	return barman.SyncScheduledBackups(c)

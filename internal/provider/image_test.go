@@ -12,6 +12,7 @@ func TestResolveEngineImage(t *testing.T) {
 	const (
 		defaultImage = "ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie"
 		v17Image     = "ghcr.io/cloudnative-pg/postgresql:17.10-standard-trixie"
+		v19Image     = "ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie"
 		override     = "example.com/custom-pg:1"
 	)
 	spec := &corev1alpha1.ProviderSpec{
@@ -24,6 +25,7 @@ func TestResolveEngineImage(t *testing.T) {
 				Versions: []corev1alpha1.ComponentVersion{
 					{Version: "17.10", Image: v17Image},
 					{Version: "18.7", Image: defaultImage},
+					{Version: "19.0", Image: v19Image},
 				},
 			},
 		},
@@ -43,6 +45,11 @@ func TestResolveEngineImage(t *testing.T) {
 			name:   "engine.version selects catalog image",
 			engine: corev1alpha1.ComponentSpec{Version: "17.10"},
 			want:   v17Image,
+		},
+		{
+			name:   "PostgreSQL 19 selects catalog image",
+			engine: corev1alpha1.ComponentSpec{Version: "19.0"},
+			want:   v19Image,
 		},
 		{
 			name:   "unknown version falls back to default",

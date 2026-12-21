@@ -1,0 +1,61 @@
+# Bootstrap a new Instance by logically importing a database from an existing
+# PostgreSQL server (CloudNativePG initdb.import + externalClusters).
+#
+# Requirements:
+#   - The destination pods must reach the source host and run pg_dump as the
+#     configured user (that user must own the dumped objects, or be a superuser).
+#   - externalClusters[].connectionParameters are required for import.
+#   - For type: monolith, list every role that owns imported DBs/objects in
+#     import.roles (or use ["*"]), or pg_restore fails with "role does not exist".
+#   - Import is create-only: changing it after the Cluster exists is rejected.
+#
+# See https://cloudnative-pg.io/docs/current/database_import/
+apiVersion: v1
+kind: Secret
+metadata:
+  name: source-pg-superuser
+type: Opaque
+stringData:
+  password: change-me
+---
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: imported-app
+spec:
+  providerRef:
+    name: provider-cloudnative-pg
+  version: "18.7"
+  components:
+    engine:
+      type: postgresql
+      replicas: 3
+      resources:
+        requests:
+          cpu: "1"
+          memory: 1Gi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      storage:
+        size: 10Gi
+      parameters:
+        bootstrap:
+          initdb:
+            database: app
+            owner: app
+            import:
+              type: microservice
+              databases:
+                - angus
+              source:
+                externalCluster: source-pg
+        externalClusters:
+          - name: source-pg
+            connectionParameters:
+              host: source-pg.example.com
+              user: postgres
+              dbname: postgres
+            password:
+              name: source-pg-superuser
+              key: password

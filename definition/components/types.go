@@ -93,6 +93,14 @@ type CNPGCustomSpec struct {
 	// (spec.dataSource).
 	Bootstrap *BootstrapConfiguration `json:"bootstrap,omitempty"`
 
+	// ExternalClusters lists PostgreSQL servers this instance can reach as
+	// sources. Required when bootstrap.initdb.import is set: the import's
+	// source.externalCluster must name an entry here with connectionParameters
+	// (logical import connects over the network) and usually a password Secret.
+	// Ignored when the Instance restores a backup (spec.dataSource), which
+	// supplies its own external cluster for recovery.
+	ExternalClusters []cnpgv1.ExternalCluster `json:"externalClusters,omitempty"`
+
 	// Monitoring configures CNPG's metrics exporter on port 9187 of every
 	// instance pod: custom queries, the default queries, TLS and relabeling.
 	// The provider adds the queries of pg_stat_statements when that extension
@@ -117,7 +125,7 @@ type CNPGCustomSpec struct {
 // ExtensionsSpec lists optional extensions the provider can install and enable.
 // Image-volume extensions are mounted from the images in the provider's
 // extensions ClusterImageCatalog (Helm values extensionCatalog) and need
-// PostgreSQL 18 plus Kubernetes ImageVolume support (1.35+, or 1.33/1.34 with
+// PostgreSQL 18 or later plus Kubernetes ImageVolume support (1.35+, or 1.33/1.34 with
 // the ImageVolume feature gate); adding one rolls the instance pods.
 type ExtensionsSpec struct {
 	// Custom adds image-volume extensions without requiring a provider release.
@@ -133,8 +141,8 @@ type ExtensionsSpec struct {
 	// the Timescale License (TSL) components such as compression and continuous
 	// aggregates. The TSL is not open source: it allows internal use but
 	// prohibits offering TimescaleDB to third parties as a database service.
-	// Requires PostgreSQL 18.6 or later (18.6 and 18.7 each have their own build,
-	// matched to the database version); cannot be combined with timescaledb. Can
+	// Requires PostgreSQL 18.6 or 18.7 (each has its own build matched to the
+	// database version); cannot be combined with timescaledb. Can
 	// only be enabled at creation; cannot be turned off.
 	TimescaleDBCommunity *ExtensionToggle `json:"timescaledbCommunity,omitempty"`
 
@@ -196,7 +204,7 @@ type ExtensionsSpec struct {
 	// database and grants its owner the privileges to manage partitions. The
 	// worker runs maintenance for that database as the owner
 	// (pg_partman_bgw.dbname and pg_partman_bgw.role), on the primary only.
-	// Requires PostgreSQL 18.7+. Can only be enabled at creation; cannot be
+	// Requires PostgreSQL 18.7 or later. Can only be enabled at creation; cannot be
 	// turned off.
 	PgPartman *ExtensionToggle `json:"pgpartman,omitempty"`
 
@@ -321,12 +329,15 @@ type ExtensionToggle struct {
 }
 
 // BootstrapConfiguration sets how a new instance is initialized: an empty
-// database (initdb) or a VolumeSnapshot of another instance.
+// database (initdb), a logical import into that database, or a VolumeSnapshot
+// of another instance.
 type BootstrapConfiguration struct {
 	// InitDB is CNPG's initdb bootstrap: the application database and its
 	// owner (both CNPG's default, app, when unset; set both or neither), the
-	// Secret with the owner's password, locale and encoding, and SQL to run
-	// after initialization.
+	// Secret with the owner's password, locale and encoding, SQL to run
+	// after initialization, and optional import of databases from an
+	// externalClusters entry (initdb.import). Import is only applied at
+	// creation and cannot change once the Cluster exists.
 	InitDB *cnpgv1.BootstrapInitDB `json:"initdb,omitempty"`
 	// VolumeSnapshot starts the instance from a VolumeSnapshot of another
 	// instance's data volume, in the same namespace, instead of an empty
@@ -335,7 +346,7 @@ type BootstrapConfiguration struct {
 	// after a crash. On storage whose snapshots are copy-on-write clones, such
 	// as ZFS, the instance starts in seconds whatever the size. Only read at
 	// creation; initdb's database and owner name the existing application
-	// database and owner.
+	// database and owner. Mutually exclusive with initdb.import.
 	VolumeSnapshot *VolumeSnapshotSource `json:"volumeSnapshot,omitempty"`
 }
 

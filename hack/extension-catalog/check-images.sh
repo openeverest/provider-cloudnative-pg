@@ -9,16 +9,16 @@ trap 'rm -f "$records"' EXIT
 
 "$yq" -r '
   .extensionCatalog.images[] as $major
-  | select($major.major == 18)
   | $major.extensions[]
-  | {"name": .name, "reference": .image.reference, "sqlVersion": (.sqlVersion // "")}
+  | {"major": ($major.major | tostring), "name": .name, "reference": .image.reference, "sqlVersion": (.sqlVersion // "")}
   | to_json
   | @base64
 ' "$values" > "$records"
 
 check_image() {
-  local record name reference sql_version metadata
+  local record major name reference sql_version metadata
   record=$(printf '%s' "$1" | base64 -d)
+  major=$(jq -r .major <<< "$record")
   name=$(jq -r .name <<< "$record")
   reference=$(jq -r .reference <<< "$record")
   sql_version=$(jq -r .sqlVersion <<< "$record")
@@ -29,7 +29,7 @@ check_image() {
   fi
 
   if ! jq -e \
-      --arg major "18" \
+      --arg major "$major" \
       --arg os "trixie" \
       --arg sql "$sql_version" '
         (.annotations["io.cloudnativepg.image.base.pgmajor"] == $major)

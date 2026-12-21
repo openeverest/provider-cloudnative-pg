@@ -49,7 +49,12 @@ manages pods directly — all lifecycle work is delegated to the operator.
 |---|---|---|---|
 | `0.2.x` | `2.0.0-dev.2` | `1.29.x` | `1.30` – `1.34` |
 | `0.4.x` | `2.0.0-alpha.1` | `1.30.x` | `1.34` – `1.36` |
-| `main` | `2.0.0-alpha.1` (Instance status as conditions, openeverest/openeverest#3652) | `1.30.x` | `1.34` – `1.36` |
+| `main` | `2.0.0-alpha.1` (Instance status as conditions, openeverest/openeverest#3652) | `1.31.x` | `1.35` – `1.37` |
+
+Each chart also names the OpenEverest it is built for, in the `openeverest.io/contract-version`
+annotation of its `Chart.yaml`, which `make generate` writes. A Helm install on an OpenEverest
+that does not serve that version fails, and a build applied any other way waits, unready, until
+OpenEverest serves it; see [Installation](#installation).
 
 ## Capabilities
 
@@ -65,8 +70,13 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Custom configuration | ✅ | PostgreSQL GUCs via `spec.components.engine.parameters.postgresql` |
 | Extensions | ✅ | Managed extensions through UI/API controls, plus catalog-backed or direct OCI image extensions through API/GitOps; see [Extensions](docs/README.md#extensions) |
 | Bootstrap (`initdb`) | ✅ | database name, owner, and credentials secret |
+| Bootstrap import (`initdb.import`) | ✅ | logical import via `pg_dump`/`pg_restore` from an `externalClusters` source; see [Import a database](docs/README.md#import-a-database) |
 | Bootstrap from a VolumeSnapshot | ✅ | `bootstrap.volumeSnapshot.name`: start from a snapshot of another instance's volume; see [Start from a volume snapshot](docs/README.md#start-from-a-volume-snapshot) |
-| Managed roles | ✅ | CloudNativePG [managed roles](https://cloudnative-pg.io/docs/current/declarative_role_management/) with readiness gating in `Status()` |
+| Backup (on-demand and scheduled) | ✅ | `spec.backup` via the `cnpg-barman-plugin` BackupClass and S3 BackupStorages; see [Backup storages](docs/README.md#backup-storages) |
+| Restore from a Backup | ✅ | `spec.dataSource.type: Backup`; see [examples/instance-restore.yaml](examples/instance-restore.yaml) |
+| Point-in-time recovery (PITR) | ✅ | `spec.dataSource.type: PointInTime` with WAL archiving (`storages[].pitr.enabled`); see [examples/instance-pitr.yaml](examples/instance-pitr.yaml) |
+| Managed roles | ✅ | CloudNativePG [managed roles](https://cloudnative-pg.io/docs/current/declarative_role_management/) via `parameters.managed.roles`, with readiness gating in `Status()` |
+| Database users and roles ([plugin-user-management](https://github.com/openeverest/plugin-user-management)) | ✅ | `InstanceUser` / `InstanceDatabase` reconciled through CloudNativePG `DatabaseRole` (CNPG 1.30+); install the plugin separately |
 | Synchronous replication | ✅ | `parameters.postgresql.synchronous`; see [Synchronous replication](docs/README.md#synchronous-replication) |
 | Logical replication slot failover | ✅ | `parameters.replicationSlots.highAvailability.synchronizeLogicalDecoding` (PostgreSQL 17+); see [Logical replication slot failover](docs/README.md#logical-replication-slot-failover) |
 | TLS-only connections | ✅ | `spec.parameters.tls.mode: requireTLS` rejects unencrypted client connections; see [Require TLS](docs/README.md#require-tls) |
@@ -76,6 +86,7 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Connection pooling | ✅ | optional `proxy` component → CloudNativePG [`Pooler`](https://cloudnative-pg.io/docs/current/connection_pooling/) (PgBouncer, type `rw`); `parameters.readOnly` also creates a type `ro` Pooler; see [Connection pooling](docs/README.md#connection-pooling) |
 | Pod scheduling | ✅ | `spec.components.engine.schedulingPolicy` (all fields), or `parameters.affinity` — not both |
 | Pod priority | ✅ | `parameters.priorityClassName` → CloudNativePG `spec.priorityClassName`; the PriorityClass must exist, and changing it rolls the instance pods |
+| Maintenance approval | ✅ | Pod-driving engine image, resource, scheduling, configuration and extension changes stay at the live spec until `spec.maintenance` allows the rollout |
 | Service exposure | ✅ | `spec.components.engine.service` (`serviceType`, `annotations`, `loadBalancerService.sourceRanges`) → CNPG `managed.services.additional` selecting `rw`; see [Service exposure](docs/README.md#service-exposure) |
 | Monitoring | ✅ | Metrics of the PostgreSQL pods, and a monitoring user for agents that log in, published for monitoring extensions through `spec.monitoring.destinations`. See [Monitoring](docs/README.md#monitoring) |
 
@@ -114,6 +125,27 @@ helm install provider-cloudnative-pg \
 > `BackupConfigured=False` with reason `BarmanPluginMissing`, and new Backups fail with that
 > message instead of an opaque operator error.
 
+With Helm or Flux, the install fails, before anything is applied, when the OpenEverest in the
+cluster does not serve the OpenEverest the chart is built for, and the error names the
+OpenEverest it needs. Argo CD, and any tool that applies pre-rendered manifests, renders the
+chart without reading the cluster, so that check passes there. Whichever tool applies it, a new
+build of the provider that the installed OpenEverest does not support stays running but unready
+until OpenEverest does, with a Warning Event on the `Provider` that says why (see
+[Troubleshooting](docs/README.md#troubleshooting)). Under the default `RollingUpdate` strategy, the previous
+build, if any, keeps serving meanwhile.
+
+To install anyway, set `compatibility.acknowledge.coreVersion` to the OpenEverest version the
+cluster runs, which the error also names. The chart writes it on the `Provider`, its
+`BackupClass` and the presets as `openeverest.io/compatibility-acknowledged`, and the provider
+reads it on its `Provider` at startup, so it lets a held build start too. It holds on that
+release and on later ones that keep its contract, such as its patch releases, and expires with
+the first OpenEverest release that changes the contract, which is checked again.
+
+The chart sets no annotation for any tool itself: `openeverest.annotations` adds annotations to
+the `Provider`, its `BackupClass` and the presets, such as `argocd.argoproj.io/sync-wave: "-1"`
+to have Argo CD apply them before the provider's `Deployment` and the bundled CloudNativePG
+operator.
+
 Upgrade and uninstall:
 
 ```bash
@@ -122,9 +154,31 @@ helm upgrade provider-cloudnative-pg \
 helm uninstall provider-cloudnative-pg --namespace everest-system
 ```
 
+On `helm upgrade`, a pre-upgrade hook checks the target Provider catalog and the
+running CloudNativePG operator before Helm changes the release. It blocks removed
+engine versions, unsupported provider paths, operator downgrades, and upgrades
+that skip a CloudNativePG minor. If the running operator cannot be identified,
+the hook reports a warning rather than guessing.
+
 Uninstalling the chart does **not** delete running `Instance` resources or their data.
 
 The chart runs the bundled CloudNativePG operator highly available by default (`cloudnative-pg.replicaCount: 2`). Details: [Operator high availability](docs/README.md#operator-high-availability).
+
+The default operator configuration enables in-place instance-manager updates, so
+ordinary operator-only upgrades do not recreate database Pods. CloudNativePG
+1.31 still requires one-time rolling updates because it changes the instance Pod
+definition (liveness termination grace and ServiceAccount token mounting). Plan a
+maintenance window for an upgrade from 1.30 to 1.31, keep the operator replicas
+and PDB enabled, and optionally set
+`cloudnative-pg.config.data.CLUSTERS_ROLLOUT_DELAY` and
+`INSTANCES_ROLLOUT_DELAY` to spread the rollout. The pre-upgrade hook applies the
+pinned 1.31 CRDs after preflight succeeds and before the new operator starts.
+
+Disruptive Instance changes are exposed as `status.pendingMaintenance`. Approve one
+by copying its `approvalToken` to `spec.maintenance.approved`, or set
+`spec.maintenance.autoApproveUpTo` for a standing tolerance. A one-node cluster
+classifies a pod rollout as downtime; a multi-node rolling change is classified
+as a rolling restart. PostgreSQL major upgrades are always classified as downtime.
 
 ## Usage
 
@@ -196,6 +250,7 @@ Optional `proxy` (PgBouncer): [Connection pooling](docs/README.md#connection-poo
 
 | Version bundle | Default | postgresql |
 |---|---|---|
+| `19.0` | | `19.0` (`ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie`) |
 | `18.7` | ✅ | `18.7` (`ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie`) |
 | `18.6` | | `18.6` |
 | `18.4` | | `18.4` |
@@ -221,7 +276,7 @@ local k3d setup, running against a cluster you already have, and every `dev/.env
 
 ```bash
 make dev-up             # local cluster + Tilt dev environment (see dev/README.md)
-make generate           # RBAC, provider spec, Helm chart sync
+make generate           # RBAC, provider spec, Helm chart sync, OpenEverest stamp
 make run                # run the provider locally against the cluster (without the admission webhook)
 make test               # unit tests
 make test-integration   # chainsaw suites under test/integration/
@@ -238,8 +293,13 @@ cp dev/.env.example dev/.env   # set K8S_CONTEXT, and DOCKER_REGISTRY_URL for a 
 tilt up -f dev/Tiltfile
 ```
 
-`make help` lists every target. `make verify` fails when generated files are stale — run
-`make generate` and commit the result.
+`make help` lists every target. `make verify` fails when generated files are stale or the chart
+is not stamped with the OpenEverest the provider is built against — run `make generate` and
+commit the result.
+
+To release, run `make bump VERSION=X.Y.Z`, commit the result through a pull request, merge it,
+then tag `vX.Y.Z` on that commit; a pre-release needs its own bump commit. The release workflow
+fails before building anything unless the tag matches the committed `appVersion`.
 
 The provider contract (`Validate` / `Sync` / `Status` / `Cleanup`), RBAC markers, watches,
 code generation, and the backup/restore interfaces are documented once for all providers in
