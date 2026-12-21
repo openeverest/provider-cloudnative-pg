@@ -115,6 +115,28 @@ func TestValidateSchedules(t *testing.T) {
 			}},
 			wantErr: "decode",
 		},
+		{
+			name: "valid volume snapshot schedule",
+			backup: &corev1alpha1.InstanceBackupSpec{
+				VolumeSnapshot: &corev1alpha1.InstanceBackupVolumeSnapshot{
+					Schedules: []corev1alpha1.InstanceVolumeSnapshotSchedule{
+						{Name: "daily-snap", Cron: "0 2 * * *", Enabled: true},
+					},
+				},
+			},
+		},
+		{
+			name: "volume snapshot schedule retention rejected",
+			backup: &corev1alpha1.InstanceBackupSpec{
+				VolumeSnapshot: &corev1alpha1.InstanceBackupVolumeSnapshot{
+					Schedules: []corev1alpha1.InstanceVolumeSnapshotSchedule{{
+						Name: "daily-snap", Cron: "0 2 * * *", Enabled: true,
+						Retention: &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeTime, Duration: "30d"},
+					}},
+				},
+			},
+			wantErr: "do not support retention",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -244,5 +266,64 @@ func TestSyncScheduledBackups(t *testing.T) {
 	}
 	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "pg-daily"}, &cnpgv1.ScheduledBackup{}); err == nil {
 		t.Error("ScheduledBackup was not removed after disabling backups")
+	}
+}
+
+func TestSyncVolumeSnapshotScheduledBackups(t *testing.T) {
+	instance := &corev1alpha1.Instance{
+		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: types.UID("instance-uid")},
+		Spec: corev1alpha1.InstanceSpec{Backup: &corev1alpha1.InstanceBackupSpec{
+			Enabled: true,
+			VolumeSnapshot: &corev1alpha1.InstanceBackupVolumeSnapshot{
+				ClassName: "csi-snap",
+				Schedules: []corev1alpha1.InstanceVolumeSnapshotSchedule{
+					{Name: "daily-snap", Cron: "0 2 * * *", Enabled: true},
+					{Name: "paused-snap", Cron: "0 3 * * *", Enabled: false},
+				},
+			},
+		}},
+	}
+	cluster := &cnpgv1.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
+		Spec: cnpgv1.ClusterSpec{Backup: &cnpgv1.BackupConfiguration{
+			VolumeSnapshot: &cnpgv1.VolumeSnapshotConfiguration{ClassName: "csi-snap"},
+		}},
+	}
+	ctx, cl := storageTestContext(t, instance, cluster)
+
+	if err := SyncScheduledBackups(ctx); err != nil {
+		t.Fatalf("sync: %v", err)
+	}
+
+	got := &cnpgv1.ScheduledBackup{}
+	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "pg-daily-snap"}, got); err != nil {
+		t.Fatalf("desired snapshot ScheduledBackup was not created: %v", err)
+	}
+	if got.Spec.Method != cnpgv1.BackupMethodVolumeSnapshot {
+		t.Errorf("method = %q, want volumeSnapshot", got.Spec.Method)
+	}
+	if got.Spec.Schedule != "0 0 2 * * *" {
+		t.Errorf("schedule = %q, want seconds-prefixed cron", got.Spec.Schedule)
+	}
+	if got.Spec.BackupOwnerReference != "none" {
+		t.Errorf("backupOwnerReference = %q, want none", got.Spec.BackupOwnerReference)
+	}
+	if got.Spec.PluginConfiguration != nil {
+		t.Errorf("snapshot ScheduledBackup has plugin configuration: %+v", got.Spec.PluginConfiguration)
+	}
+	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "pg-paused-snap"}, &cnpgv1.ScheduledBackup{}); err == nil {
+		t.Error("disabled snapshot schedule created a ScheduledBackup")
+	}
+
+	cluster.Spec.Backup.VolumeSnapshot = nil
+	if err := cl.Update(context.Background(), cluster); err != nil {
+		t.Fatal(err)
+	}
+	ctx, _ = storageTestContextWithClient(cl, instance)
+	if err := SyncScheduledBackups(ctx); err != nil {
+		t.Fatalf("sync without volumeSnapshot stanza: %v", err)
+	}
+	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "pg-daily-snap"}, &cnpgv1.ScheduledBackup{}); err == nil {
+		t.Error("snapshot ScheduledBackup remained after the Cluster lost its volumeSnapshot stanza")
 	}
 }

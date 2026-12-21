@@ -10,6 +10,7 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
@@ -55,6 +56,20 @@ func ValidateSchedules(backup *corev1alpha1.InstanceBackupSpec) error {
 			}
 		}
 	}
+	if backup.VolumeSnapshot != nil {
+		for _, schedule := range backup.VolumeSnapshot.Schedules {
+			if errs := validation.IsDNS1123Label(schedule.Name); len(errs) > 0 {
+				return fmt.Errorf("volume snapshot schedule name %q is invalid: %s", schedule.Name, strings.Join(errs, "; "))
+			}
+			if _, err := toCNPGSchedule(schedule.Cron); err != nil {
+				return fmt.Errorf("volume snapshot schedule %q: %w", schedule.Name, err)
+			}
+			// CNPG volume snapshots do not support retention policies.
+			if schedule.Retention != nil {
+				return fmt.Errorf("volume snapshot schedule %q: CloudNativePG volume snapshots do not support retention; omit retention", schedule.Name)
+			}
+		}
+	}
 	return nil
 }
 
@@ -94,6 +109,11 @@ func SyncScheduledBackups(c *controller.Context) error {
 			Message: err.Error(),
 		}
 	}
+	snapshotBackups, err := buildVolumeSnapshotScheduledBackups(c)
+	if err != nil {
+		return err
+	}
+	desired = append(desired, snapshotBackups...)
 
 	keep := make(map[string]bool, len(desired))
 	for i := range desired {
@@ -169,6 +189,53 @@ func buildScheduledBackups(
 	return scheduledBackups, nil
 }
 
+// buildVolumeSnapshotScheduledBackups builds one CNPG ScheduledBackup per
+// enabled volume snapshot schedule. CNPG requires Cluster.spec.backup.volumeSnapshot
+// before those ScheduledBackups can create Backups, so none are rendered until
+// that stanza is on the live Cluster.
+func buildVolumeSnapshotScheduledBackups(c *controller.Context) ([]cnpgv1.ScheduledBackup, error) {
+	backup := c.Instance().Spec.Backup
+	if backup == nil || !backup.Enabled || backup.VolumeSnapshot == nil {
+		return nil, nil
+	}
+
+	cluster := &cnpgv1.Cluster{}
+	if err := c.Get(cluster, c.Name()); err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("get CloudNativePG cluster for volume snapshot schedules: %w", err)
+	}
+	if cluster.Spec.Backup == nil || cluster.Spec.Backup.VolumeSnapshot == nil {
+		return nil, nil
+	}
+
+	var scheduledBackups []cnpgv1.ScheduledBackup
+	for _, schedule := range backup.VolumeSnapshot.Schedules {
+		if !schedule.Enabled {
+			continue
+		}
+		cnpgSchedule, err := toCNPGSchedule(schedule.Cron)
+		if err != nil {
+			return nil, &controller.BackupConfigError{
+				Reason:  "InvalidBackupSchedule",
+				Message: fmt.Sprintf("volume snapshot schedule %q: %v", schedule.Name, err),
+			}
+		}
+		scheduledBackups = append(scheduledBackups, cnpgv1.ScheduledBackup{
+			ObjectMeta: metav1.ObjectMeta{Name: scheduledBackupName(c.Name(), schedule.Name)},
+			Spec: cnpgv1.ScheduledBackupSpec{
+				Schedule: cnpgSchedule,
+				Cluster:  cnpgv1.LocalObjectReference{Name: c.Name()},
+				// Produced Backups stay unowned so mirrored OpenEverest Backups can take controller ownership.
+				BackupOwnerReference: "none",
+				Method:               cnpgv1.BackupMethodVolumeSnapshot,
+			},
+		})
+	}
+	return scheduledBackups, nil
+}
+
 // ScheduleForScheduledBackup returns the Instance backup schedule whose CNPG
 // ScheduledBackup is named sbName.
 func ScheduleForScheduledBackup(
@@ -187,6 +254,24 @@ func ScheduleForScheduledBackup(
 		}
 	}
 	return corev1alpha1.InstanceBackupSchedule{}, false
+}
+
+// VolumeSnapshotScheduleForScheduledBackup returns the Instance volume
+// snapshot schedule whose CNPG ScheduledBackup is named sbName.
+func VolumeSnapshotScheduleForScheduledBackup(
+	instanceName string,
+	backup *corev1alpha1.InstanceBackupSpec,
+	sbName string,
+) (corev1alpha1.InstanceVolumeSnapshotSchedule, bool) {
+	if backup == nil || backup.VolumeSnapshot == nil {
+		return corev1alpha1.InstanceVolumeSnapshotSchedule{}, false
+	}
+	for _, schedule := range backup.VolumeSnapshot.Schedules {
+		if scheduledBackupName(instanceName, schedule.Name) == sbName {
+			return schedule, true
+		}
+	}
+	return corev1alpha1.InstanceVolumeSnapshotSchedule{}, false
 }
 
 // toCNPGSchedule converts a standard 5-field cron expression into CNPG's

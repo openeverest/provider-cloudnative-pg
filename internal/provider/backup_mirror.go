@@ -31,15 +31,6 @@ func (p *Provider) Mirror(ctx context.Context, c client.Client, obj client.Objec
 	if sbName == "" {
 		return nil, nil
 	}
-	pluginCfg := cnpgBackup.Spec.PluginConfiguration
-	if pluginCfg == nil || pluginCfg.Name != barman.PluginName {
-		return nil, nil
-	}
-	objectStore := pluginCfg.Parameters[barman.PluginParameterObjectStore]
-	if objectStore == "" {
-		return nil, nil
-	}
-
 	instanceName := cnpgBackup.Spec.Cluster.Name
 	instance := &corev1alpha1.Instance{}
 	if err := c.Get(ctx, client.ObjectKey{Namespace: cnpgBackup.Namespace, Name: instanceName}, instance); err != nil {
@@ -54,16 +45,8 @@ func (p *Provider) Mirror(ctx context.Context, c client.Client, obj client.Objec
 	if instance.Spec.Backup == nil || instance.Spec.Backup.ClassRef.Name == "" {
 		return nil, nil
 	}
-	schedule, ok := barman.ScheduleForScheduledBackup(instance.Name, instance.Spec.Backup, sbName)
-	if !ok {
-		return nil, nil
-	}
-	storageName, ok := storageOfObjectStore(instance, objectStore)
-	if !ok {
-		return nil, nil
-	}
 
-	return &backupv1alpha1.Backup{
+	mirrored := &backupv1alpha1.Backup{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      cnpgBackup.Name,
 			Namespace: cnpgBackup.Namespace,
@@ -73,12 +56,40 @@ func (p *Provider) Mirror(ctx context.Context, c client.Client, obj client.Objec
 				Type:        backupv1alpha1.BackupOriginTypeInstance,
 				InstanceRef: &commonv1alpha1.ObjectRef{Name: instance.Name},
 			},
-			ClassRef:     commonv1alpha1.ObjectRef{Name: instance.Spec.Backup.ClassRef.Name},
-			StorageRef:   commonv1alpha1.ObjectRef{Name: storageName},
-			ScheduleName: schedule.Name,
-			Parameters:   schedule.Parameters,
+			ClassRef: commonv1alpha1.ObjectRef{Name: instance.Spec.Backup.ClassRef.Name},
 		},
-	}, nil
+	}
+
+	if cnpgBackup.Spec.Method == cnpgv1.BackupMethodVolumeSnapshot {
+		schedule, ok := barman.VolumeSnapshotScheduleForScheduledBackup(instance.Name, instance.Spec.Backup, sbName)
+		if !ok {
+			return nil, nil
+		}
+		mirrored.Spec.VolumeSnapshot = &backupv1alpha1.BackupVolumeSnapshot{}
+		mirrored.Spec.ScheduleName = schedule.Name
+		return mirrored, nil
+	}
+
+	pluginCfg := cnpgBackup.Spec.PluginConfiguration
+	if pluginCfg == nil || pluginCfg.Name != barman.PluginName {
+		return nil, nil
+	}
+	objectStore := pluginCfg.Parameters[barman.PluginParameterObjectStore]
+	if objectStore == "" {
+		return nil, nil
+	}
+	schedule, ok := barman.ScheduleForScheduledBackup(instance.Name, instance.Spec.Backup, sbName)
+	if !ok {
+		return nil, nil
+	}
+	storageName, ok := storageOfObjectStore(instance, objectStore)
+	if !ok {
+		return nil, nil
+	}
+	mirrored.Spec.StorageRef = commonv1alpha1.ObjectRef{Name: storageName}
+	mirrored.Spec.ScheduleName = schedule.Name
+	mirrored.Spec.Parameters = schedule.Parameters
+	return mirrored, nil
 }
 
 // OperatorBackupType implements controller.BackupMirror.
