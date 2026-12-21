@@ -47,7 +47,7 @@ const (
 	barmanInfoReadPadding = 1
 )
 
-var errBarmanBackupInfoTooLarge = errors.New("Barman backup metadata is too large")
+var errBarmanBackupInfoTooLarge = errors.New("barman backup metadata is too large")
 
 type importS3Client interface {
 	s3.ListObjectsV2APIClient
