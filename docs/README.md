@@ -1351,7 +1351,9 @@ Quick start commands: [Development](../README.md#development).
   that deleting a `Delete` Backup removes them. `backup-volume-snapshot`
   (`make test-e2e-cluster-backup-volume-snapshot`) takes an on-demand Backup with
   `spec.volumeSnapshot` on CSI hostpath storage (k3d `local-path` cannot snapshot; the suite and
-  e2e platform run `make install-csi-snapshots`). `monitoring` (`make test-e2e-cluster-monitoring`)
+  e2e platform run `make install-csi-snapshots`. CloudNativePG enables this backup method only
+  when the VolumeSnapshot CRDs exist at operator start, so install CSI snapshots before the
+  operator, or let `install-csi-snapshots` restart it). `monitoring` (`make test-e2e-cluster-monitoring`)
   binds an Instance to a test metrics class, standing in for the extension, and checks the class
   compatibility, the binding, the published endpoint (scraped through the API server's pod
   proxy), that the PodMonitor of earlier releases is deleted and none is created, and that
