@@ -4586,6 +4586,18 @@ Deprecated: PodMonitorLabels has no effect.
 
 Set in `spec.parameters` of a Backup, and `spec.backup.storages[].schedules[].parameters` of an Instance, with BackupClass `cnpg-barman-plugin`.
 
+### `backupID`
+
+`string`
+
+BackupID is the Barman base-backup ID of an imported backup.
+
+### `serverName`
+
+`string`
+
+ServerName is the Barman archive server of an imported backup.
+
 ### `target`
 
 `string` · one of `primary`, `prefer-standby`

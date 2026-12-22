@@ -1,0 +1,27 @@
+# OpenEverest does not allow an Instance to be created stopped. Create it as
+# Running and wait for it to become Ready, then stop it:
+#
+# kubectl patch instance my-instance --type merge \
+#   -p '{"spec":{"lifecycle":{"runPolicy":"Stopped"}}}'
+#
+# Set runPolicy back to Running to start it. A stop or start cannot be
+# combined with other spec changes.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: my-instance
+spec:
+  providerRef:
+    name: provider-cloudnative-pg
+  version: "18.6"
+  lifecycle:
+    runPolicy: Running
+  components:
+    engine:
+      type: postgresql
+      replicas: 2
+      resources:
+        requests: {cpu: "1", memory: 1Gi}
+        limits: {cpu: "1", memory: 1Gi}
+      storage:
+        size: 5Gi

@@ -27,8 +27,8 @@ import (
 // the status word users read, so each names one cause.
 const (
 	// reasonHibernatedOutsideOpenEverest: the cnpg.io/hibernation annotation
-	// is set on the Cluster object. An Instance cannot ask for that, so it
-	// was set there by someone else.
+	// is set on the Cluster object although the Instance has not requested a
+	// stop, so it was set there by someone else.
 	reasonHibernatedOutsideOpenEverest = "HibernatedOutsideOpenEverest"
 	// reasonUnrecoverable: CloudNativePG gave up on the cluster.
 	reasonUnrecoverable = "Unrecoverable"
@@ -109,8 +109,16 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 	if err != nil {
 		return controller.Status{}, err
 	}
-
 	status := observeCluster(pg, seedingMessage(c))
+	if c.Instance().StopRequested() {
+		status.Problems = slices.DeleteFunc(status.Problems, func(problem controller.Problem) bool {
+			return problem.Reason == reasonHibernatedOutsideOpenEverest
+		})
+		if !slices.ContainsFunc(status.Problems, func(problem controller.Problem) bool { return problem.Terminal }) {
+			stopped, err := stopStatus(c, pg)
+			return withDesiredReplicas(c, stopped), err
+		}
+	}
 
 	failure, waiting := cnpg.ManagedRoles(pg)
 	if failure != "" {
@@ -258,8 +266,7 @@ func observeCluster(pg *cnpgv1.Cluster, seeding string) controller.Status {
 	return status
 }
 
-// hibernated reports whether the Cluster is asked to hibernate. The provider
-// never sets the annotation and does not own it, so its Sync leaves it alone.
+// hibernated reports whether the Cluster is asked to hibernate.
 func hibernated(pg *cnpgv1.Cluster) bool {
 	return pg.Annotations[utils.HibernationAnnotationName] == string(utils.HibernationAnnotationValueOn)
 }
@@ -374,8 +381,8 @@ func availability(pg *cnpgv1.Cluster) (controller.Availability, string, string) 
 // withDesiredReplicas reports how many pods each component will have once the
 // cluster runs what the Instance asks for. The counts come from the Instance,
 // with the defaults Sync applies, not from the CloudNativePG objects, which
-// may still describe an earlier spec. A hibernated cluster keeps them: the
-// Instance does not ask for the hibernation.
+// may still describe an earlier spec. While the Instance is stopped, the
+// runtime reports zero desired replicas after the provider reports Stopped.
 func withDesiredReplicas(c *controller.Context, status controller.Status) controller.Status {
 	specs := c.Instance().Spec.Components
 	if engine, ok := specs[common.ComponentEngine]; ok && engine.Replicas != nil {

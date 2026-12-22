@@ -1,0 +1,25 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: pg-lifecycle
+spec:
+  lifecycle:
+    runPolicy: Stopped
+status:
+  (conditions[?type == 'Stopped'].status | [0]): "True"
+  (components[?name == 'engine'].desiredReplicas | [0]): 0
+  (components[?name == 'proxy'].desiredReplicas | [0]): 0
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg-lifecycle
+  annotations:
+    cnpg.io/hibernation: "on"
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: pg-lifecycle-pooler
+spec:
+  instances: 0

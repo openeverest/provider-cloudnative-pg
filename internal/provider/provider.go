@@ -9,6 +9,7 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -25,7 +26,10 @@ import (
 )
 
 // Compile-time check that Provider implements the required interface.
-var _ controller.ProviderInterface = (*Provider)(nil)
+var (
+	_ controller.ProviderInterface = (*Provider)(nil)
+	_ controller.BackupImporter    = (*Provider)(nil)
+)
 
 // Provider implements controller.ProviderInterface for the provider-cloudnative-pg provider.
 type Provider struct {
@@ -33,6 +37,13 @@ type Provider struct {
 
 	// extensionCatalog is the ClusterImageCatalog with the extension images.
 	extensionCatalog string
+	// client reads BackupStorage credentials during BackupImport discovery.
+	client client.Client
+}
+
+// SetClient injects the Kubernetes client used by backup discovery.
+func (p *Provider) SetClient(c client.Client) {
+	p.client = c
 }
 
 // New creates a new Provider instance.
@@ -213,6 +224,8 @@ func (p *Provider) Sync(c *controller.Context) error {
 	if err != nil {
 		return err
 	}
+
+	applyStop(c, pg)
 
 	if err := c.Apply(pg); err != nil {
 		return err

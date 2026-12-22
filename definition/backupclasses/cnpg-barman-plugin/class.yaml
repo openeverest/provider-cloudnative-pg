@@ -21,6 +21,7 @@ displayName: CNPG Barman Cloud Plugin
 # an Instance pick the VolumeSnapshotClass; empty uses each CSI driver's default.
 volumeSnapshot:
     className: Supported
+supportsImport: true
 backupStorageClasses:
     - name: s3
       authModes:

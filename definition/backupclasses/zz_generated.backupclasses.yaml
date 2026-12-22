@@ -5,7 +5,7 @@ kind: BackupClass
 metadata:
   annotations:
     openeverest.io/contract-version: 2.0.0-alpha.2
-    openeverest.io/provider-version: 0.4.4
+    openeverest.io/provider-version: 0.5.0
   name: cnpg-barman-plugin
 spec:
   backupStorageClasses:
@@ -59,6 +59,12 @@ spec:
         CnpgBarmanPluginBackupConfig is validated against Backup.spec.parameters and
         per-schedule parameters. Maps to cnpgv1.BackupSpec fields for plugin backups.
       properties:
+        backupID:
+          description: BackupID is the Barman base-backup ID of an imported backup.
+          type: string
+        serverName:
+          description: ServerName is the Barman archive server of an imported backup.
+          type: string
         target:
           description: Target overrides the cluster default backup target for this run.
           enum:
@@ -73,6 +79,7 @@ spec:
     providerRef:
       name: provider-cloudnative-pg
     supportsPITR: true
+  supportsImport: true
   uiSchema:
     backup:
       components:

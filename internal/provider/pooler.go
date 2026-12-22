@@ -172,6 +172,9 @@ func buildPooler(
 	poolerType cnpgv1.PoolerType,
 ) *cnpgv1.Pooler {
 	instances := proxyInstances(proxy)
+	if c.Instance().StopRequested() {
+		instances = 0
+	}
 	pooler := &cnpgv1.Pooler{
 		ObjectMeta: c.ObjectMeta(name),
 		Spec: cnpgv1.PoolerSpec{
