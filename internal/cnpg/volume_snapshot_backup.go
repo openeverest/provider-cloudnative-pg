@@ -8,7 +8,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -16,13 +15,6 @@ import (
 // CSI VolumeSnapshot CRDs are absent, so a missing CRD is not reported as a
 // rejected VolumeSnapshotClass name.
 const ReasonVolumeSnapshotCRDMissing = "VolumeSnapshotCRDMissing"
-
-// volumeSnapshotClassGVK is the cluster-scoped CSI VolumeSnapshotClass CRD.
-var volumeSnapshotClassGVK = schema.GroupVersionKind{
-	Group:   volumeSnapshotAPIGroup,
-	Version: "v1",
-	Kind:    "VolumeSnapshotClass",
-}
 
 // ApplyVolumeSnapshotBackup sets Cluster.spec.backup.volumeSnapshot so CNPG
 // can run Backup/ScheduledBackup resources with method volumeSnapshot.
@@ -47,6 +39,9 @@ func ApplyVolumeSnapshotBackup(c *controller.Context, pg *cnpgv1.Cluster) error 
 		return err
 	}
 	if resolved != nil && resolved.Apply() {
+		if err := EnsureVolumeSnapshotAPI(c); err != nil {
+			return err
+		}
 		if className := resolved.Entry.ClassName; className != "" {
 			if err := ValidateVolumeSnapshotClass(c, className); err != nil {
 				switch {
@@ -87,13 +82,30 @@ func ApplyVolumeSnapshotBackup(c *controller.Context, pg *cnpgv1.Cluster) error 
 }
 
 // VolumeSnapshotConfiguration is the CNPG Cluster stanza for volume snapshot
-// backups. SnapshotOwnerReference is left empty so the API server applies
-// CNPG's CRD default of "none": Retain must keep VolumeSnapshot objects after
-// the Backup CR is deleted. Delete cleanup removes those objects itself.
+// backups. Online and OnlineConfiguration are left unset so CloudNativePG's
+// defaults apply (online/hot, waitForArchive true, immediateCheckpoint false).
+// SnapshotOwnerReference is left empty so the API server applies CNPG's CRD
+// default of "none": Retain must keep VolumeSnapshot objects after the Backup
+// CR is deleted. Delete cleanup removes those objects itself.
 func VolumeSnapshotConfiguration(className string) *cnpgv1.VolumeSnapshotConfiguration {
 	return &cnpgv1.VolumeSnapshotConfiguration{
 		ClassName: className,
 	}
+}
+
+// EnsureVolumeSnapshotAPI reports missing CSI snapshot CRDs. An empty
+// className still needs the CRDs: CNPG uses each driver's default class, and
+// a Get of a named class is not made in that case.
+func EnsureVolumeSnapshotAPI(c *controller.Context) error {
+	list := &unstructured.UnstructuredList{}
+	list.SetGroupVersionKind(volumeSnapshotClassListGVK)
+	if err := c.Client().List(c.Context(), list, client.Limit(1)); err != nil {
+		if bce := VolumeSnapshotCRDMissing(err); bce != nil {
+			return bce
+		}
+		return fmt.Errorf("list VolumeSnapshotClasses: %w", err)
+	}
+	return nil
 }
 
 // ValidateVolumeSnapshotClass checks that a cluster-scoped VolumeSnapshotClass
@@ -106,6 +118,21 @@ func ValidateVolumeSnapshotClass(c *controller.Context, name string) error {
 	snapClass.SetGroupVersionKind(volumeSnapshotClassGVK)
 	// VolumeSnapshotClass is cluster-scoped; Context.Get always namespaces.
 	return c.Client().Get(c.Context(), client.ObjectKey{Name: name}, snapClass)
+}
+
+// VolumeSnapshotClassCRDAvailable reports whether the cluster serves
+// VolumeSnapshotClass. The provider watches that type only when it does, so
+// a cluster without the CSI snapshot CRDs can still start. A RESTMapper
+// error that is not a missing kind is returned so start can fail.
+func VolumeSnapshotClassCRDAvailable(mapper meta.RESTMapper) (bool, error) {
+	_, err := mapper.RESTMapping(volumeSnapshotClassGVK.GroupKind(), volumeSnapshotClassGVK.Version)
+	if err == nil {
+		return true, nil
+	}
+	if meta.IsNoMatchError(err) {
+		return false, nil
+	}
+	return false, err
 }
 
 // VolumeSnapshotCRDMissing maps a VolumeSnapshotClass Get that failed because

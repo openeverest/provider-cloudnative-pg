@@ -77,6 +77,7 @@ func New() *Provider {
 				batchv1.AddToScheme,
 				appsv1.AddToScheme,
 				cmv1.AddToScheme,
+				cnpg.AddVolumeSnapshotToScheme,
 			},
 		},
 	}
