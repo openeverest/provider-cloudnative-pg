@@ -10,4 +10,10 @@ type CnpgBarmanPluginBackupConfig struct {
 	// Target overrides the cluster default backup target for this run.
 	// +kubebuilder:validation:Enum=primary;prefer-standby
 	Target string `json:"target,omitempty"`
+
+	// ServerName is the Barman archive server of an imported backup.
+	ServerName string `json:"serverName,omitempty"`
+
+	// BackupID is the Barman base-backup ID of an imported backup.
+	BackupID string `json:"backupID,omitempty"`
 }

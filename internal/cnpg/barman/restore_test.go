@@ -145,6 +145,38 @@ func TestBuildRecoveryConfig(t *testing.T) {
 			wantPath:   "s3://backups/" + backupLocation + "/",
 			wantServer: "origin-cluster",
 		},
+		{
+			name: "successful imported backup recovery",
+			dataSource: &backupv1alpha1.DataSource{
+				Type: backupv1alpha1.DataSourceTypeBackup,
+				Backup: &backupv1alpha1.DataSourceBackup{
+					BackupRef: commonv1alpha1.ObjectRef{Name: "imported"},
+				},
+			},
+			objects: []client.Object{
+				&backupv1alpha1.Backup{
+					ObjectMeta: metav1.ObjectMeta{Name: "imported", Namespace: testNamespace},
+					Spec: backupv1alpha1.BackupSpec{
+						StorageRef: commonv1alpha1.ObjectRef{Name: "s3"},
+						Origin: backupv1alpha1.BackupOrigin{
+							Type: backupv1alpha1.BackupOriginTypeExternal,
+							External: &backupv1alpha1.BackupOriginExternal{
+								Path: strings.TrimPrefix(backupLocation, "team/") +
+									"/origin-cluster/base/20260102T030405",
+							},
+						},
+						Parameters: &runtime.RawExtension{Raw: []byte(
+							`{"serverName":"origin-cluster","backupID":"20260102T030405"}`)},
+					},
+					Status: backupv1alpha1.BackupStatus{
+						State: backupv1alpha1.BackupStateSucceeded,
+					},
+				},
+			},
+			wantBackup: "20260102T030405",
+			wantPath:   "s3://backups/" + backupLocation + "/",
+			wantServer: "origin-cluster",
+		},
 	}
 
 	for _, tt := range tests {
