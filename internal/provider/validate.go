@@ -56,11 +56,9 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 		errs = append(errs, invalid(engineParams.Child("postgresql", "parameters"),
 			cnpg.ValidateParameters(custom.PostgresConfiguration.Parameters, &custom, engine.Version, instance.Spec.Version))...)
 	}
-	if configuration, err := cnpg.ParseConfiguration(custom.Configuration); err != nil {
-		errs = append(errs, invalid(engineParams.Child("configuration"), err)...)
-	} else {
+	if len(custom.Configuration) > 0 {
 		errs = append(errs, invalid(engineParams.Child("configuration"),
-			cnpg.ValidateParameters(configuration, &custom, engine.Version, instance.Spec.Version))...)
+			cnpg.ValidateParameters(custom.Configuration, &custom, engine.Version, instance.Spec.Version))...)
 		errs = append(errs, invalid(engineParams.Child("configuration"), cnpg.ApplyConfiguration(&custom))...)
 	}
 	errs = append(errs, invalid(engineParams.Child("postgresql", "synchronous"), cnpg.ValidateSynchronous(engine, &custom))...)

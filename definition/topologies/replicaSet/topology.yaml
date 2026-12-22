@@ -1430,21 +1430,33 @@ ui:
               pattern: '^([ \t]*(#.*)?|[ \t]*(host|hostssl|hostnossl)[ \t]+\S.*)(\r?\n([ \t]*(#.*)?|[ \t]*(host|hostssl|hostnossl)[ \t]+\S.*))*[ \t\r\n]*$'
               message: 'Each line must be a host, hostssl or hostnossl record (or a # comment), e.g. hostssl orders orders_app 10.0.0.0/8 scram-sha-256'
         configuration:
-          uiType: text
+          uiType: map
           path: spec.components.engine.parameters.configuration
           fieldParams:
             label: "PostgreSQL configuration"
-            placeholder: |2
-              max_connections = 200
-              shared_buffers = '512MB'
-            helperText: "Optional. PostgreSQL parameters in postgresql.conf syntax, one name = value per line; quote values that contain blanks. Parameters CloudNativePG manages itself (port, archive_mode, ssl, ...) are refused. Parameters that need it restart the instances."
-            multiline: true
-            minRows: 3
-            maxRows: 10
-          validation:
-            regex:
-              pattern: '^([ \t]*(#.*)?|[ \t]*[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)?([ \t]*=[ \t]*|[ \t]+)[^ \t#=].*)(\r?\n([ \t]*(#.*)?|[ \t]*[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)?([ \t]*=[ \t]*|[ \t]+)[^ \t#=].*))*[ \t\r\n]*$'
-              message: "Each line must be name = value (or a # comment), e.g. max_connections = 200"
+            helperText: "Optional. PostgreSQL parameters as name and value. Parameters CloudNativePG manages itself (port, archive_mode, ssl, ...) are refused. Parameters that need it restart the instances."
+          itemTemplate:
+            uiType: group
+            groupType: line
+            components:
+              name:
+                uiType: text
+                path: key
+                fieldParams:
+                  label: "Parameter"
+                  placeholder: "max_connections"
+                validation:
+                  regex:
+                    pattern: "^[A-Za-z_][A-Za-z0-9_$]*(\\.[A-Za-z_][A-Za-z0-9_$]*)?$"
+                    message: "Must be a PostgreSQL parameter name"
+              value:
+                uiType: text
+                path: value
+                fieldParams:
+                  label: "Value"
+                  placeholder: "200"
+                validation:
+                  required: true
       componentsOrder:
         - externalAccess
         - storageClass

@@ -1383,20 +1383,19 @@ spec:
                   type: object
               type: object
             configuration:
+              additionalProperties:
+                type: string
               description: |-
-                Configuration sets PostgreSQL parameters in postgresql.conf syntax, one
-                per line, such as
+                Configuration sets PostgreSQL parameters as a map of name to value, such as
 
-                  max_connections = 200
-                  shared_buffers = '512MB'
+                  max_connections: "200"
+                  shared_buffers: "512MB"
 
-                The "=" is optional, blank lines and # comments are ignored, and values
-                with blanks are single-quoted. The parameters are added to
-                postgresql.parameters; a parameter cannot be set in both, nor twice.
-                Parameters CloudNativePG manages itself (port, archive_mode, ssl, ...)
-                are refused. CNPG reloads PostgreSQL, or restarts the instances for
-                parameters that need it.
-              type: string
+                The parameters are added to postgresql.parameters; a parameter cannot be
+                set in both. Parameters CloudNativePG manages itself (port, archive_mode,
+                ssl, ...) are refused. CNPG reloads PostgreSQL, or restarts the instances
+                for parameters that need it.
+              type: object
             extensions:
               description: Extensions configures first-class PostgreSQL extensions managed by this provider.
               properties:
@@ -4375,20 +4374,32 @@ spec:
           components:
             configuration:
               fieldParams:
-                helperText: Optional. PostgreSQL parameters in postgresql.conf syntax, one name = value per line; quote values that contain blanks. Parameters CloudNativePG manages itself (port, archive_mode, ssl, ...) are refused. Parameters that need it restart the instances.
+                helperText: Optional. PostgreSQL parameters as name and value. Parameters CloudNativePG manages itself (port, archive_mode, ssl, ...) are refused. Parameters that need it restart the instances.
                 label: PostgreSQL configuration
-                maxRows: 10
-                minRows: 3
-                multiline: true
-                placeholder: |
-                  max_connections = 200
-                  shared_buffers = '512MB'
+              itemTemplate:
+                components:
+                  name:
+                    fieldParams:
+                      label: Parameter
+                      placeholder: max_connections
+                    path: key
+                    uiType: text
+                    validation:
+                      regex:
+                        message: Must be a PostgreSQL parameter name
+                        pattern: ^[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)?$
+                  value:
+                    fieldParams:
+                      label: Value
+                      placeholder: "200"
+                    path: value
+                    uiType: text
+                    validation:
+                      required: true
+                groupType: line
+                uiType: group
               path: spec.components.engine.parameters.configuration
-              uiType: text
-              validation:
-                regex:
-                  message: 'Each line must be name = value (or a # comment), e.g. max_connections = 200'
-                  pattern: ^([ \t]*(#.*)?|[ \t]*[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)?([ \t]*=[ \t]*|[ \t]+)[^ \t#=].*)(\r?\n([ \t]*(#.*)?|[ \t]*[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)?([ \t]*=[ \t]*|[ \t]+)[^ \t#=].*))*[ \t\r\n]*$
+              uiType: map
             externalAccess:
               fieldParams:
                 defaultValue: ClusterIP
