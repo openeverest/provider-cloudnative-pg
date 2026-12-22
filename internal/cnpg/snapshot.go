@@ -8,7 +8,9 @@ import (
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/utils/ptr"
@@ -32,9 +34,30 @@ const (
 const BootstrapInstanceAnnotation = "provider-cloudnative-pg.openeverest.io/bootstrap-instance"
 
 var (
-	volumeSnapshotGVK     = schema.GroupVersionKind{Group: volumeSnapshotAPIGroup, Version: "v1", Kind: "VolumeSnapshot"}
-	volumeSnapshotListGVK = schema.GroupVersionKind{Group: volumeSnapshotAPIGroup, Version: "v1", Kind: "VolumeSnapshotList"}
+	volumeSnapshotGVK          = schema.GroupVersionKind{Group: volumeSnapshotAPIGroup, Version: "v1", Kind: "VolumeSnapshot"}
+	volumeSnapshotListGVK      = schema.GroupVersionKind{Group: volumeSnapshotAPIGroup, Version: "v1", Kind: "VolumeSnapshotList"}
+	volumeSnapshotClassGVK     = schema.GroupVersionKind{Group: volumeSnapshotAPIGroup, Version: "v1", Kind: "VolumeSnapshotClass"}
+	volumeSnapshotClassListGVK = schema.GroupVersionKind{Group: volumeSnapshotAPIGroup, Version: "v1", Kind: "VolumeSnapshotClassList"}
 )
+
+// VolumeSnapshotClassObject is a cluster-scoped CSI VolumeSnapshotClass the
+// provider watches so a class created after a rejection requeues Instances.
+func VolumeSnapshotClassObject() *unstructured.Unstructured {
+	obj := &unstructured.Unstructured{}
+	obj.SetGroupVersionKind(volumeSnapshotClassGVK)
+	return obj
+}
+
+// AddVolumeSnapshotToScheme registers the unstructured CSI snapshot types the
+// provider Gets, Lists, and watches.
+func AddVolumeSnapshotToScheme(s *runtime.Scheme) error {
+	s.AddKnownTypeWithName(volumeSnapshotGVK, &unstructured.Unstructured{})
+	s.AddKnownTypeWithName(volumeSnapshotListGVK, &unstructured.UnstructuredList{})
+	s.AddKnownTypeWithName(volumeSnapshotClassGVK, &unstructured.Unstructured{})
+	s.AddKnownTypeWithName(volumeSnapshotClassListGVK, &unstructured.UnstructuredList{})
+	metav1.AddToGroupVersion(s, volumeSnapshotGVK.GroupVersion())
+	return nil
+}
 
 // VolumeSnapshotRecovery is the CloudNativePG recovery that starts the
 // cluster from the bootstrap's VolumeSnapshot. It has no WAL source: the

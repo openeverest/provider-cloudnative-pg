@@ -38,10 +38,7 @@ func volumeSnapshotScheme(t *testing.T) *runtime.Scheme {
 	} {
 		require.NoError(t, add(scheme))
 	}
-	scheme.AddKnownTypeWithName(volumeSnapshotClassGVK, &unstructured.Unstructured{})
-	scheme.AddKnownTypeWithName(volumeSnapshotGVK, &unstructured.Unstructured{})
-	scheme.AddKnownTypeWithName(volumeSnapshotListGVK, &unstructured.UnstructuredList{})
-	metav1.AddToGroupVersion(scheme, volumeSnapshotClassGVK.GroupVersion())
+	require.NoError(t, AddVolumeSnapshotToScheme(scheme))
 	return scheme
 }
 
@@ -99,6 +96,13 @@ func TestApplyVolumeSnapshotBackup(t *testing.T) {
 			objects:       []client.Object{volumeSnapshotBackupClass(backupv1alpha1.VolumeSnapshotOptionSupported), snapClass},
 			wantSet:       true,
 			wantClassName: testSnapClass,
+		},
+		{
+			name:       "empty className uses the CSI driver default",
+			enabled:    true,
+			instanceVS: &corev1alpha1.InstanceBackupVolumeSnapshot{},
+			objects:    []client.Object{volumeSnapshotBackupClass(backupv1alpha1.VolumeSnapshotOptionSupported)},
+			wantSet:    true,
 		},
 		{
 			name:       "missing VolumeSnapshotClass is rejected and left unset",
@@ -203,6 +207,18 @@ func (c volumeSnapshotClassGetClient) Get(ctx context.Context, key client.Object
 	return c.Client.Get(ctx, key, obj, opts...)
 }
 
+type volumeSnapshotClassListClient struct {
+	client.Client
+	err error
+}
+
+func (c volumeSnapshotClassListClient) List(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+	if u, ok := list.(*unstructured.UnstructuredList); ok && u.GroupVersionKind() == volumeSnapshotClassListGVK {
+		return c.err
+	}
+	return c.Client.List(ctx, list, opts...)
+}
+
 func TestApplyVolumeSnapshotBackupClassLookupErrors(t *testing.T) {
 	in := &corev1alpha1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS},
@@ -241,6 +257,26 @@ func TestApplyVolumeSnapshotBackupClassLookupErrors(t *testing.T) {
 			err:    &meta.NoKindMatchError{GroupKind: schema.GroupKind{Group: volumeSnapshotAPIGroup, Kind: "VolumeSnapshotClass"}},
 		}
 		c := controller.NewContext(context.Background(), wrapped, in, "provider-cloudnative-pg")
+		pg := &cnpgv1.Cluster{ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS}}
+
+		err := ApplyVolumeSnapshotBackup(c, pg)
+		bce := controller.AsBackupConfigError(err)
+		require.NotNil(t, bce)
+		require.Equal(t, ReasonVolumeSnapshotCRDMissing, bce.Reason)
+		resolved, resolveErr := c.BackupVolumeSnapshot()
+		require.NoError(t, resolveErr)
+		require.True(t, resolved.Apply(), "missing CRDs must not look like a rejected className")
+	})
+
+	t.Run("empty className with missing VolumeSnapshot CRDs is a BackupConfigError", func(t *testing.T) {
+		empty := in.DeepCopy()
+		empty.Spec.Backup.VolumeSnapshot = &corev1alpha1.InstanceBackupVolumeSnapshot{}
+		cl := fake.NewClientBuilder().WithScheme(volumeSnapshotScheme(t)).WithObjects(empty, class).Build()
+		wrapped := volumeSnapshotClassListClient{
+			Client: cl,
+			err:    &meta.NoKindMatchError{GroupKind: schema.GroupKind{Group: volumeSnapshotAPIGroup, Kind: "VolumeSnapshotClass"}},
+		}
+		c := controller.NewContext(context.Background(), wrapped, empty, "provider-cloudnative-pg")
 		pg := &cnpgv1.Cluster{ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS}}
 
 		err := ApplyVolumeSnapshotBackup(c, pg)
@@ -311,4 +347,26 @@ func TestVolumeSnapshotCRDMissing(t *testing.T) {
 	got := VolumeSnapshotCRDMissing(&meta.NoKindMatchError{GroupKind: schema.GroupKind{Group: volumeSnapshotAPIGroup, Kind: "VolumeSnapshotClass"}})
 	require.NotNil(t, got)
 	require.Equal(t, ReasonVolumeSnapshotCRDMissing, got.Reason)
+}
+
+func TestVolumeSnapshotClassCRDAvailable(t *testing.T) {
+	missing := meta.NewDefaultRESTMapper(nil)
+	available, err := VolumeSnapshotClassCRDAvailable(missing)
+	require.NoError(t, err)
+	require.False(t, available)
+
+	present := meta.NewDefaultRESTMapper([]schema.GroupVersion{volumeSnapshotClassGVK.GroupVersion()})
+	present.Add(volumeSnapshotClassGVK, meta.RESTScopeRoot)
+	available, err = VolumeSnapshotClassCRDAvailable(present)
+	require.NoError(t, err)
+	require.True(t, available)
+}
+
+func TestVolumeSnapshotConfigurationLeavesCNPGDefaults(t *testing.T) {
+	got := VolumeSnapshotConfiguration(testSnapClass)
+	require.Equal(t, testSnapClass, got.ClassName)
+	require.Nil(t, got.Online)
+	require.Nil(t, got.OnlineConfiguration.WaitForArchive)
+	require.Nil(t, got.OnlineConfiguration.ImmediateCheckpoint)
+	require.Empty(t, got.SnapshotOwnerReference)
 }
