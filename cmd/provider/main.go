@@ -56,6 +56,11 @@ func main() {
 		opts = append(opts, reconciler.WithAdmission())
 	}
 
+	if err := p.SetupVolumeSnapshotClassWatch(); err != nil {
+		l.Error(err, "unable to watch VolumeSnapshotClass")
+		os.Exit(1)
+	}
+
 	r, err := reconciler.New(ctx, p, opts...)
 	if err != nil {
 		l.Error(err, "unable to create reconciler")
