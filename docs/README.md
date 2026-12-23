@@ -393,9 +393,11 @@ online/hot snapshots, so recovery also needs the source Instance WAL
 archive: keep a BackupStorage on the source Instance. The restored Cluster
 reads that archive through a dedicated `<instance>-restore-source-<hash>`
 ObjectStore. A source Instance with no WAL archive cannot restore an online
-snapshot Backup (`WALArchiveRequired`). Recovery stops at the CloudNativePG
-Backup `status.stoppedAt` (`recoveryTarget.targetTime`). CloudNativePG
-admission requires `recoveryTarget.backupID` for `targetImmediate` unless
+snapshot Backup (`WALArchiveRequired`). OpenEverest admits `spec.dataSource`
+only when the restored Instance has `spec.backup.enabled=true`. Recovery
+stops at the CloudNativePG Backup `status.stoppedAt`
+(`recoveryTarget.targetTime`). CloudNativePG admission requires
+`recoveryTarget.backupID` for `targetImmediate` unless
 `recovery.volumeSnapshots` is set; this provider recovers through
 `recovery.backup`, and volume snapshot Backups have no Barman `backupId`.
 [Start from a volume snapshot](#start-from-a-volume-snapshot) remains the
@@ -422,6 +424,13 @@ spec:
       storage:
         size: 20Gi
         storageClass: csi-hostpath-sc
+  backup:
+    enabled: true
+    classRef:
+      name: cnpg-barman-plugin
+    storages:
+      - storageRef:
+          name: s3
 ```
 
 Use the same CSI StorageClass as the source volumes. Point-in-time recovery
