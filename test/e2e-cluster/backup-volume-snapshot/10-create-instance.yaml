@@ -24,5 +24,9 @@ spec:
     enabled: true
     classRef:
       name: cnpg-barman-plugin
+    # Online volume snapshot recovery needs the WAL archive.
+    storages:
+      - storageRef:
+          name: s3mock-s3
     volumeSnapshot:
       className: csi-hostpath-snapclass
