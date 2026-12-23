@@ -24,3 +24,11 @@ spec:
       storage:
         size: 1Gi
         storageClass: csi-hostpath-sc
+  # OpenEverest admits spec.dataSource only when backups are enabled.
+  backup:
+    enabled: true
+    classRef:
+      name: cnpg-barman-plugin
+    storages:
+      - storageRef:
+          name: s3mock-s3
