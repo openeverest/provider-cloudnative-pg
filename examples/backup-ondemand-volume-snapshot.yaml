@@ -1,0 +1,24 @@
+# On-demand CSI volume snapshot Backup of an Instance.
+#
+# Prerequisites:
+#   1. CSI VolumeSnapshot CRDs, snapshot-controller, and a snapshot-capable
+#      StorageClass
+#   2. An Instance with backups enabled (examples/instance-backup.yaml) on
+#      that StorageClass
+#   3. A BackupStorage on the Instance if you will restore this Backup:
+#      online snapshot recovery needs the WAL archive
+#
+# deletionPolicy: Delete removes the VolumeSnapshots when this CR is deleted.
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Backup
+metadata:
+  name: my-database-snapshot
+spec:
+  origin:
+    type: Instance
+    instanceRef:
+      name: my-database
+  classRef:
+    name: cnpg-barman-plugin
+  volumeSnapshot: {}
+  deletionPolicy: Delete
