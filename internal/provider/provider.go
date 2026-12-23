@@ -193,7 +193,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 	}
 
 	if c.Instance().Spec.DataSource != nil {
-		recovery, externalCluster, err := barman.BuildRecoveryConfig(c, custom)
+		recovery, externalClusters, err := barman.BuildRecoveryConfig(c, custom)
 		if err != nil {
 			return err
 		}
@@ -202,7 +202,9 @@ func (p *Provider) Sync(c *controller.Context) error {
 			Recovery: recovery,
 		}
 
-		pg.Spec.ExternalClusters = []cnpgv1.ExternalCluster{externalCluster}
+		if len(externalClusters) > 0 {
+			pg.Spec.ExternalClusters = externalClusters
+		}
 	}
 
 	plugins, err := barman.SyncBackupInfrastructure(c)
