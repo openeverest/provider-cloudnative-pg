@@ -5,18 +5,19 @@ metadata:
   name: backup-volume-snapshot
 spec:
   description: |
-    On-demand CSI volumeSnapshot backup on the full OpenEverest platform: the
-    provider writes Cluster.spec.backup.volumeSnapshot from the Instance, creates
-    a CloudNativePG Backup with method volumeSnapshot, and the backup reaches
-    Succeeded with a ready VolumeSnapshot. Needs csi-hostpath-sc (local-path
-    cannot snapshot); install via make install-csi-snapshots.
+    CSI volumeSnapshot backups on the full OpenEverest platform: the provider
+    writes Cluster.spec.backup.volumeSnapshot, takes an on-demand Backup,
+    restores it into a new Instance through spec.dataSource, mirrors a
+    scheduled snapshot Backup, and deletes VolumeSnapshots with the Backup.
+    Needs csi-hostpath-sc and a WAL archive (online snapshot recovery);
+    install via make install-csi-snapshots.
   catch:
     - script:
-        content: kubectl get instance,cluster,backup.backup.openeverest.io,backup.postgresql.cnpg.io,volumesnapshot,pvc,pod -n "$NAMESPACE" -o wide
+        content: kubectl get instance,cluster,backup.backup.openeverest.io,backup.postgresql.cnpg.io,scheduledbackup,volumesnapshot,restore.backup.openeverest.io,objectstore,pvc,pod -n "$NAMESPACE" -o wide
     - script:
-        content: kubectl get backup.backup.openeverest.io,backup.postgresql.cnpg.io,volumesnapshot -n "$NAMESPACE" -o yaml
+        content: kubectl get backup.backup.openeverest.io,backup.postgresql.cnpg.io,volumesnapshot,restore.backup.openeverest.io -n "$NAMESPACE" -o yaml
     - script:
-        content: kubectl describe cluster/vs-backup-test -n "$NAMESPACE"
+        content: kubectl describe cluster/vs-backup-test cluster/vs-restore-test -n "$NAMESPACE"
     - podLogs:
         namespace: provider-system
         selector: app.kubernetes.io/name=provider-cloudnative-pg
@@ -37,6 +38,14 @@ spec:
               kubectl wait --for=condition=Available -n provider-system deploy/provider-cloudnative-pg deploy/cnpg-operator --timeout=180s
               kubectl wait --for=condition=Accepted backupclass/cnpg-barman-plugin --timeout=60s
 
+    - name: start-s3mock
+      try:
+        - apply:
+            file: ../../testdata/s3mock.yaml
+        - script:
+            timeout: 120s
+            content: kubectl wait --for=condition=Available deployment/s3mock -n "$NAMESPACE" --timeout=110s
+
     - name: create-instance
       try:
         - apply:
@@ -48,9 +57,18 @@ spec:
               kubectl wait --for=create cluster/vs-backup-test -n "$NAMESPACE" --timeout=60s
               kubectl wait --for=condition=Ready cluster/vs-backup-test -n "$NAMESPACE" --timeout=480s
               kubectl wait --for=condition=Ready instance/vs-backup-test -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=jsonpath='{.status.backup.storages[0].location}' -n "$NAMESPACE" instance/vs-backup-test --timeout=60s
         - assert:
             timeout: 60s
             file: 10-assert-cluster.yaml
+
+    - name: seed-source-data
+      try:
+        - script:
+            content: |
+              set -e
+              kubectl exec -n "$NAMESPACE" vs-backup-test-1 -c postgres -- psql -v ON_ERROR_STOP=1 -d app -c \
+                "CREATE TABLE e2e_vs_restore (id int PRIMARY KEY, note text); INSERT INTO e2e_vs_restore VALUES (1, 'snapshot');"
 
     - name: on-demand-volume-snapshot-backup
       try:
@@ -75,12 +93,67 @@ spec:
               echo "$msg" | grep -q 'snapshots=PG_DATA=on-demand-vs-backup'
               echo "volume snapshot backup ok: $msg"
 
+    - name: restore-into-new-instance
+      try:
+        - apply:
+            file: 30-restore.yaml
+        - script:
+            timeout: 720s
+            content: |
+              set -e
+              kubectl wait --for=create restore.backup.openeverest.io/vs-restore-test-datasource -n "$NAMESPACE" --timeout=120s
+              kubectl wait --for=create cluster/vs-restore-test -n "$NAMESPACE" --timeout=120s
+              kubectl wait --for=condition=Ready cluster/vs-restore-test -n "$NAMESPACE" --timeout=480s
+              kubectl wait --for=condition=DataSourceReady instance/vs-restore-test -n "$NAMESPACE" --timeout=120s
+              kubectl wait --for=jsonpath='{.status.state}'=Succeeded restore.backup.openeverest.io/vs-restore-test-datasource -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=condition=Ready instance/vs-restore-test -n "$NAMESPACE" --timeout=120s
+              got="$(kubectl exec -n "$NAMESPACE" vs-restore-test-1 -c postgres -- psql -v ON_ERROR_STOP=1 -d app -tAc 'SELECT note FROM e2e_vs_restore WHERE id = 1')"
+              echo "restored row: $got"
+              test "$got" = snapshot
+              # recovery.backup plus the source WAL archive, as CloudNativePG requires for online snapshots.
+              kubectl get cluster/vs-restore-test -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.recovery.backup.name}' | grep -qx on-demand-vs-backup
+              kubectl get cluster/vs-restore-test -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.recovery.source}' | grep -qx origin
+              kubectl get cluster/vs-restore-test -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.recovery.recoveryTarget.targetTime}' | grep -q .
+
+    - name: scheduled-snapshot-backup-is-mirrored
+      try:
+        - apply:
+            file: 40-enable-schedule.yaml
+        - script:
+            timeout: 240s
+            content: |
+              set -e
+              kubectl wait --for=create scheduledbackup/vs-backup-test-every-minute -n "$NAMESPACE" --timeout=60s
+              kubectl get scheduledbackup/vs-backup-test-every-minute -n "$NAMESPACE" -o jsonpath='{.spec.method}' | grep -qx volumeSnapshot
+              # Wait for one produced Backup, then for the provider to mirror it.
+              for i in $(seq 1 36); do
+                name="$(kubectl get backups.postgresql.cnpg.io -n "$NAMESPACE" -l cnpg.io/scheduled-backup=vs-backup-test-every-minute -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)"
+                if [ -n "$name" ]; then
+                  kubectl wait --for=jsonpath='{.spec.scheduleName}'=every-minute backup.backup.openeverest.io/"$name" -n "$NAMESPACE" --timeout=60s
+                  kubectl get backup.backup.openeverest.io/"$name" -n "$NAMESPACE" -o jsonpath='{.spec.volumeSnapshot}' | grep -q '{}'
+                  echo "mirrored scheduled snapshot backup $name"
+                  exit 0
+                fi
+                sleep 5
+              done
+              echo "no CloudNativePG Backup produced by vs-backup-test-every-minute"
+              exit 1
+
     - name: cleanup
       try:
         - script:
-            timeout: 120s
+            timeout: 420s
             content: |
               set -eu
-              kubectl delete backup.backup.openeverest.io/on-demand-vs-backup -n "$NAMESPACE" --wait=true --timeout=90s
-              kubectl wait --for=delete volumesnapshot -l cnpg.io/backupName=on-demand-vs-backup -n "$NAMESPACE" --timeout=60s
-              kubectl delete instance/vs-backup-test -n "$NAMESPACE" --wait=true --timeout=60s
+              kubectl delete instance/vs-restore-test -n "$NAMESPACE" --ignore-not-found --wait=true --timeout=120s
+              kubectl delete backups.backup.openeverest.io --all -n "$NAMESPACE" --wait=true --timeout=120s
+              for i in $(seq 1 12); do
+                if [ -z "$(kubectl get volumesnapshot -n "$NAMESPACE" -o name)" ]; then
+                  break
+                fi
+                sleep 5
+              done
+              test -z "$(kubectl get volumesnapshot -n "$NAMESPACE" -o name)"
+              kubectl delete instance/vs-backup-test -n "$NAMESPACE" --wait=true --timeout=110s
+              kubectl wait --for=delete cluster/vs-backup-test cluster/vs-restore-test -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=delete pod -l 'cnpg.io/cluster in (vs-backup-test,vs-restore-test)' -n "$NAMESPACE" --timeout=180s

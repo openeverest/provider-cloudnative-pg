@@ -1,0 +1,26 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: vs-restore-test
+spec:
+  providerRef:
+    name: provider-cloudnative-pg
+  dataSource:
+    type: Backup
+    backup:
+      backupRef:
+        name: on-demand-vs-backup
+  components:
+    engine:
+      type: postgresql
+      replicas: 1
+      resources:
+        requests:
+          cpu: "100m"
+          memory: 256Mi
+        limits:
+          cpu: "500m"
+          memory: 512Mi
+      storage:
+        size: 1Gi
+        storageClass: csi-hostpath-sc
