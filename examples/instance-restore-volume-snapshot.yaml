@@ -1,0 +1,38 @@
+# New Instance restored from a succeeded volume snapshot Backup.
+#
+# Prerequisites:
+#   1. A Succeeded Backup with spec.volumeSnapshot
+#      (examples/backup-ondemand-volume-snapshot.yaml)
+#   2. The source Instance still archives WAL to a BackupStorage: this provider
+#      takes CloudNativePG online/hot snapshots, and recovering those needs the
+#      archive
+#   3. The same CSI StorageClass as the source volumes
+#
+# dataSource is bootstrap-only; do not change it after create.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: my-database-from-snapshot
+spec:
+  providerRef:
+    name: provider-cloudnative-pg
+  version: "18.7"
+  dataSource:
+    type: Backup
+    backup:
+      backupRef:
+        name: my-database-snapshot
+  components:
+    engine:
+      type: postgresql
+      replicas: 1
+      resources:
+        requests:
+          cpu: "1"
+          memory: 1Gi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      storage:
+        size: 5Gi
+        storageClass: csi-hostpath-sc
