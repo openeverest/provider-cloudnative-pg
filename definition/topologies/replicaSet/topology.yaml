@@ -1402,6 +1402,18 @@ ui:
             required: true
           dataSource:
             provider: storageClasses
+        storageReclaimPolicy:
+          uiType: select
+          path: spec.components.engine.parameters.storageReclaimPolicy
+          fieldParams:
+            label: "Data on deletion"
+            helperText: "Whether the data volumes are kept or deleted when the instance is deleted. Kept volumes are used again by a new instance with the same name and namespace."
+            defaultValue: "Delete"
+            options:
+              - label: "Keep (Retain)"
+                value: "Retain"
+              - label: "Delete"
+                value: "Delete"
         priorityClassName:
           uiType: text
           path: spec.components.engine.parameters.priorityClassName
@@ -1448,6 +1460,7 @@ ui:
       componentsOrder:
         - externalAccess
         - storageClass
+        - storageReclaimPolicy
         - priorityClassName
         - pgHBA
         - configuration

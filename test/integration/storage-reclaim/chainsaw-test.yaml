@@ -1,0 +1,110 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+# Deleting an Instance removes its volumes by default. With
+# storageReclaimPolicy: Retain they are kept, and an Instance re-created under
+# the same name serves their data.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: storage-reclaim
+spec:
+  timeouts:
+    cleanup: 3m
+  steps:
+    - name: default-removes-the-volumes
+      try:
+        - apply:
+            file: 10-default.yaml
+        - script:
+            timeout: 10m
+            content: |
+              set -eu
+              kubectl wait --for=create cluster/reclaim-default -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=condition=Ready cluster/reclaim-default -n "$NAMESPACE" --timeout=360s
+              kubectl delete instance/reclaim-default -n "$NAMESPACE" --timeout=120s
+              kubectl wait --for=delete cluster/reclaim-default -n "$NAMESPACE" --timeout=120s
+              kubectl wait --for=delete pvc -l cnpg.io/cluster=reclaim-default -n "$NAMESPACE" --timeout=200s
+      catch:
+        - script:
+            content: kubectl get instance,cluster,pod,pvc -n "$NAMESPACE" -o yaml
+
+    - name: create-instance-and-write-data
+      try:
+        - apply:
+            file: 00-instance.yaml
+        - script:
+            timeout: 10m
+            content: |
+              set -eu
+              kubectl wait --for=create cluster/reclaim -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=condition=Ready cluster/reclaim -n "$NAMESPACE" --timeout=480s
+              primary="$(kubectl get cluster reclaim -n "$NAMESPACE" -o jsonpath='{.status.currentPrimary}')"
+              kubectl exec -n "$NAMESPACE" "$primary" -c postgres -- psql -d app -v ON_ERROR_STOP=1 \
+                -c "CREATE TABLE kept (v text); INSERT INTO kept VALUES ('survived'); ALTER TABLE kept OWNER TO app"
+      catch:
+        - script:
+            content: kubectl get instance,cluster,pod,pvc -n "$NAMESPACE" -o yaml
+
+    # Foreground deletion (Argo CD's default) must not take the volumes along.
+    - name: delete-retains-the-volumes
+      try:
+        - script:
+            timeout: 6m
+            content: |
+              set -eu
+              volumes() { kubectl get pvc -n "$NAMESPACE" -o jsonpath='{range .items[*]}{.metadata.name}={.metadata.uid}{"\n"}{end}' | sort; }
+              before="$(volumes)"
+              test "$(echo "$before" | wc -l)" -eq 4
+              kubectl delete instance/reclaim -n "$NAMESPACE" --cascade=foreground --timeout=300s
+              ! kubectl get cluster/reclaim -n "$NAMESPACE" >/dev/null 2>&1
+              sleep 15
+              test "$(volumes)" = "$before"
+              owners="$(kubectl get pvc -n "$NAMESPACE" -o jsonpath='{.items[*].metadata.ownerReferences}{.items[*].metadata.deletionTimestamp}')"
+              test -z "$owners"
+              kubectl create configmap reclaim-volumes -n "$NAMESPACE" --from-literal=volumes="$before"
+      catch:
+        - script:
+            content: kubectl get instance,cluster,pod,pvc -n "$NAMESPACE" -o yaml
+
+    - name: recreate-serves-the-retained-data
+      try:
+        - apply:
+            file: 00-instance.yaml
+        - script:
+            timeout: 10m
+            content: |
+              set -eu
+              kubectl wait --for=create cluster/reclaim -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=condition=Ready cluster/reclaim -n "$NAMESPACE" --timeout=420s
+              kubectl wait --for=condition=Ready instance/reclaim -n "$NAMESPACE" --timeout=120s
+              volumes="$(kubectl get pvc -n "$NAMESPACE" -o jsonpath='{range .items[*]}{.metadata.name}={.metadata.uid}{"\n"}{end}' | sort)"
+              test "$volumes" = "$(kubectl get configmap reclaim-volumes -n "$NAMESPACE" -o jsonpath='{.data.volumes}')"
+              # The new connection credentials open the old data.
+              secret="$(kubectl get instance reclaim -n "$NAMESPACE" -o jsonpath='{.status.connectionSecretRef.name}')"
+              password="$(kubectl get secret "$secret" -n "$NAMESPACE" -o jsonpath='{.data.password}' | base64 -d)"
+              primary="$(kubectl get cluster reclaim -n "$NAMESPACE" -o jsonpath='{.status.currentPrimary}')"
+              value=""
+              for _ in $(seq 1 30); do
+                value="$(kubectl exec -n "$NAMESPACE" "$primary" -c postgres -- env PGPASSWORD="$password" \
+                  psql "host=reclaim-rw user=app dbname=app sslmode=require" -tAc 'SELECT v FROM kept' 2>/dev/null || true)"
+                [ "$value" = survived ] && break
+                sleep 2
+              done
+              test "$value" = survived
+      catch:
+        - script:
+            content: kubectl get instance,cluster,pod,pvc -n "$NAMESPACE" -o yaml
+
+    - name: unsetting-retain-removes-the-volumes
+      try:
+        - script:
+            timeout: 8m
+            content: |
+              set -eu
+              kubectl patch instance/reclaim -n "$NAMESPACE" --type=merge \
+                -p '{"spec":{"components":{"engine":{"parameters":{"storageReclaimPolicy":null}}}}}'
+              kubectl delete instance/reclaim -n "$NAMESPACE" --timeout=300s
+              kubectl wait --for=delete pvc -l cnpg.io/cluster=reclaim -n "$NAMESPACE" --timeout=120s
+              test -z "$(kubectl get pvc -n "$NAMESPACE" -o name)"
+      catch:
+        - script:
+            content: kubectl get instance,cluster,pod,pvc -n "$NAMESPACE" -o yaml

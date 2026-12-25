@@ -57,7 +57,9 @@ func New() *Provider {
 		BaseProvider: controller.BaseProvider{
 			ProviderName: common.ProviderName,
 			WatchConfigs: []controller.WatchConfig{
-				controller.WatchOwned(&cnpgv1.Cluster{}),
+				// The Cluster may have no owner reference, see retention.go.
+				controller.WatchExternal(&cnpgv1.Cluster{},
+					handler.EnqueueRequestsFromMapFunc(instanceOfCluster)),
 				controller.WatchOwned(&cnpgv1.Database{}),
 				controller.WatchOwned(&cnpgv1.Pooler{}),
 				controller.WatchExternal(&appsv1.Deployment{},
@@ -91,6 +93,11 @@ func addBarmanCloudScheme(scheme *runtime.Scheme) error {
 func (p *Provider) Sync(c *controller.Context) error {
 	l := log.FromContext(c.Context())
 	l.Info("Syncing instance", "name", c.Name())
+	// First, so that nothing failing below leaves retained volumes exposed to
+	// a foreground deletion.
+	if err := releaseCluster(c); err != nil {
+		return err
+	}
 	dataSource, err := c.ReconcileDataSource()
 	if err != nil {
 		return fmt.Errorf("reconcile data source: %w", err)
@@ -220,7 +227,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 
 	applyStop(c, pg)
 
-	if err := c.Apply(pg); err != nil {
+	if err := applyCluster(c, pg); err != nil {
 		return err
 	}
 
@@ -270,10 +277,14 @@ func buildBootstrap(custom components.CNPGCustomSpec) *cnpgv1.BootstrapConfigura
 // Cleanup handles deletion of provider-managed resources.
 //
 // Resources created via c.Apply() carry owner references and are garbage
-// collected with the Instance. The PodMonitor of earlier releases is deleted
-// explicitly, in case it never got another Sync after the upgrade.
+// collected with the Instance. To retain the volumes, the Cluster has none and
+// is deleted here once they are released. The PodMonitor of earlier releases
+// is deleted explicitly, in case it never got another Sync after the upgrade.
 func (p *Provider) Cleanup(c *controller.Context) error {
 	l := log.FromContext(c.Context())
 	l.Info("Cleaning up instance", "name", c.Name())
-	return deleteLegacyPodMonitor(c)
+	if err := deleteLegacyPodMonitor(c); err != nil {
+		return err
+	}
+	return deleteCluster(c)
 }

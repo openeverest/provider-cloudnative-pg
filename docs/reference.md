@@ -4295,6 +4295,16 @@ ResizeInUseVolumes lets CNPG grow the data volumes of running instances
 when the engine's storage size increases; the StorageClass must allow
 volume expansion. Unset keeps CNPG's default, true.
 
+### `storageReclaimPolicy`
+
+`string` · one of `Retain`, `Delete`
+
+StorageReclaimPolicy controls what happens to the data volumes (PGDATA,
+WAL and tablespaces) when the Instance is deleted. Delete (the default)
+removes them with the Instance; Retain keeps them, to be used again by an
+Instance of the same name and namespace. Scaling down removes the volumes
+of the removed replicas either way.
+
 ### `walStorage`
 
 `object`

@@ -493,7 +493,7 @@ func enabledExtensions(custom *components.CNPGCustomSpec) []extension {
 // with the ImageVolume feature gate).
 func ValidateExtensions(custom *components.CNPGCustomSpec, engineVersion, instanceVersion string) error {
 	version := postgresVersion(engineVersion, instanceVersion)
-	major := postgresMajor(engineVersion, instanceVersion)
+	major := PostgresMajor(engineVersion, instanceVersion)
 	majorNumber, majorErr := strconv.Atoi(major)
 	if majorErr != nil {
 		return fmt.Errorf("invalid PostgreSQL major %q: %w", major, majorErr)
@@ -582,7 +582,7 @@ func postgresVersion(engineVersion, instanceVersion string) string {
 	return common.PostgresDefaultVersion
 }
 
-func postgresMajor(engineVersion, instanceVersion string) string {
+func PostgresMajor(engineVersion, instanceVersion string) string {
 	major, _, _ := strings.Cut(postgresVersion(engineVersion, instanceVersion), ".")
 	return major
 }
@@ -637,7 +637,7 @@ func ResolveExtensionImages(
 		return nil, nil
 	}
 
-	major := postgresMajor(engineVersion, instanceVersion)
+	major := PostgresMajor(engineVersion, instanceVersion)
 	majorNumber, err := strconv.Atoi(major)
 	if err != nil {
 		return nil, fmt.Errorf("invalid PostgreSQL major %q: %w", major, err)

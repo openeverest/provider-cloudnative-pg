@@ -17,6 +17,14 @@ import (
 // Add fields here when the postgresql component type needs custom configuration
 // beyond what the base Instance spec provides.
 type CNPGCustomSpec struct {
+	// StorageReclaimPolicy controls what happens to the data volumes (PGDATA,
+	// WAL and tablespaces) when the Instance is deleted. Delete (the default)
+	// removes them with the Instance; Retain keeps them, to be used again by an
+	// Instance of the same name and namespace. Scaling down removes the volumes
+	// of the removed replicas either way.
+	// +kubebuilder:validation:Enum=Retain;Delete
+	StorageReclaimPolicy string `json:"storageReclaimPolicy,omitempty"`
+
 	// PriorityClassName sets the Kubernetes PriorityClass of the instance pods.
 	// The PriorityClass must exist; changing it rolls the instance pods.
 	PriorityClassName string `json:"priorityClassName,omitempty"`

@@ -53,7 +53,7 @@ func ApplyReplicationSlots(pg *cnpgv1.Cluster, custom *components.CNPGCustomSpec
 	if !synchronizeLogicalDecoding(custom) || pgconfig.IsManagedExtensionUsed(failoverSlotsExtension, userParameters(custom)) {
 		return
 	}
-	if major, err := strconv.Atoi(postgresMajor(engineVersion, instanceVersion)); err != nil || major < 17 {
+	if major, err := strconv.Atoi(PostgresMajor(engineVersion, instanceVersion)); err != nil || major < 17 {
 		return
 	}
 
@@ -94,7 +94,7 @@ func ValidateReplicationSlots(custom *components.CNPGCustomSpec, engineVersion, 
 	if pgconfig.IsManagedExtensionUsed(failoverSlotsExtension, params) {
 		return nil
 	}
-	major, err := strconv.Atoi(postgresMajor(engineVersion, instanceVersion))
+	major, err := strconv.Atoi(PostgresMajor(engineVersion, instanceVersion))
 	if err != nil {
 		return fmt.Errorf("cannot determine the PostgreSQL major version from %q", postgresVersion(engineVersion, instanceVersion))
 	}
