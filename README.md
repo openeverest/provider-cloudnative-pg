@@ -1,11 +1,5 @@
 # CloudNativePG Provider
 
-> [!WARNING]
-> **Beta.** OpenEverest v2 and this provider are under active development. CRD schemas,
-> chart values and defaults change frequently, including in breaking ways, and there is no
-> supported upgrade path between versions yet. Not for production use.
-
-[![Status](https://img.shields.io/badge/status-beta-yellow)](https://github.com/openeverest/openeverest)
 [![CI](https://github.com/openeverest/provider-cloudnative-pg/actions/workflows/build.yaml/badge.svg?branch=main)](https://github.com/openeverest/provider-cloudnative-pg/actions/workflows/build.yaml)
 [![Release](https://img.shields.io/github/v/release/openeverest/provider-cloudnative-pg)](https://github.com/openeverest/provider-cloudnative-pg/releases)
 [![Go Reference](https://pkg.go.dev/badge/github.com/openeverest/provider-cloudnative-pg.svg)](https://pkg.go.dev/github.com/openeverest/provider-cloudnative-pg)
@@ -47,10 +41,10 @@ manages pods directly — all lifecycle work is delegated to the operator.
 
 | provider-cloudnative-pg | OpenEverest | CloudNativePG | Kubernetes |
 |---|---|---|---|
-| `0.2.x` | `2.0.0-dev.2` | `1.29.x` | `1.30` – `1.34` |
+| `0.2.x` | `2.0.0-dev.2` | `1.29.x` | `1.35` – `1.34` |
 | `0.4.x` | `2.0.0-alpha.1` | `1.30.x` | `1.34` – `1.36` |
-| `0.5.x` | `2.0.0-alpha.2` | `1.31.x` | `1.35` – `1.37` |
-| `main` | `2.0.0-alpha.2` | `1.31.x` | `1.35` – `1.37` |
+| `0.5.x` | `2.0.0-alpha.2` | `1.31.x` | `1.35+` |
+| `main` | `2.0.0-alpha.2` | `1.31.x` | `1.35+` |
 
 Each chart also names the OpenEverest it is built for, in the `openeverest.io/contract-version`
 annotation of its `Chart.yaml`, which `make generate` writes. A Helm install on an OpenEverest
