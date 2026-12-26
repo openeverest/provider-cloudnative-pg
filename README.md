@@ -95,7 +95,7 @@ The provider chart is published as an OCI artifact:
 ```bash
 helm install provider-cloudnative-pg \
   oci://ghcr.io/openeverest/charts/provider-cloudnative-pg \
-  --version 0.5.0 \
+  --version 0.5.1 \
   --namespace everest-system
 ```
 
@@ -147,7 +147,7 @@ Upgrade and uninstall:
 
 ```bash
 helm upgrade provider-cloudnative-pg \
-  oci://ghcr.io/openeverest/charts/provider-cloudnative-pg --version 0.5.0
+  oci://ghcr.io/openeverest/charts/provider-cloudnative-pg --version 0.5.1
 helm uninstall provider-cloudnative-pg --namespace everest-system
 ```
 
