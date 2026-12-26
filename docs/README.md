@@ -751,7 +751,7 @@ The technology-specific knobs worth knowing about:
 | `bootstrap.initdb.import` | `engine` | Logical import from an external PostgreSQL server; see [Import a database](#import-a-database) |
 | `externalClusters` | `engine` | Source servers for import (and other CNPG external-cluster uses); required with `initdb.import` |
 | `bootstrap.volumeSnapshot.name` | `engine` | Start from a VolumeSnapshot instead of an empty database; see [Start from a volume snapshot](#start-from-a-volume-snapshot) |
-| `configuration` | `engine` | PostgreSQL parameters in postgresql.conf syntax, merged into `postgresql.parameters`; see [PostgreSQL configuration](#postgresql-configuration) |
+| `configuration` | `engine` | PostgreSQL parameters as a name/value map, merged into `postgresql.parameters`; see [PostgreSQL configuration](#postgresql-configuration) |
 | `postgresql` | `engine` | Full CloudNativePG `PostgresConfiguration` (GUCs, sync replicas, …); see [PostgreSQL configuration](https://cloudnative-pg.io/docs/current/postgresql_conf/) |
 | `extensions.*` | `engine` | First-class extensions; see [Extensions](#extensions). TimescaleDB (both editions) also defaults `timescaledb.telemetry_level=off` and `max_locks_per_transaction=128` unless set in `postgresql.parameters` |
 | `affinity` | `engine` | CloudNativePG `AffinityConfiguration` ([Scheduling](https://cloudnative-pg.io/docs/current/scheduling/)); rejected together with `schedulingPolicy` `affinity`, `nodeSelector` or `tolerations` |
@@ -767,24 +767,21 @@ The technology-specific knobs worth knowing about:
 ### PostgreSQL configuration
 
 `spec.components.engine.parameters.configuration` sets PostgreSQL parameters
-in `postgresql.conf` syntax:
+as a map of name to value (UI: **Advanced configuration**):
 
 ```yaml
 spec:
   components:
     engine:
       parameters:
-        configuration: |
-          max_connections = 200
-          shared_buffers = '512MB'
-          pgaudit.log = 'ddl, role'
+        configuration:
+          max_connections: "200"
+          shared_buffers: "512MB"
+          pgaudit.log: "ddl, role"
 ```
 
-- Write one `name = value` per line. The `=` is optional; blank lines and
-  `#` comments are ignored. Quote values containing spaces with single quotes.
 - The provider merges these values into `postgresql.parameters`, which can
-  still be set directly. A parameter set in both fields or more than once in
-  `configuration` is rejected.
+  still be set directly. A parameter set in both fields is rejected.
 - Parameters managed by CloudNativePG are rejected unless the supplied value
   matches the value CloudNativePG would set itself.
 - CloudNativePG reloads PostgreSQL for settings that support it, and restarts

@@ -18,98 +18,11 @@ import (
 // CloudNativePG webhook does: a GUC name, optionally namespaced with one dot.
 var parameterName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)?$`)
 
-// ParseConfiguration parses the configuration parameter: postgresql.conf
-// settings, one "name = value" per line (the "=" is optional), with blank
-// lines and # comments ignored. Values may be single-quoted; a quote inside
-// is doubled or backslash-escaped. A parameter may be set only once.
-func ParseConfiguration(text string) (map[string]string, error) {
-	params := map[string]string{}
-	for i, raw := range strings.Split(text, "\n") {
-		name, value, err := parseConfigurationLine(raw)
-		if err != nil {
-			return nil, fmt.Errorf("configuration line %d: %w", i+1, err)
-		}
-		if name == "" {
-			continue
-		}
-		if _, set := params[name]; set {
-			return nil, fmt.Errorf("configuration line %d: %s is set more than once", i+1, name)
-		}
-		params[name] = value
-	}
-	return params, nil
-}
-
-func parseConfigurationLine(raw string) (string, string, error) {
-	line := strings.TrimSpace(raw)
-	if line == "" || line[0] == '#' {
-		return "", "", nil
-	}
-	end := strings.IndexAny(line, " \t=")
-	if end < 0 {
-		return "", "", fmt.Errorf("%q has no value; write name = value", line)
-	}
-	name := line[:end]
-	if !parameterName.MatchString(name) {
-		return "", "", fmt.Errorf("%q is not a valid parameter name", name)
-	}
-	rest := strings.TrimLeft(line[end:], " \t")
-	if strings.HasPrefix(rest, "=") {
-		rest = strings.TrimLeft(rest[1:], " \t")
-	}
-	if rest == "" || rest[0] == '#' {
-		return "", "", fmt.Errorf("%s has no value", name)
-	}
-
-	var value string
-	if rest[0] == '\'' {
-		var ok bool
-		if value, rest, ok = unquote(rest); !ok {
-			return "", "", fmt.Errorf("the value of %s has no closing quote", name)
-		}
-	} else {
-		end := strings.IndexAny(rest, " \t#")
-		if end < 0 {
-			end = len(rest)
-		}
-		value, rest = rest[:end], rest[end:]
-	}
-	if rest = strings.TrimSpace(rest); rest != "" && rest[0] != '#' {
-		return "", "", fmt.Errorf("unexpected %q after the value of %s; quote values that contain blanks", rest, name)
-	}
-	return name, value, nil
-}
-
-// unquote reads the single-quoted string s starts with, and returns its
-// value and what follows it.
-func unquote(s string) (value, rest string, ok bool) {
-	var b strings.Builder
-	for i := 1; i < len(s); i++ {
-		switch {
-		case s[i] == '\\' && i+1 < len(s):
-			i++
-		case s[i] == '\'' && i+1 < len(s) && s[i+1] == '\'':
-			i++
-		case s[i] == '\'':
-			return b.String(), s[i+1:], true
-		}
-		b.WriteByte(s[i])
-	}
-	return "", "", false
-}
-
 // ApplyConfiguration merges the configuration parameter into
 // postgresql.parameters, so everything that reads the user's parameters sees
 // both. A parameter set in both is refused.
 func ApplyConfiguration(custom *components.CNPGCustomSpec) error {
-	if strings.TrimSpace(custom.Configuration) == "" {
-		return nil
-	}
-	params, err := ParseConfiguration(custom.Configuration)
-	if err != nil {
-		return err
-	}
-	if len(params) == 0 {
+	if len(custom.Configuration) == 0 {
 		return nil
 	}
 	if custom.PostgresConfiguration == nil {
@@ -119,11 +32,11 @@ func ApplyConfiguration(custom *components.CNPGCustomSpec) error {
 	if merged == nil {
 		merged = map[string]string{}
 	}
-	for _, name := range slices.Sorted(maps.Keys(params)) {
+	for _, name := range slices.Sorted(maps.Keys(custom.Configuration)) {
 		if _, set := merged[name]; set {
 			return fmt.Errorf("%s is set in both configuration and postgresql.parameters; keep one", name)
 		}
-		merged[name] = params[name]
+		merged[name] = custom.Configuration[name]
 	}
 	custom.PostgresConfiguration.Parameters = merged
 	return nil

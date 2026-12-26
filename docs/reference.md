@@ -1466,22 +1466,19 @@ Name of the VolumeSnapshot.
 
 ### `configuration`
 
-`string`
+`map[string]string`
 
-Configuration sets PostgreSQL parameters in postgresql.conf syntax, one
-per line, such as
+Configuration sets PostgreSQL parameters as a map of name to value, such as
 
 ```text
-max_connections = 200
-shared_buffers = '512MB'
+max_connections: "200"
+shared_buffers: "512MB"
 ```
 
-The "=" is optional, blank lines and # comments are ignored, and values
-with blanks are single-quoted. The parameters are added to
-postgresql.parameters; a parameter cannot be set in both, nor twice.
-Parameters CloudNativePG manages itself (port, archive_mode, ssl, ...)
-are refused. CNPG reloads PostgreSQL, or restarts the instances for
-parameters that need it.
+The parameters are added to postgresql.parameters; a parameter cannot be
+set in both. Parameters CloudNativePG manages itself (port, archive_mode,
+ssl, ...) are refused. CNPG reloads PostgreSQL, or restarts the instances
+for parameters that need it.
 
 ### `extensions`
 
