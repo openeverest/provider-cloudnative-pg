@@ -163,6 +163,19 @@ func deletePooler(c *controller.Context, name string) error {
 	return c.Delete(&cnpgv1.Pooler{ObjectMeta: c.ObjectMeta(name)})
 }
 
+// pgbouncerDeadPeerParameters makes PgBouncer drop a connection whose peer has
+// been silent for about 15 seconds. A primary that disappears with its node
+// closes nothing, and with the kernel defaults PgBouncer keeps clients waiting
+// on it for 15 minutes or more after the failover.
+func pgbouncerDeadPeerParameters() map[string]string {
+	return map[string]string{
+		"tcp_keepidle":     "5",
+		"tcp_keepintvl":    "5",
+		"tcp_keepcnt":      "2",
+		"tcp_user_timeout": "15000",
+	}
+}
+
 func buildPooler(
 	c *controller.Context,
 	proxy corev1alpha1.ComponentSpec,
@@ -183,14 +196,17 @@ func buildPooler(
 			Instances: &instances,
 			// Leave authQuery unset so the operator keeps its automated integration
 			// and creates the cnpg_pooler_pgbouncer role itself.
-			PgBouncer: &cnpgv1.PgBouncerSpec{PoolMode: cnpgv1.PgBouncerPoolMode(params.PoolMode)},
+			PgBouncer: &cnpgv1.PgBouncerSpec{
+				PoolMode:   cnpgv1.PgBouncerPoolMode(params.PoolMode),
+				Parameters: pgbouncerDeadPeerParameters(),
+			},
 			Template: &cnpgv1.PodTemplateSpec{
 				ObjectMeta: cnpgv1.Metadata{Labels: c.PodLabels(common.ComponentProxy)},
 			},
 		},
 	}
 	if requireTLS {
-		pooler.Spec.PgBouncer.Parameters = map[string]string{pgbouncerClientTLSSSLMode: "require"}
+		pooler.Spec.PgBouncer.Parameters[pgbouncerClientTLSSSLMode] = "require"
 	}
 	if proxy.Resources != nil {
 		// The operator requires containers when template.spec is set, and keeps
