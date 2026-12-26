@@ -50,7 +50,7 @@ spec:
       tls:
         customCA: Supported
         insecureSkipVerify: None
-  description: CloudNativePG backups via the CNPG-I Barman Cloud Plugin (object-store WAL archiving and base backups).
+  description: CloudNativePG backups via the CNPG-I Barman Cloud Plugin (object-store WAL archiving and base backups) and CSI VolumeSnapshots.
   displayName: CNPG Barman Cloud Plugin
   executionMode: ProviderManaged
   parametersSchema:
@@ -97,3 +97,5 @@ spec:
       componentsOrder:
         - target
       label: Backup Configuration
+  volumeSnapshot:
+    className: Supported

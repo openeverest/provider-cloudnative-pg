@@ -9,6 +9,7 @@ Detailed provider guides. Overview, compatibility, capability tables, installati
     - [pg_partman](#pg_partman)
     - [pg_repack](#pg_repack)
 - [Backup storages](#backup-storages)
+- [Volume snapshot backups](#volume-snapshot-backups)
 - [Backup retention and deletion](#backup-retention-and-deletion)
 - [Separate WAL volume](#separate-wal-volume)
 - [Operator high availability](#operator-high-availability)
@@ -299,6 +300,110 @@ CA through `tls.ca` instead. GCS is not supported through the S3 class.
 Restores read the source backup through a dedicated
 `<instance>-restore-source-<hash>` ObjectStore.
 
+## Volume snapshot backups
+
+The shipped `cnpg-barman-plugin` BackupClass also takes CSI volume snapshot
+backups. CloudNativePG creates the VolumeSnapshot objects; this provider
+renders `Cluster.spec.backup.volumeSnapshot` and a Backup with
+`method: volumeSnapshot`.
+
+Install a CSI driver that can snapshot the Instance volumes, the Kubernetes
+VolumeSnapshot CRDs, and the snapshot-controller **before** CloudNativePG
+starts. The operator enables this backup method only when those CRDs exist
+at start. A StorageClass that is not CSI, such as k3d `local-path`, cannot
+take volume snapshots.
+
+This provider leaves `online` and `onlineConfiguration` unset on the Cluster
+stanza, so CloudNativePG's defaults apply: an online/hot backup,
+`waitForArchive: true`, and `immediateCheckpoint: false`. Recovering an
+online volume snapshot backup requires a working WAL archive. When the
+Instance has [`walStorage`](#separate-wal-volume), CloudNativePG snapshots
+PGDATA and the tablespaces; it skips the WAL volume. Recovery of that backup
+still needs the WAL archive.
+
+When backups are enabled and the BackupClass supports volume snapshots, the
+provider writes an empty `volumeSnapshot` stanza even if the Instance omits
+`spec.backup.volumeSnapshot`. An on-demand Backup with `spec.volumeSnapshot`
+can then run. Set `spec.backup.volumeSnapshot` on the Instance to pick a
+VolumeSnapshotClass or to register schedules.
+
+Pick a VolumeSnapshotClass on the Instance, or leave `className` empty to use
+each CSI driver's default class:
+
+```yaml
+spec:
+  backup:
+    enabled: true
+    classRef:
+      name: cnpg-barman-plugin
+    volumeSnapshot:
+      className: csi-hostpath-snapclass
+```
+
+Recurring snapshot backups use `spec.backup.volumeSnapshot.schedules`. This
+provider renders a CloudNativePG `ScheduledBackup` with `method: volumeSnapshot`
+and mirrors each produced Backup. CloudNativePG volume snapshots do not support
+retention, so omit `retention` on these schedules. Produced Backups and
+VolumeSnapshots stay until they are deleted:
+
+```yaml
+spec:
+  backup:
+    enabled: true
+    classRef:
+      name: cnpg-barman-plugin
+    volumeSnapshot:
+      className: csi-hostpath-snapclass
+      schedules:
+        - name: daily-snap
+          enabled: true
+          cron: "0 2 * * *"
+```
+
+An on-demand Backup names the snapshot target and omits `storageRef`:
+
+```yaml
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Backup
+metadata:
+  name: on-demand-vs-backup
+spec:
+  origin:
+    type: Instance
+    instanceRef:
+      name: pg
+  classRef:
+    name: cnpg-barman-plugin
+  volumeSnapshot: {}
+```
+
+A missing VolumeSnapshotClass is rejected: the Instance is not Ready with
+`VolumeSnapshotRejected`, and the live Cluster keeps the last snapshot
+configuration that applied. The provider watches VolumeSnapshotClass when
+those CRDs are served at provider start, so creating the class later
+requeues the Instances that named it. If the snapshot CRDs were installed
+after the provider started, restart the provider so it can register that
+watch. Missing VolumeSnapshot CRDs are reported as
+`VolumeSnapshotCRDMissing`, including when `className` is empty.
+
+`spec.dataSource` restore currently recovers Barman backups. Restoring a
+volume snapshot Backup through `spec.dataSource` is a follow-up; a succeeded
+snapshot Backup used as the source fails with `StorageRefMissing` because it
+has no `storageRef`.
+[Start from a volume snapshot](#start-from-a-volume-snapshot) remains the
+way to bootstrap from a VolumeSnapshot that a cluster administrator has
+annotated.
+
+CloudNativePG names the PGDATA snapshot after the Backup and labels every
+snapshot of that backup `cnpg.io/backupName=<backup>`.
+`deletionPolicy: Delete` (the default) deletes those VolumeSnapshots, then
+the CloudNativePG Backup. `deletionPolicy: Retain` deletes only the
+CloudNativePG Backup and leaves the snapshots. Those retained snapshots do
+not carry `provider-cloudnative-pg.openeverest.io/bootstrap-instance`; a
+cluster administrator must add that annotation before an Instance can start
+from one. Snapshot deletion runs while the source Instance exists; delete
+Backups before deleting their Instance.
+
 ## Backup retention and deletion
 
 CNPG retention uses the Barman Cloud Plugin's native recovery window:
@@ -368,7 +473,10 @@ spec:
 (see CloudNativePG [Storage](https://cloudnative-pg.io/docs/current/storage/)). Omit it to keep
 WAL on the data volume. Set a `size` of at least `1Gi` (or a `pvcTemplate` storage request);
 omit `storageClass` to use the default StorageClass. The data-volume storage class is not
-inherited.
+inherited. An online [volume snapshot backup](#volume-snapshot-backups) of a cluster with
+`walStorage` snapshots PGDATA and the tablespaces; CloudNativePG skips the WAL volume, and
+recovery of that backup needs the WAL archive. `bootstrap.volumeSnapshot` still needs PGDATA
+and WAL on one volume, so it cannot be combined with `walStorage`.
 
 Once configured, WAL storage cannot be removed, shrunk or moved to another `storageClass`; the
 provider rejects these updates at admission.
@@ -935,6 +1043,11 @@ spec:
 - The snapshot must hold PGDATA and WAL: it can't be combined with
   `walStorage`, nor with `spec.dataSource`. It's only read at creation and
   can't be changed afterwards.
+- VolumeSnapshots left behind by `deletionPolicy: Retain` on a
+  [volume snapshot backup](#volume-snapshot-backups) do not carry the
+  bootstrap annotation. Add
+  `provider-cloudnative-pg.openeverest.io/bootstrap-instance: <instance name>`
+  before using one here.
 
 The Branching plugin uses it to make instance branches.
 
@@ -1305,7 +1418,7 @@ Quick start commands: [Development](../README.md#development).
 | `docs/reference.md` | Generated parameter reference — do not edit; document fields with doc comments in `definition/` |
 | `hack/reference-docs/` | Generator of `docs/reference.md` (run by `make generate`) |
 | `test/integration/` | Chainsaw suites: `core/admission`, `core/replicaset`, `extensions/bundled`, `extensions/imagevolume`, `extensions/pg-stat-statements`, `extensions/pgcron-pgrepack`, `extensions/pgpartman`, `import`, `presets`, `tls-only`, `wal-storage` |
-| `test/e2e-cluster/` | Chainsaw e2e suites on the full OpenEverest platform: `backup`, `backup-restore`, `backup-deletion`, `monitoring` |
+| `test/e2e-cluster/` | Chainsaw e2e suites on the full OpenEverest platform: `backup`, `backup-restore`, `backup-deletion`, `backup-volume-snapshot`, `monitoring` |
 | `test/testdata/` | Fixtures shared by the suites (S3Mock object store) |
 | `test/e2e/` | Playwright UI tests against the OpenEverest UI |
 | `test/vars.sh` | Pinned versions used by tests |
@@ -1348,7 +1461,15 @@ Quick start commands: [Development](../README.md#development).
   `backup-restore` writes data, takes a Backup, restores it into a new Instance through
   `spec.dataSource`, and checks the data. `backup-deletion` checks that schedule retention reaches
   the Barman ObjectStore, that deleting a `Retain` Backup keeps its objects in the object store, and
-  that deleting a `Delete` Backup removes them. `monitoring` (`make test-e2e-cluster-monitoring`)
+  that deleting a `Delete` Backup removes them. `backup-volume-snapshot`
+  (`make test-e2e-cluster-backup-volume-snapshot`) takes an on-demand Backup with
+  `spec.volumeSnapshot` on CSI hostpath storage, then deletes it with `deletionPolicy: Delete`
+  and checks the VolumeSnapshots are gone (k3d `local-path` cannot snapshot; the suite and
+  e2e platform run `make install-csi-snapshots`. CloudNativePG enables this backup method only
+  when the VolumeSnapshot CRDs exist at operator start, so install CSI snapshots before the
+  operator, or let `install-csi-snapshots` restart it. The provider watches VolumeSnapshotClass
+  only when those CRDs are served at provider start; restart the provider after installing the
+  CRDs if it started without them). `monitoring` (`make test-e2e-cluster-monitoring`)
   binds an Instance to a test metrics class, standing in for the extension, and checks the class
   compatibility, the binding, the published endpoint (scraped through the API server's pod
   proxy), that the PodMonitor of earlier releases is deleted and none is created, and that
@@ -1383,5 +1504,7 @@ kubectl logs -n everest-system deploy/provider-cloudnative-pg -f
 | `Cluster` created but not reconciled | Confirm CloudNativePG is running ([Troubleshooting](https://cloudnative-pg.io/docs/current/troubleshooting/)); for Barman, confirm [cert-manager](https://cert-manager.io/docs/) is installed |
 | `Cluster` created but no pods | Inspect the CloudNativePG `Cluster` status — the failure is upstream in the operator ([Failure modes](https://cloudnative-pg.io/docs/current/failure_modes/)) |
 | `BackupConfigured=False` / reason `BarmanPluginMissing` | Install cert-manager, then install/upgrade with `plugin-barman-cloud.enabled=true` (the chart default) |
-| Backup / restore stuck | Check Barman plugin pods, `ObjectStore` / Backup CRs, and BackupStorage credentials |
+| `BackupConfigured=False` / reason `VolumeSnapshotRejected` | The named VolumeSnapshotClass is missing. Create it; the provider requeues Instances that named it when VolumeSnapshotClass is watched |
+| `BackupConfigured=False` / reason `VolumeSnapshotCRDMissing` | Install the VolumeSnapshot CRDs and snapshot-controller, then restart CloudNativePG and this provider |
+| Backup / restore stuck | Check Barman plugin pods, `ObjectStore` / Backup CRs, and BackupStorage credentials. `spec.dataSource` restore currently recovers Barman backups |
 

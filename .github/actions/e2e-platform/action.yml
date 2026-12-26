@@ -78,6 +78,10 @@ runs:
         HELM_NAMESPACE=provider-system make install-barman-plugin
         kubectl wait --for=condition=Established crd/objectstores.barmancloud.cnpg.io --timeout=2m
 
+    - name: Install CSI volume snapshots
+      shell: bash
+      run: make install-csi-snapshots
+
     - name: Deploy provider
       shell: bash
       run: make deploy-provider-ci IMG=${{ inputs.image }}

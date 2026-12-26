@@ -68,7 +68,8 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Bootstrap import (`initdb.import`) | ✅ | logical import via `pg_dump`/`pg_restore` from an `externalClusters` source; see [Import a database](docs/README.md#import-a-database) |
 | Bootstrap from a VolumeSnapshot | ✅ | `bootstrap.volumeSnapshot.name`: start from a snapshot of another instance's volume; see [Start from a volume snapshot](docs/README.md#start-from-a-volume-snapshot) |
 | Backup (on-demand and scheduled) | ✅ | `spec.backup` via the `cnpg-barman-plugin` BackupClass and S3 BackupStorages; see [Backup storages](docs/README.md#backup-storages) |
-| Restore from a Backup | ✅ | `spec.dataSource.type: Backup`; see [examples/instance-restore.yaml](examples/instance-restore.yaml) |
+| Volume snapshot backup | ✅ | on-demand Backup with `spec.volumeSnapshot`, and `spec.backup.volumeSnapshot.schedules`; CloudNativePG online/hot defaults; see [Volume snapshot backups](docs/README.md#volume-snapshot-backups) |
+| Restore from a Backup | ✅ | `spec.dataSource.type: Backup` restores a Barman backup; restoring a volume snapshot Backup is a follow-up; see [examples/instance-restore.yaml](examples/instance-restore.yaml) |
 | Point-in-time recovery (PITR) | ✅ | `spec.dataSource.type: PointInTime` with WAL archiving (`storages[].pitr.enabled`); see [examples/instance-pitr.yaml](examples/instance-pitr.yaml) |
 | Managed roles | ✅ | CloudNativePG [managed roles](https://cloudnative-pg.io/docs/current/declarative_role_management/) via `parameters.managed.roles`, with readiness gating in `Status()` |
 | Database users and roles ([plugin-user-management](https://github.com/openeverest/plugin-user-management)) | ✅ | `InstanceUser` / `InstanceDatabase` reconciled through CloudNativePG `DatabaseRole` (CNPG 1.30+); install the plugin separately |
@@ -348,6 +349,7 @@ make run                # run the provider locally against the cluster (without 
 make test               # unit tests
 make test-integration   # chainsaw suites under test/integration/
 make test-e2e-cluster-backup # backup e2e-cluster suite against S3Mock (needs OpenEverest core)
+make test-e2e-cluster-backup-volume-snapshot # CSI volumeSnapshot backup suite (needs install-csi-snapshots)
 make dev-down
 ```
 
