@@ -42,8 +42,18 @@ func ValidateDataSource(ds *backupv1alpha1.DataSource) error {
 	return nil
 }
 
-func BuildRecoveryConfig(c *controller.Context, custom components.CNPGCustomSpec) (*cnpgv1.BootstrapRecovery, cnpgv1.ExternalCluster, error) {
+func BuildRecoveryConfig(c *controller.Context, custom components.CNPGCustomSpec) (*cnpgv1.BootstrapRecovery, []cnpgv1.ExternalCluster, error) {
 	ds := c.Instance().Spec.DataSource
+
+	if ds.Type == backupv1alpha1.DataSourceTypeBackup {
+		oeBackup, err := getSucceededSourceBackup(c, ds)
+		if err != nil {
+			return nil, nil, err
+		}
+		if isVolumeSnapshotBackup(oeBackup) {
+			return buildVolumeSnapshotRecoveryConfig(c, custom, oeBackup)
+		}
+	}
 
 	var storageName, location, serverName string
 	var recoveryTarget *cnpgv1.RecoveryTarget
@@ -57,7 +67,7 @@ func BuildRecoveryConfig(c *controller.Context, custom components.CNPGCustomSpec
 		}
 		var err error
 		if location, err = sourceInstanceLocation(c, serverName, storageName); err != nil {
-			return nil, cnpgv1.ExternalCluster{}, err
+			return nil, nil, err
 		}
 		if pitr.RecoveryTarget == backupv1alpha1.RecoveryTargetDate {
 			recoveryTarget = &cnpgv1.RecoveryTarget{
@@ -67,23 +77,23 @@ func BuildRecoveryConfig(c *controller.Context, custom components.CNPGCustomSpec
 	} else {
 		cnpgBackup, oeBackup, err := resolveSourceBackup(c, ds)
 		if err != nil {
-			return nil, cnpgv1.ExternalCluster{}, err
+			return nil, nil, err
 		}
 		storageName = oeBackup.Spec.StorageRef.Name
 		if location, err = sourceBackupLocation(c, oeBackup); err != nil {
-			return nil, cnpgv1.ExternalCluster{}, err
+			return nil, nil, err
 		}
 
 		var backupID string
 		if cnpgBackup == nil {
 			cfg, cfgErr := DecodeBackupConfig(oeBackup)
 			if cfgErr != nil {
-				return nil, cnpgv1.ExternalCluster{}, importedBackupConfigError(
+				return nil, nil, importedBackupConfigError(
 					oeBackup, fmt.Sprintf("invalid provider parameters: %v", cfgErr))
 			}
 			serverName, backupID = cfg.ServerName, cfg.BackupID
 			if serverName == "" || backupID == "" {
-				return nil, cnpgv1.ExternalCluster{}, importedBackupConfigError(
+				return nil, nil, importedBackupConfigError(
 					oeBackup, "provider parameters must contain serverName and backupID")
 			}
 		} else {
@@ -92,7 +102,7 @@ func BuildRecoveryConfig(c *controller.Context, custom components.CNPGCustomSpec
 				serverName = cnpgBackup.Spec.Cluster.Name
 			}
 			if serverName == "" {
-				return nil, cnpgv1.ExternalCluster{}, fmt.Errorf(
+				return nil, nil, fmt.Errorf(
 					"CloudNativePG Backup %q has no server name (status.serverName / spec.cluster.name)",
 					cnpgBackup.Name)
 			}
@@ -109,20 +119,30 @@ func BuildRecoveryConfig(c *controller.Context, custom components.CNPGCustomSpec
 		Source:         recoveryExternalClusterName,
 		RecoveryTarget: recoveryTarget,
 	}
+	applyRecoveryDatabase(recovery, custom)
 
+	externalCluster, err := restoreExternalCluster(c, storageName, location, serverName)
+	if err != nil {
+		return nil, nil, err
+	}
+	return recovery, []cnpgv1.ExternalCluster{externalCluster}, nil
+}
+
+func applyRecoveryDatabase(recovery *cnpgv1.BootstrapRecovery, custom components.CNPGCustomSpec) {
 	if custom.Bootstrap != nil && custom.Bootstrap.InitDB != nil {
 		initdb := custom.Bootstrap.InitDB
 		recovery.Database = initdb.Database
 		recovery.Owner = initdb.Owner
 		recovery.Secret = initdb.Secret
 	}
+}
 
+func restoreExternalCluster(c *controller.Context, storageName, location, serverName string) (cnpgv1.ExternalCluster, error) {
 	objectStoreName, err := syncRestoreSource(c, storageName, location)
 	if err != nil {
-		return nil, cnpgv1.ExternalCluster{}, err
+		return cnpgv1.ExternalCluster{}, err
 	}
-
-	externalCluster := cnpgv1.ExternalCluster{
+	return cnpgv1.ExternalCluster{
 		Name: recoveryExternalClusterName,
 		PluginConfiguration: &cnpgv1.PluginConfiguration{
 			Name: PluginName,
@@ -131,31 +151,42 @@ func BuildRecoveryConfig(c *controller.Context, custom components.CNPGCustomSpec
 				"serverName":               serverName,
 			},
 		},
-	}
-
-	return recovery, externalCluster, nil
+	}, nil
 }
 
-func resolveSourceBackup(c *controller.Context, ds *backupv1alpha1.DataSource) (*cnpgv1.Backup, *backupv1alpha1.Backup, error) {
+func getSucceededSourceBackup(c *controller.Context, ds *backupv1alpha1.DataSource) (*backupv1alpha1.Backup, error) {
 	backupName := ds.Backup.BackupRef.Name
 
 	oeBackup := &backupv1alpha1.Backup{}
 	if err := c.Get(oeBackup, backupName); err != nil {
 		if apierrors.IsNotFound(err) {
-			return nil, nil, controller.WaitFor(fmt.Sprintf(
+			return nil, controller.WaitFor(fmt.Sprintf(
 				"source Backup %q not yet present", backupName))
 		}
-		return nil, nil, &controller.BackupConfigError{
+		return nil, &controller.BackupConfigError{
 			Reason:  "BackupResolutionFailed",
 			Message: err.Error(),
 		}
 	}
 
 	if oeBackup.Status.State != backupv1alpha1.BackupStateSucceeded {
-		return nil, nil, controller.WaitFor(fmt.Sprintf(
+		return nil, controller.WaitFor(fmt.Sprintf(
 			"source Backup %q is in state %q, waiting for Succeeded",
 			backupName, oeBackup.Status.State))
 	}
+	return oeBackup, nil
+}
+
+func isVolumeSnapshotBackup(backup *backupv1alpha1.Backup) bool {
+	return backup != nil && backup.Spec.VolumeSnapshot != nil
+}
+
+func resolveSourceBackup(c *controller.Context, ds *backupv1alpha1.DataSource) (*cnpgv1.Backup, *backupv1alpha1.Backup, error) {
+	oeBackup, err := getSucceededSourceBackup(c, ds)
+	if err != nil {
+		return nil, nil, err
+	}
+	backupName := oeBackup.Name
 
 	if oeBackup.Spec.StorageRef.Name == "" {
 		return nil, nil, &controller.BackupConfigError{

@@ -249,7 +249,7 @@ test-e2e-cluster-monitoring: ## Run the monitoring contract e2e-cluster suite.
 	. ./test/vars.sh && chainsaw test --config ./test/e2e-cluster/.chainsaw.yaml ./test/e2e-cluster/monitoring
 
 .PHONY: test-e2e-cluster-backup-volume-snapshot
-test-e2e-cluster-backup-volume-snapshot: ## Run the on-demand volumeSnapshot backup e2e-cluster suite (needs CSI hostpath; see install-csi-snapshots).
+test-e2e-cluster-backup-volume-snapshot: ## Run the volumeSnapshot backup, restore, schedule, and cleanup e2e-cluster suite (needs CSI hostpath; see install-csi-snapshots).
 	. ./test/vars.sh && chainsaw test --config ./test/e2e-cluster/.chainsaw.yaml ./test/e2e-cluster/backup-volume-snapshot
 
 .PHONY: test-e2e

@@ -189,7 +189,7 @@ func TestBuildRecoveryConfig(t *testing.T) {
 			objects := append([]client.Object{testBackupStorage("s3", minioParameters, nil)}, tt.objects...)
 			c, cl := storageTestContext(t, instance, objects...)
 
-			recovery, external, err := BuildRecoveryConfig(c, tt.custom)
+			recovery, externals, err := BuildRecoveryConfig(c, tt.custom)
 			if tt.wantWait != "" {
 				if !controller.IsWaitError(err) || !strings.Contains(err.Error(), tt.wantWait) {
 					t.Fatalf("error = %v, want WaitError containing %q", err, tt.wantWait)
@@ -222,9 +222,10 @@ func TestBuildRecoveryConfig(t *testing.T) {
 					t.Fatalf("TargetTime = %+v, want %q", recovery.RecoveryTarget, tt.wantTime)
 				}
 			}
-			if external.PluginConfiguration == nil {
+			if len(externals) != 1 || externals[0].PluginConfiguration == nil {
 				t.Fatal("expected plugin configuration on external cluster")
 			}
+			external := externals[0]
 			if got := external.PluginConfiguration.Parameters[PluginParameterObjectStore]; got != restoreSource {
 				t.Fatalf("objectStore = %q, want %q", got, restoreSource)
 			}

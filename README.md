@@ -69,7 +69,7 @@ provider itself is covered under [Installation](docs/README.md#installation).
 | Bootstrap from a VolumeSnapshot | ✅ | `bootstrap.volumeSnapshot.name`: start from a snapshot of another instance's volume; see [Start from a volume snapshot](docs/README.md#start-from-a-volume-snapshot) |
 | Backup (on-demand and scheduled) | ✅ | `spec.backup` via the `cnpg-barman-plugin` BackupClass and S3 BackupStorages; see [Backup storages](docs/README.md#backup-storages) |
 | Volume snapshot backup | ✅ | on-demand Backup with `spec.volumeSnapshot`, and `spec.backup.volumeSnapshot.schedules`; CloudNativePG online/hot defaults; see [Volume snapshot backups](docs/README.md#volume-snapshot-backups) |
-| Restore from a Backup | ✅ | `spec.dataSource.type: Backup` restores a Barman backup; restoring a volume snapshot Backup is a follow-up; see [examples/instance-restore.yaml](examples/instance-restore.yaml) |
+| Restore from a Backup | ✅ | `spec.dataSource.type: Backup` restores a Barman backup or a volume snapshot Backup; see [examples/instance-restore.yaml](examples/instance-restore.yaml) and [Volume snapshot backups](docs/README.md#volume-snapshot-backups) |
 | Point-in-time recovery (PITR) | ✅ | `spec.dataSource.type: PointInTime` with WAL archiving (`storages[].pitr.enabled`); see [examples/instance-pitr.yaml](examples/instance-pitr.yaml) |
 | Managed roles | ✅ | CloudNativePG [managed roles](https://cloudnative-pg.io/docs/current/declarative_role_management/) via `parameters.managed.roles`, with readiness gating in `Status()` |
 | Database users and roles ([plugin-user-management](https://github.com/openeverest/plugin-user-management)) | ✅ | `InstanceUser` / `InstanceDatabase` reconciled through CloudNativePG `DatabaseRole` (CNPG 1.30+); install the plugin separately |
@@ -224,7 +224,9 @@ More examples live in [examples/](examples/), including
 [pgvector](examples/instance-pgvector.yaml),
 [backups and schedules](examples/instance-backup.yaml),
 [on-demand backup](examples/backup-ondemand.yaml),
+[on-demand volume snapshot backup](examples/backup-ondemand-volume-snapshot.yaml),
 [restore](examples/instance-restore.yaml),
+[restore from a volume snapshot Backup](examples/instance-restore-volume-snapshot.yaml),
 [PITR](examples/instance-pitr.yaml),
 [pooler](examples/instance-pooler.yaml),
 [stop/start lifecycle](examples/instance-stopped.yaml),
