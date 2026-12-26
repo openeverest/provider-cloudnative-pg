@@ -136,7 +136,7 @@ func ValidateParameters(params map[string]string, custom *components.CNPGCustomS
 	if len(params) == 0 {
 		return nil
 	}
-	major, _ := strconv.Atoi(postgresMajor(engineVersion, instanceVersion))
+	major, _ := strconv.Atoi(PostgresMajor(engineVersion, instanceVersion))
 	managed := postgres.CreatePostgresqlConfiguration(postgres.ConfigurationInfo{
 		Settings:             postgres.CnpgConfigurationSettings,
 		MajorVersion:         major,
