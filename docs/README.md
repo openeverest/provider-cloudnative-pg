@@ -24,6 +24,7 @@ Detailed provider guides. Overview, compatibility, capability tables, installati
   - [Validation](#validation)
   - [PostgreSQL configuration](#postgresql-configuration)
   - [Bring your own credentials](#bring-your-own-credentials)
+  - [Strict zone placement](#strict-zone-placement)
   - [Start from a volume snapshot](#start-from-a-volume-snapshot)
   - [Synchronous replication](#synchronous-replication)
   - [Logical replication slot failover](#logical-replication-slot-failover)
@@ -754,7 +755,8 @@ The technology-specific knobs worth knowing about:
 | `configuration` | `engine` | PostgreSQL parameters in postgresql.conf syntax, merged into `postgresql.parameters`; see [PostgreSQL configuration](#postgresql-configuration) |
 | `postgresql` | `engine` | Full CloudNativePG `PostgresConfiguration` (GUCs, sync replicas, …); see [PostgreSQL configuration](https://cloudnative-pg.io/docs/current/postgresql_conf/) |
 | `extensions.*` | `engine` | First-class extensions; see [Extensions](#extensions). TimescaleDB (both editions) also defaults `timescaledb.telemetry_level=off` and `max_locks_per_transaction=128` unless set in `postgresql.parameters` |
-| `affinity` | `engine` | CloudNativePG `AffinityConfiguration` ([Scheduling](https://cloudnative-pg.io/docs/current/scheduling/)); rejected together with `schedulingPolicy` `affinity`, `nodeSelector` or `tolerations` |
+| `affinity` | `engine` | CloudNativePG `AffinityConfiguration` ([Scheduling](https://cloudnative-pg.io/docs/current/scheduling/)); rejected together with `strictZoneAntiAffinity` and with `schedulingPolicy` `affinity`, `nodeSelector` or `tolerations` |
+| `strictZoneAntiAffinity` | `engine` | Required anti-affinity across availability zones; see [Strict zone placement](#strict-zone-placement) |
 | `managed` | `engine` | [Managed PostgreSQL roles](https://cloudnative-pg.io/docs/current/declarative_role_management/); `managed.services.additional` is rejected together with `engine.service` LoadBalancer / NodePort; those service types are also rejected together with a `proxy` component |
 | `resizeInUseVolumes` | `engine` | Allow PVC expansion on running instances |
 | `priorityClassName` | `engine` | Kubernetes PriorityClass of the instance pods |
@@ -899,6 +901,44 @@ validation reports the problem and the Instance is not created.
   connection details.
 - This does not enable the `postgres` superuser; superuser access remains
   disabled.
+
+### Strict zone placement
+
+CloudNativePG's default is preferred anti-affinity on the node hostname
+(`kubernetes.io/hostname`): instances preferably land on different nodes, but
+the scheduler may still co-locate them. `parameters.strictZoneAntiAffinity`
+opts into required anti-affinity on the availability-zone failure domain
+(`topology.kubernetes.io/zone`):
+
+```yaml
+spec:
+  components:
+    engine:
+      replicas: 3
+      parameters:
+        strictZoneAntiAffinity: true
+```
+
+That maps to CloudNativePG `spec.affinity` with `podAntiAffinityType: required`
+and `topologyKey: topology.kubernetes.io/zone`. The operator then generates
+`requiredDuringSchedulingIgnoredDuringExecution` so each instance must run in
+a different zone (and therefore on a different node).
+
+**Failure domains.** Turn this on only when the cluster has at least as many
+zones as replicas. With fewer zones than replicas, the extra pods stay
+`Pending`. It is off by default for that reason. Nodes must carry the
+`topology.kubernetes.io/zone` label (cloud providers usually set it).
+
+**Interaction with `schedulingPolicy`.** Setting `schedulingPolicy.affinity`
+(even `{}`) disables CloudNativePG's generated anti-affinity and replaces it
+with the policy's rules, so it cannot be combined with
+`strictZoneAntiAffinity` (or with `parameters.affinity`). The same applies to
+`schedulingPolicy.nodeSelector` and `tolerations`, which share the Cluster's
+`spec.affinity`. Scheduler name and topology spread constraints alone are
+fine. Changing `strictZoneAntiAffinity` rolls the instance pods one at a time.
+
+For custom placement beyond this toggle, set `parameters.affinity` directly
+(same mutual exclusion with `schedulingPolicy`).
 
 ### Start from a volume snapshot
 

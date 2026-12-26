@@ -151,7 +151,8 @@ Set in `spec.components.engine.parameters` of an Instance.
 Affinity is CNPG's scheduling configuration of the instance pods:
 anti-affinity between instances, node selector, tolerations and
 additional affinity rules. Cannot be combined with the engine's
-schedulingPolicy affinity, nodeSelector or tolerations, which also set it.
+schedulingPolicy affinity, nodeSelector or tolerations, which also set it,
+or with strictZoneAntiAffinity.
 
 #### `affinity.additionalPodAffinity`
 
@@ -4304,6 +4305,17 @@ WAL and tablespaces) when the Instance is deleted. Delete (the default)
 removes them with the Instance; Retain keeps them, to be used again by an
 Instance of the same name and namespace. Scaling down removes the volumes
 of the removed replicas either way.
+
+### `strictZoneAntiAffinity`
+
+`boolean`
+
+StrictZoneAntiAffinity requires each instance in a different availability
+zone (topology.kubernetes.io/zone) via CNPG's generated pod anti-affinity.
+Off by default: with fewer zones than replicas, pods stay Pending. Cannot
+be combined with affinity, or with schedulingPolicy affinity, nodeSelector
+or tolerations (those disable CNPG's generated anti-affinity). Changing it
+rolls the instance pods.
 
 ### `walStorage`
 
