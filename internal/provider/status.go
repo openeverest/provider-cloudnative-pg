@@ -32,6 +32,10 @@ const (
 	reasonHibernatedOutsideOpenEverest = "HibernatedOutsideOpenEverest"
 	// reasonUnrecoverable: CloudNativePG gave up on the cluster.
 	reasonUnrecoverable = "Unrecoverable"
+	// reasonReplicaDiverged: a replica needs a rebuild to follow the primary.
+	reasonReplicaDiverged = "ReplicaDiverged"
+	// reasonNoPromotableInstance: all remaining candidates have diverged.
+	reasonNoPromotableInstance = "NoPromotableInstance"
 	// reasonConfigurationRejected: CloudNativePG refuses the Cluster's
 	// definition.
 	reasonConfigurationRejected = "ConfigurationRejected"
@@ -243,7 +247,8 @@ func observeCluster(pg *cnpgv1.Cluster, seeding string) controller.Status {
 				" annotation is set on its CloudNativePG Cluster object, outside OpenEverest. Remove it to start the database again.")
 	}
 
-	if failure, failing := clusterFailures[pg.Status.Phase]; failing {
+	failure, failing := clusterFailures[pg.Status.Phase]
+	if failing {
 		if failure.terminal {
 			status = status.WithTerminalProblem(failure.reason, phaseMessage(pg))
 		} else {
@@ -251,7 +256,24 @@ func observeCluster(pg *cnpgv1.Cluster, seeding string) controller.Status {
 		}
 	}
 
-	status.Message = clusterWait(pg, seeding)
+	switch {
+	case hibernated(pg):
+		status.Message = "The cluster is hibernated on its CloudNativePG Cluster object"
+	case seeding != "":
+		status.Message = seeding
+	case failing:
+		status.Message = "CloudNativePG reports: " + phaseMessage(pg)
+	case !pg.IsInitialized():
+		status.Message = initializingMessage(pg)
+	case len(pg.Status.DivergedInstances) > 0:
+		// Keep availability independent. A primary can still serve clients
+		// while a replica needs attention, even during a rollout.
+		reason, message := divergenceProblem(pg)
+		status = status.WithProblem(reason, message)
+		status.Message = message
+	default:
+		status.Message = clusterWait(pg)
+	}
 	if status.Message == "" {
 		return status
 	}
@@ -287,19 +309,10 @@ func phaseMessage(pg *cnpgv1.Cluster) string {
 // describes. What the status can be checked against is: the image and the
 // number of instances. A change to anything else reads as carried out until
 // CloudNativePG reacts to it.
-func clusterWait(pg *cnpgv1.Cluster, seeding string) string {
+func clusterWait(pg *cnpgv1.Cluster) string {
 	st := pg.Status
 	ready := meta.FindStatusCondition(st.Conditions, string(cnpgv1.ConditionClusterReady))
-	_, failing := clusterFailures[st.Phase]
 	switch {
-	case hibernated(pg):
-		return "The cluster is hibernated on its CloudNativePG Cluster object"
-	case seeding != "":
-		return seeding
-	case failing:
-		return "CloudNativePG reports: " + phaseMessage(pg)
-	case !pg.IsInitialized():
-		return initializingMessage(pg)
 	case pg.Spec.ImageName != "" && st.Image != pg.Spec.ImageName:
 		return "Waiting for CloudNativePG to roll out image " + pg.Spec.ImageName
 	case st.Instances != pg.Spec.Instances:
@@ -314,6 +327,27 @@ func clusterWait(pg *cnpgv1.Cluster, seeding string) string {
 		return "Waiting for volumes to be resized: " + strings.Join(st.ResizingPVC, ", ")
 	}
 	return ""
+}
+
+// divergenceProblem identifies the affected replicas in a stable order.
+func divergenceProblem(pg *cnpgv1.Cluster) (reason, message string) {
+	var names []string
+	for name := range pg.Status.DivergedInstances {
+		names = append(names, string(name))
+	}
+	slices.Sort(names)
+	replicas := strings.Join(names, ", ")
+	noPromotableInstance := meta.IsStatusConditionTrue(
+		pg.Status.Conditions,
+		string(cnpgv1.ConditionNoPromotableInstance),
+	)
+
+	if noPromotableInstance {
+		return reasonNoPromotableInstance, "No instance can be promoted. Timeline divergence affects " + replicas +
+			". Manual intervention is required."
+	}
+	return reasonReplicaDiverged, "Timeline divergence affects " + replicas +
+		". Rebuild the affected replicas from the current primary."
 }
 
 func initializingMessage(pg *cnpgv1.Cluster) string {
