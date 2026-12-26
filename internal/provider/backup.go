@@ -112,11 +112,12 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 		exec.CompletedAt = cnpgBackup.Status.StoppedAt
 		exec.StartedAt = cnpgBackup.Status.StartedAt
 		exec.Message = backupDetailsMessage(cnpgBackup.Status)
-	case cnpgv1.BackupPhaseRunning:
+	case cnpgv1.BackupPhaseStarted, cnpgv1.BackupPhaseRunning:
+		// Plugin backups stay in "started" while the instance manager runs them.
 		exec.State = backupv1alpha1.BackupStateRunning
 		exec.StartedAt = cnpgBackup.Status.StartedAt
 		exec.CompletedAt = cnpgBackup.Status.StoppedAt
-	case cnpgv1.BackupPhaseStarted, cnpgv1.BackupPhasePending:
+	case cnpgv1.BackupPhasePending:
 		exec.State = backupv1alpha1.BackupStatePending
 		exec.StartedAt = cnpgBackup.Status.StartedAt
 		exec.CompletedAt = cnpgBackup.Status.StoppedAt
