@@ -1,0 +1,19 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: strict-zone
+spec:
+  components:
+    engine:
+      parameters:
+        strictZoneAntiAffinity: true
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: strict-zone
+spec:
+  instances: 1
+  affinity:
+    topologyKey: topology.kubernetes.io/zone
+    podAntiAffinityType: required

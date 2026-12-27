@@ -3,10 +3,28 @@ package provider
 import (
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
+	corev1 "k8s.io/api/core/v1"
 
 	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+
+	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 )
+
+// applyAffinity sets Cluster affinity from parameters.affinity, else required
+// zone anti-affinity when strictZoneAntiAffinity is on.
+func applyAffinity(pg *cnpgv1.Cluster, custom *components.CNPGCustomSpec) {
+	if custom.Affinity != nil {
+		pg.Spec.Affinity = *custom.Affinity
+		return
+	}
+	if custom.StrictZoneAntiAffinity {
+		pg.Spec.Affinity = cnpgv1.AffinityConfiguration{
+			TopologyKey:         corev1.LabelTopologyZone,
+			PodAntiAffinityType: cnpgv1.PodAntiAffinityTypeRequired,
+		}
+	}
+}
 
 // applyScheduling places the cluster's instance pods. Unless the user brings
 // their own affinity, the operator's preferred anti-affinity on the node
