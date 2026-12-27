@@ -4,10 +4,11 @@ apiVersion: backup.openeverest.io/v1alpha1
 kind: BackupClass
 metadata:
   annotations:
-    openeverest.io/contract-version: 2.0.0-alpha.2
+    openeverest.io/contract-version: 2.0.0-alpha.2.next
     openeverest.io/provider-version: 0.5.2
   name: cnpg-barman-plugin
 spec:
+  backupImport: Supported
   backupStorageClasses:
     - authModes:
         - AccessKey
@@ -76,6 +77,7 @@ spec:
     limits:
       maxPITREnabledStorages: 1
       maxStorages: 1
+    pitr: Supported
     providerRef:
       name: cloudnative-pg
     supportsPITR: true

@@ -39,7 +39,7 @@ func serviceExposes(svc *corev1alpha1.Service) bool {
 	if svc == nil {
 		return false
 	}
-	switch svc.ServiceType {
+	switch svc.Type {
 	case corev1.ServiceTypeLoadBalancer, corev1.ServiceTypeNodePort:
 		return true
 	default:
@@ -60,11 +60,11 @@ func applyService(pg *cnpgv1.Cluster, svc *corev1alpha1.Service) {
 			Annotations: svc.Annotations,
 		},
 		Spec: corev1.ServiceSpec{
-			Type: svc.ServiceType,
+			Type: svc.Type,
 		},
 	}
-	if svc.ServiceType == corev1.ServiceTypeLoadBalancer && svc.LoadBalancerService != nil {
-		if ranges := svc.LoadBalancerService.SourceRanges.NormalizedSourceRanges(); len(ranges) > 0 {
+	if svc.Type == corev1.ServiceTypeLoadBalancer {
+		if ranges := svc.LoadBalancerSourceRanges.NormalizedSourceRanges(); len(ranges) > 0 {
 			template.Spec.LoadBalancerSourceRanges = ranges
 		}
 	}
@@ -87,23 +87,22 @@ func validateService(instanceName string, svc *corev1alpha1.Service, custom *com
 	var errs field.ErrorList
 	var warnings []string
 
-	if svc != nil && svc.ServiceType != "" && !slices.Contains(supportedServiceTypes, svc.ServiceType) {
+	if svc != nil && svc.Type != "" && !slices.Contains(supportedServiceTypes, svc.Type) {
 		supported := make([]string, 0, len(supportedServiceTypes))
 		for _, t := range supportedServiceTypes {
 			supported = append(supported, string(t))
 		}
-		errs = append(errs, field.NotSupported(path.Child("serviceType"), svc.ServiceType, supported))
+		errs = append(errs, field.NotSupported(path.Child("type"), svc.Type, supported))
 	}
 
-	if svc != nil && svc.LoadBalancerService != nil && len(svc.LoadBalancerService.SourceRanges) > 0 &&
-		svc.ServiceType != corev1.ServiceTypeLoadBalancer {
-		errs = append(errs, field.Forbidden(path.Child("loadBalancerService"),
-			"loadBalancerService is only valid when serviceType is LoadBalancer"))
+	if svc != nil && len(svc.LoadBalancerSourceRanges) > 0 && svc.Type != corev1.ServiceTypeLoadBalancer {
+		errs = append(errs, field.Forbidden(path.Child("loadBalancerSourceRanges"),
+			"loadBalancerSourceRanges is only valid when type is LoadBalancer"))
 	}
 
-	if svc != nil && svc.ServiceType == corev1.ServiceTypeLoadBalancer && svc.LoadBalancerService != nil {
-		rangesPath := path.Child("loadBalancerService", "sourceRanges")
-		for i, r := range svc.LoadBalancerService.SourceRanges {
+	if svc != nil && svc.Type == corev1.ServiceTypeLoadBalancer {
+		rangesPath := path.Child("loadBalancerSourceRanges")
+		for i, r := range svc.LoadBalancerSourceRanges {
 			if _, _, err := net.ParseCIDR(r); err == nil {
 				continue
 			}
@@ -136,11 +135,10 @@ func validateService(instanceName string, svc *corev1alpha1.Service, custom *com
 			"cannot be combined with a proxy; engine.service exposes the PostgreSQL primary and bypasses PgBouncer"))
 	}
 
-	if svc != nil && svc.ServiceType == corev1.ServiceTypeLoadBalancer {
-		hasRanges := svc.LoadBalancerService != nil && len(svc.LoadBalancerService.SourceRanges) > 0
-		if !hasRanges {
-			warnings = append(warnings, path.Child("loadBalancerService", "sourceRanges").String()+
-				": LoadBalancer with no sourceRanges admits traffic from anywhere (0.0.0.0/0); "+
+	if svc != nil && svc.Type == corev1.ServiceTypeLoadBalancer {
+		if len(svc.LoadBalancerSourceRanges) == 0 {
+			warnings = append(warnings, path.Child("loadBalancerSourceRanges").String()+
+				": LoadBalancer with no loadBalancerSourceRanges admits traffic from anywhere (0.0.0.0/0); "+
 				"set CIDRs or IPs to restrict clients")
 		}
 	}
@@ -152,7 +150,7 @@ func applyServiceExposure(c *controller.Context, svc *corev1alpha1.Service, deta
 	if svc == nil {
 		return "", nil
 	}
-	switch svc.ServiceType {
+	switch svc.Type {
 	case corev1.ServiceTypeLoadBalancer:
 		host, pending, err := loadBalancerHost(c)
 		if err != nil || pending {

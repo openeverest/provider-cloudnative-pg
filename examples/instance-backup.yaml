@@ -42,5 +42,5 @@ spec:
             enabled: true
             cron: "0 2 * * *"
             retention:
-              type: time
+              type: Time
               duration: 30d

@@ -435,7 +435,7 @@ func TestPoolerConnectionDetails(t *testing.T) {
 		// Pending LB address must not keep the Instance from Ready when a proxy is set.
 		lb := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "pg-rw-lb", Namespace: testNamespace}}
 		got := proxyStatusWithService(t, cluster, secret, nil,
-			&corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer},
+			&corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			pooler, poolerDeployment("pg-pooler", 1), lb)
 		if !got.Converged {
 			t.Fatalf("converged = false (%s)", got.Message)

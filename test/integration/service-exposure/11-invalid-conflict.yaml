@@ -20,7 +20,7 @@ spec:
       storage:
         size: 1Gi
       service:
-        serviceType: LoadBalancer
+        type: LoadBalancer
       parameters:
         managed:
           services:

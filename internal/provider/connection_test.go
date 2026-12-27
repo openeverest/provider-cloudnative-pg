@@ -182,7 +182,7 @@ func TestConnectionDetails(t *testing.T) {
 				credentialSecret("custom-app", "app", "secret", "5432"),
 				&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "pg-rw-lb", Namespace: testNamespace}},
 			},
-			service: &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer},
+			service: &corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			wantMsg: "waiting for the load balancer address",
 		},
 		{
@@ -201,7 +201,7 @@ func TestConnectionDetails(t *testing.T) {
 					},
 				},
 			},
-			service:       &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer},
+			service:       &corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			wantConverged: true,
 			want: connectionWantExtra(
 				"203.0.113.10", "5432", "app", "secret", "app", "custom-app", sslModeRequire, true, true,
@@ -218,7 +218,7 @@ func TestConnectionDetails(t *testing.T) {
 				credentialSecret("custom-app", "app", "secret", "5432"),
 				&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "pg-rw-lb", Namespace: testNamespace}},
 			},
-			service: &corev1alpha1.Service{ServiceType: corev1.ServiceTypeNodePort},
+			service: &corev1alpha1.Service{Type: corev1.ServiceTypeNodePort},
 			wantMsg: "waiting for the node port",
 		},
 		{
@@ -239,7 +239,7 @@ func TestConnectionDetails(t *testing.T) {
 					},
 				},
 			},
-			service:       &corev1alpha1.Service{ServiceType: corev1.ServiceTypeNodePort},
+			service:       &corev1alpha1.Service{Type: corev1.ServiceTypeNodePort},
 			wantConverged: true,
 			want: connectionWantExtra(
 				"pg-rw.ns.svc", "5432", "app", "secret", "app", "custom-app", sslModeRequire, true, true,

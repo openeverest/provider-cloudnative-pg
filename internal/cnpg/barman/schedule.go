@@ -65,7 +65,7 @@ func storageRetentionPolicy(storage corev1alpha1.InstanceBackupStorage) (string,
 		duration := ""
 		if schedule.Retention != nil {
 			if schedule.Retention.Type != corev1alpha1.BackupScheduleRetentionTypeTime {
-				return "", fmt.Errorf("schedule %q: CNPG supports only time retention; use type time with a duration such as 30d", schedule.Name)
+				return "", fmt.Errorf("schedule %q: CNPG supports only time retention; use type Time with a duration such as 30d", schedule.Name)
 			}
 			duration = schedule.Retention.Duration
 			if !retentionDurationPattern.MatchString(duration) {

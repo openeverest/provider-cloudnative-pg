@@ -20,7 +20,6 @@ spec:
       storage:
         size: 1Gi
       service:
-        serviceType: LoadBalancer
-        loadBalancerService:
-          sourceRanges:
-            - not-a-cidr
+        type: LoadBalancer
+        loadBalancerSourceRanges:
+          - not-a-cidr

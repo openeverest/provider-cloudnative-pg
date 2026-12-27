@@ -340,7 +340,7 @@ CNPG retention uses the Barman Cloud Plugin's native recovery window:
 
 ```yaml
 retention:
-  type: time
+  type: Time
   duration: 30d
 ```
 
@@ -457,7 +457,7 @@ The credentials (`host`, `port`, `username`, `password`, `uri`, `sslmode`,
 connection Secret named by `.status.connectionSecretRef.name`.
 
 - `host` is `<cluster>-rw.<namespace>.svc`, the read-write Service ([CloudNativePG services](https://cloudnative-pg.io/docs/current/service_management/)). With
-  [`engine.service.serviceType: LoadBalancer`](#service-exposure), it becomes
+  [`engine.service.type: LoadBalancer`](#service-exposure), it becomes
   the load balancer address once assigned (TLS name checks against that
   address need care; see [Service exposure](#service-exposure)). With the
   [`proxy` component](#connection-pooling) set, `host`, `port`, and `uri` point
@@ -475,7 +475,7 @@ connection Secret named by `.status.connectionSecretRef.name`.
 - `host-lb` is `<cluster>-rw-lb.<namespace>.svc`, the managed exposure Service,
   when `engine.service` is LoadBalancer or NodePort.
 - `nodePort` is the allocated NodePort on that managed Service when
-  `serviceType` is NodePort. External clients use `<any-node-IP>:<nodePort>`;
+  `service.type` is NodePort. External clients use `<any-node-IP>:<nodePort>`;
   `host` and `port` stay on the in-cluster read-write Service.
 - `port` is the `port` key of the credential Secret. CloudNativePG writes
   `5432` there. A user-supplied basic-auth Secret may omit it, and then the
@@ -509,11 +509,11 @@ CloudNativePG [managed services](https://cloudnative-pg.io/documentation/current
 
 | Field | Maps to |
 |---|---|
-| `serviceType: ClusterIP` (default) | No extra Service; use the built-in `<instance>-rw` |
-| `serviceType: LoadBalancer` | Managed Service `<instance>-rw-lb`; connection `host` becomes the LB address; also publishes `host-lb` |
-| `serviceType: NodePort` | Same managed Service; connection keeps in-cluster `host`/`port` and publishes `host-lb` + `nodePort` |
+| `type: ClusterIP` (default) | No extra Service; use the built-in `<instance>-rw` |
+| `type: LoadBalancer` | Managed Service `<instance>-rw-lb`; connection `host` becomes the LB address; also publishes `host-lb` |
+| `type: NodePort` | Same managed Service; connection keeps in-cluster `host`/`port` and publishes `host-lb` + `nodePort` |
 | `annotations` | Service template annotations (cloud LB settings) |
-| `loadBalancerService.sourceRanges` | `spec.loadBalancerSourceRanges` (LoadBalancer only) |
+| `loadBalancerSourceRanges` | `spec.loadBalancerSourceRanges` (LoadBalancer only) |
 
 Do not combine this with `parameters.managed.services.additional` or a
 [`proxy`](#connection-pooling); admission rejects both. `parameters.managed.services.disabledDefaultServices`
@@ -521,9 +521,9 @@ still works alongside `engine.service`. See
 [examples/instance-services.yaml](../examples/instance-services.yaml).
 
 **Security.** CloudNativePG's default `pg_hba` admits password auth from any
-address. Prefer `loadBalancerService.sourceRanges` (CIDRs or bare IPs) so the
+address. Prefer `loadBalancerSourceRanges` (CIDRs or bare IPs) so the
 cloud load balancer only accepts your clients, and tighten `pgHBA` if you need
-finer rules. Without `sourceRanges`, a public LoadBalancer reaches Postgres for
+finer rules. Without `loadBalancerSourceRanges`, a public LoadBalancer reaches Postgres for
 anyone who has credentials; admission warns when they are omitted.
 
 **TLS.** The connection Secret publishes `sslmode=require` and, for
@@ -539,7 +539,7 @@ certificate SANs cover the in-cluster Service DNS names (including
 [`proxy` component](#connection-pooling): CloudNativePG's managed Service
 selects the PostgreSQL primary (`rw`), so external clients would bypass
 PgBouncer. Pooled external access will use `proxy.service` on the Pooler
-Service later. Without a proxy, prefer `loadBalancerService.sourceRanges`;
+Service later. Without a proxy, prefer `loadBalancerSourceRanges`;
 admission warns when LoadBalancer has none.
 
 ### Instance status

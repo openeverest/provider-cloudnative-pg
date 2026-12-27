@@ -23,8 +23,8 @@ func TestShippedBackupClasses(t *testing.T) {
 		t.Fatalf("class %q is executed by %q, want %q by %q",
 			class.Name, class.Spec.ExecutorProvider(), barman.BackupClassName, p.Name())
 	}
-	if !class.Spec.SupportsImport {
-		t.Fatal("cnpg Barman BackupClass must advertise supportsImport")
+	if !class.Spec.SupportsImport() {
+		t.Fatal("cnpg Barman BackupClass must advertise backupImport: Supported")
 	}
 
 	entry := class.Spec.FindBackupStorageClass(s3class.ClassName)

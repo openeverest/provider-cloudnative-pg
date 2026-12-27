@@ -15,7 +15,7 @@ parametersSchema:
     openAPIV3Schema: CnpgBarmanPluginBackupConfig
 description: CloudNativePG backups via the CNPG-I Barman Cloud Plugin (object-store WAL archiving and base backups).
 displayName: CNPG Barman Cloud Plugin
-supportsImport: true
+backupImport: Supported
 backupStorageClasses:
     - name: s3
       authModes:
@@ -32,7 +32,7 @@ backupStorageClasses:
           # Barman Cloud cannot turn certificate verification off.
           insecureSkipVerify: None
 providerManaged:
-    supportsPITR: true
+    pitr: Supported
     # CNPG allows a single WAL archiver plugin, and the plugin writes base backups
     # to that same ObjectStore, so only one storage can hold restorable backups.
     limits:

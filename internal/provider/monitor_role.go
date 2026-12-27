@@ -202,7 +202,7 @@ func monitorConnectionSources(c *controller.Context, pg *cnpgv1.Cluster) ([]core
 		// CloudNativePG always serves TLS; the server certificates name the
 		// Services, so agents verify the chain only.
 		TLS: &corev1alpha1.ConnectionTLS{
-			Required: cnpg.RequireTLS(tls),
+			Mode: connectionTLSMode(cnpg.RequireTLS(tls)),
 			CA: &commonv1alpha1.CABundleSource{SecretKeyRef: &commonv1alpha1.SecretKeyRef{
 				Name: pg.GetServerCASecretName(),
 				Key:  certs.CACertKey,
@@ -219,4 +219,13 @@ func validateReservedRoles(custom *components.CNPGCustomSpec) error {
 		return fmt.Errorf("role %q is reserved for OpenEverest monitoring", monitorRoleName)
 	}
 	return nil
+}
+
+// connectionTLSMode is the mode published for an endpoint: Required when it
+// refuses connections without TLS, omitted (Optional) otherwise.
+func connectionTLSMode(required bool) corev1alpha1.ConnectionTLSMode {
+	if required {
+		return corev1alpha1.ConnectionTLSRequired
+	}
+	return ""
 }

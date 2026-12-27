@@ -20,4 +20,4 @@ spec:
       storage:
         size: 1Gi
       service:
-        serviceType: ExternalName
+        type: ExternalName

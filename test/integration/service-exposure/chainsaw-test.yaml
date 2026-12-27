@@ -12,10 +12,12 @@ spec:
     - name: reject-invalid-service
       try:
         - script:
+            # The Instance CRD refuses ExternalName before the provider's
+            # webhook sees it; both name the field service.type.
             content: kubectl apply --dry-run=server -n "$NAMESPACE" -f 10-invalid-externalname.yaml
             check:
               ($error != null): true
-              (contains($stderr, 'spec.components[engine].service.serviceType')): true
+              (contains($stderr, 'service.type: Unsupported value: "ExternalName"')): true
         - script:
             content: kubectl apply --dry-run=server -n "$NAMESPACE" -f 11-invalid-conflict.yaml
             check:
@@ -25,7 +27,7 @@ spec:
             content: kubectl apply --dry-run=server -n "$NAMESPACE" -f 12-invalid-sourcerange.yaml
             check:
               ($error != null): true
-              (contains($stderr, 'spec.components[engine].service.loadBalancerService.sourceRanges')): true
+              (contains($stderr, 'spec.components[engine].service.loadBalancerSourceRanges[0]')): true
 
     - name: create-clusterip-instance
       try:
@@ -58,7 +60,7 @@ spec:
             timeout: 5m
             content: |
               set -eu
-              kubectl patch instance exposed -n "$NAMESPACE" --type=merge -p '{"spec":{"components":{"engine":{"service":{"serviceType":"LoadBalancer","annotations":{"test.openeverest.io/expose":"true"}}}}}}'
+              kubectl patch instance exposed -n "$NAMESPACE" --type=merge -p '{"spec":{"components":{"engine":{"service":{"type":"LoadBalancer","annotations":{"test.openeverest.io/expose":"true"}}}}}}'
               kubectl wait --for=create svc/exposed-rw-lb -n "$NAMESPACE" --timeout=120s
               for _ in $(seq 1 60); do
                 type="$(kubectl get svc exposed-rw-lb -n "$NAMESPACE" -o jsonpath='{.spec.type}')"
@@ -109,7 +111,7 @@ spec:
             timeout: 3m
             content: |
               set -eu
-              kubectl patch instance exposed -n "$NAMESPACE" --type=merge -p '{"spec":{"components":{"engine":{"service":{"serviceType":"NodePort"}}}}}'
+              kubectl patch instance exposed -n "$NAMESPACE" --type=merge -p '{"spec":{"components":{"engine":{"service":{"type":"NodePort"}}}}}'
               kubectl wait --for=create svc/exposed-rw-lb -n "$NAMESPACE" --timeout=120s
               for _ in $(seq 1 60); do
                 node_port="$(kubectl get svc exposed-rw-lb -n "$NAMESPACE" -o jsonpath='{.spec.ports[0].nodePort}')"
@@ -140,7 +142,7 @@ spec:
             timeout: 3m
             content: |
               set -eu
-              kubectl patch instance exposed -n "$NAMESPACE" --type=merge -p '{"spec":{"components":{"engine":{"service":{"serviceType":"ClusterIP"}}}}}'
+              kubectl patch instance exposed -n "$NAMESPACE" --type=merge -p '{"spec":{"components":{"engine":{"service":{"type":"ClusterIP"}}}}}'
               for _ in $(seq 1 60); do
                 if ! kubectl get svc exposed-rw-lb -n "$NAMESPACE" 2>/dev/null; then
                   break

@@ -204,20 +204,18 @@ func TestValidate(t *testing.T) {
 			name: "unsupported engine.service type",
 			mutate: func(in *corev1alpha1.Instance) {
 				engine := in.Spec.Components[common.ComponentEngine]
-				engine.Service = &corev1alpha1.Service{ServiceType: corev1.ServiceTypeExternalName}
+				engine.Service = &corev1alpha1.Service{Type: corev1.ServiceTypeExternalName}
 				in.Spec.Components[common.ComponentEngine] = engine
 			},
-			want: []string{"spec.components[engine].service.serviceType"},
+			want: []string{"spec.components[engine].service.type"},
 		},
 		{
 			name: "engine.service with managed.services.additional",
 			mutate: func(in *corev1alpha1.Instance) {
 				engine := in.Spec.Components[common.ComponentEngine]
 				engine.Service = &corev1alpha1.Service{
-					ServiceType: corev1.ServiceTypeLoadBalancer,
-					LoadBalancerService: &corev1alpha1.LoadBalancerService{
-						SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-					},
+					Type:                     corev1.ServiceTypeLoadBalancer,
+					LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
 				}
 				engine.Parameters = &runtime.RawExtension{Raw: []byte(`{"managed":{"services":{"additional":[{"selectorType":"rw","serviceTemplate":{"metadata":{"name":"custom"}}}]}}}`)}
 				in.Spec.Components[common.ComponentEngine] = engine
@@ -229,14 +227,12 @@ func TestValidate(t *testing.T) {
 			mutate: func(in *corev1alpha1.Instance) {
 				engine := in.Spec.Components[common.ComponentEngine]
 				engine.Service = &corev1alpha1.Service{
-					ServiceType: corev1.ServiceTypeLoadBalancer,
-					LoadBalancerService: &corev1alpha1.LoadBalancerService{
-						SourceRanges: corev1alpha1.SourceRanges{"not-a-cidr"},
-					},
+					Type:                     corev1.ServiceTypeLoadBalancer,
+					LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"not-a-cidr"},
 				}
 				in.Spec.Components[common.ComponentEngine] = engine
 			},
-			want: []string{"spec.components[engine].service.loadBalancerService.sourceRanges[0]"},
+			want: []string{"spec.components[engine].service.loadBalancerSourceRanges[0]"},
 		},
 		{
 			name: "engine.service name too long",
@@ -244,10 +240,8 @@ func TestValidate(t *testing.T) {
 				in.Name = strings.Repeat("a", 58)
 				engine := in.Spec.Components[common.ComponentEngine]
 				engine.Service = &corev1alpha1.Service{
-					ServiceType: corev1.ServiceTypeLoadBalancer,
-					LoadBalancerService: &corev1alpha1.LoadBalancerService{
-						SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-					},
+					Type:                     corev1.ServiceTypeLoadBalancer,
+					LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
 				}
 				in.Spec.Components[common.ComponentEngine] = engine
 			},
@@ -260,10 +254,8 @@ func TestValidate(t *testing.T) {
 			mutate: func(in *corev1alpha1.Instance) {
 				engine := in.Spec.Components[common.ComponentEngine]
 				engine.Service = &corev1alpha1.Service{
-					ServiceType: corev1.ServiceTypeLoadBalancer,
-					LoadBalancerService: &corev1alpha1.LoadBalancerService{
-						SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-					},
+					Type:                     corev1.ServiceTypeLoadBalancer,
+					LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
 				}
 				in.Spec.Components[common.ComponentEngine] = engine
 				in.Spec.Components[common.ComponentProxy] = corev1alpha1.ComponentSpec{
@@ -276,10 +268,10 @@ func TestValidate(t *testing.T) {
 			name: "LoadBalancer without sourceRanges warns",
 			mutate: func(in *corev1alpha1.Instance) {
 				engine := in.Spec.Components[common.ComponentEngine]
-				engine.Service = &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer}
+				engine.Service = &corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer}
 				in.Spec.Components[common.ComponentEngine] = engine
 			},
-			wantWarnings: []string{"spec.components[engine].service.loadBalancerService.sourceRanges"},
+			wantWarnings: []string{"spec.components[engine].service.loadBalancerSourceRanges"},
 		},
 		{
 			name: "replication certificate with a proxy",

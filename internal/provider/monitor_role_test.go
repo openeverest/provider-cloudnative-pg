@@ -55,7 +55,7 @@ func connectionContext(t *testing.T, withEntry bool, parameters string, objs ...
 		Spec: monitoringv1alpha1.MonitoringClassSpec{
 			AuthModes: []commonv1alpha1.AuthMode{{Name: commonv1alpha1.AuthModeAnonymous}},
 			ExtensionManaged: &monitoringv1alpha1.ExtensionManagedFulfilment{
-				Requires: monitoringv1alpha1.SourceRequirements{Connection: true},
+				Requires: monitoringv1alpha1.SourceRequirements{Connection: &monitoringv1alpha1.ConnectionRequirement{}},
 			},
 		},
 	})
@@ -201,7 +201,7 @@ func TestMonitorConnectionSources(t *testing.T) {
 		assert.Equal(t, map[string]string{controller.InstanceLabel: "pg", controller.ComponentLabel: common.ComponentEngine}, ep.PodSelector)
 		assert.Equal(t, "postgres", ep.Container)
 		assert.Equal(t, intstr.FromString("postgresql"), ep.Port)
-		assert.True(t, ep.TLS.Required)
+		assert.Equal(t, corev1alpha1.ConnectionTLSRequired, ep.TLS.Mode)
 		assert.Equal(t, "pg-ca", ep.TLS.CA.SecretKeyRef.Name)
 		assert.Equal(t, corev1alpha1.CredentialProfileMonitor, ep.Auth.CredentialProfile)
 	})
@@ -210,7 +210,7 @@ func TestMonitorConnectionSources(t *testing.T) {
 		_, connections, err := monitorConnectionSources(c, clusterWithRole(cnpgv1.EnsurePresent, true))
 		require.NoError(t, err)
 		require.Len(t, connections, 1)
-		assert.False(t, connections[0].TLS.Required)
+		assert.Empty(t, connections[0].TLS.Mode, "omitted means Optional")
 	})
 	t.Run("kept while a rotated password is applied", func(t *testing.T) {
 		c, _ := connectionContext(t, true, "", monitorSecret("p"))
