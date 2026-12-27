@@ -12,7 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	"sigs.k8s.io/yaml"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
 
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg"
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"

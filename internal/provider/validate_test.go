@@ -9,11 +9,11 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller/validationtest"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller/validationtest"
 
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg"
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"
@@ -163,17 +163,17 @@ func TestValidate(t *testing.T) {
 			want: []string{"spec.components[engine].parameters.bootstrap.volumeSnapshot"},
 		},
 		{
-			name: "bootstrap initdb import without the named external cluster",
+			name:   "bootstrap initdb import without the named external cluster",
 			mutate: engineParameters(`{"bootstrap":{"initdb":{"import":{"type":"microservice","databases":["angus"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"other","connectionParameters":{"host":"pg"}}]}`),
 			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import.source.externalCluster"},
 		},
 		{
-			name: "bootstrap initdb import microservice with two databases",
+			name:   "bootstrap initdb import microservice with two databases",
 			mutate: engineParameters(`{"bootstrap":{"initdb":{"import":{"type":"microservice","databases":["a","b"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"source-pg","connectionParameters":{"host":"pg"}}]}`),
 			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import.databases"},
 		},
 		{
-			name: "bootstrap initdb import with a volumeSnapshot",
+			name:   "bootstrap initdb import with a volumeSnapshot",
 			mutate: engineParameters(`{"bootstrap":{"volumeSnapshot":{"name":"snap-1"},"initdb":{"import":{"type":"microservice","databases":["angus"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"source-pg","connectionParameters":{"host":"pg"}}]}`),
 			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import"},
 		},

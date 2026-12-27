@@ -36,7 +36,7 @@ HELM_NAMESPACE ?= default
 # exact version (a range would pick 2.0.0-dev.4, which SemVer ranks above
 # 2.0.0-alpha.2).
 OPENEVEREST_HELM_REPO ?= https://openeverest.github.io/helm-charts/
-OPENEVEREST_GO_VERSION := $(shell go list -m -f '{{.Version}}' github.com/openeverest/openeverest/v2 2>/dev/null | sed 's/^v//')
+OPENEVEREST_GO_VERSION := $(shell go list -m -f '{{.Version}}' github.com/openeverest/openeverest/api/v2 2>/dev/null | sed 's/^v//')
 # Set while go.mod requires a commit of core main (a pseudo-version).
 OPENEVEREST_GO_PSEUDO := $(shell echo '$(OPENEVEREST_GO_VERSION)' | grep -E '[0-9]{14}-[0-9a-f]{12}$$')
 OPENEVEREST_CHART_VERSION ?= $(OPENEVEREST_GO_VERSION)
@@ -324,8 +324,8 @@ endif
 
 .PHONY: install-openeverest-crds
 install-openeverest-crds: ## Install OpenEverest CRDs from the core version pinned in go.mod.
-	go mod download github.com/openeverest/openeverest/v2
-	kubectl apply --server-side --force-conflicts -f "$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/v2)/config/crd/bases"
+	go mod download github.com/openeverest/openeverest/api/v2
+	kubectl apply --server-side --force-conflicts -f "$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/api/v2)/crds"
 
 .PHONY: install-cloudnative-pg
 install-cloudnative-pg: ## Install CloudNativePG operator, Barman plugin, and BackupClasses.

@@ -29,14 +29,15 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	cnpgbarmanplugin "github.com/openeverest/provider-cloudnative-pg/definition/backupclasses/cnpg-barman-plugin"
+	"github.com/openeverest/provider-cloudnative-pg/internal/openeverestcompat"
 )
 
 const (
@@ -57,7 +58,7 @@ type importS3Client interface {
 var newImportS3Client = func(
 	ctx context.Context, c client.Client, storage *backupv1alpha1.BackupStorage,
 ) (importS3Client, error) {
-	return controller.NewS3Client(ctx, c, storage)
+	return openeverestcompat.NewS3Client(ctx, c, storage)
 }
 
 type barmanBackupInfo struct {

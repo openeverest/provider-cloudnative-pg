@@ -9,8 +9,8 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	pgbouncerconfig "github.com/cloudnative-pg/cloudnative-pg/pkg/management/pgbouncer/config"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -125,9 +125,9 @@ func TestValidateProxy(t *testing.T) {
 		{name: "pgbouncer type", proxy: corev1alpha1.ComponentSpec{Type: common.ComponentTypePgbouncer}},
 		{name: "unknown type", proxy: corev1alpha1.ComponentSpec{Type: "pgpool"}, wantErr: "pgpool"},
 		{
-			name:    "readOnly with two engine replicas",
-			engine:  corev1alpha1.ComponentSpec{Replicas: ptr.To(int32(2))},
-			proxy:   proxyComponent(`{"readOnly":true}`, ptr.To(int32(1)), nil),
+			name:   "readOnly with two engine replicas",
+			engine: corev1alpha1.ComponentSpec{Replicas: ptr.To(int32(2))},
+			proxy:  proxyComponent(`{"readOnly":true}`, ptr.To(int32(1)), nil),
 		},
 		{
 			name:    "readOnly with one engine replica",

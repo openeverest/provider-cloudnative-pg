@@ -11,9 +11,10 @@ import (
 	barmancommand "github.com/cloudnative-pg/barman-cloud/pkg/command"
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	machineryapi "github.com/cloudnative-pg/machinery/pkg/api"
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg/barman"
+	"github.com/openeverest/provider-cloudnative-pg/internal/openeverestcompat"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -95,7 +96,7 @@ func deletionStorage(
 	if err != nil {
 		return barmanapi.BarmanObjectStoreConfiguration{}, "", fmt.Errorf("render BackupStorage %q for data deletion: %w", backupStorage.Name, err)
 	}
-	s3, _, err := c.BackupStorageS3(backupStorage)
+	s3, _, err := openeverestcompat.BackupStorageS3(c, backupStorage)
 	if err != nil {
 		return barmanapi.BarmanObjectStoreConfiguration{}, "", fmt.Errorf("decode BackupStorage %q for data deletion: %w", backupStorage.Name, err)
 	}
