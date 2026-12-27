@@ -4347,7 +4347,7 @@ spec:
           type: object
       type: object
   release:
-    version: 0.5.1
+    version: 0.5.2
   topologies:
     replicaSet:
       components:
