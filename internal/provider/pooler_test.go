@@ -92,8 +92,8 @@ func TestBuildPoolerDefaults(t *testing.T) {
 	if len(pooler.Spec.Template.Spec.Containers) != 0 {
 		t.Fatalf("containers = %+v, want none without resources", pooler.Spec.Template.Spec.Containers)
 	}
-	if len(pooler.Spec.PgBouncer.Parameters) != 0 {
-		t.Fatalf("parameters = %v, want none without requireTLS", pooler.Spec.PgBouncer.Parameters)
+	if got, ok := pooler.Spec.PgBouncer.Parameters[pgbouncerClientTLSSSLMode]; ok {
+		t.Fatalf("%s = %q, want it unset without requireTLS", pgbouncerClientTLSSSLMode, got)
 	}
 }
 
@@ -104,6 +104,9 @@ func TestBuildPoolerRequireTLS(t *testing.T) {
 
 	if got := pooler.Spec.PgBouncer.Parameters[pgbouncerClientTLSSSLMode]; got != "require" {
 		t.Fatalf("%s = %q, want require", pgbouncerClientTLSSSLMode, got)
+	}
+	if got := pooler.Spec.PgBouncer.Parameters["tcp_user_timeout"]; got == "" {
+		t.Fatal("tcp_user_timeout is unset, clients would hang on a primary lost with its node")
 	}
 }
 

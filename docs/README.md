@@ -668,6 +668,8 @@ Provider mapping:
 - While set, connection Secret `host` / `uri` point at the rw pooler; with `readOnly`, `host-ro`
   points at the ro pooler. Removing the component deletes both Poolers and restores the PostgreSQL
   Service hosts.
+- PgBouncer drops connections to a peer that has been silent for about 15 seconds, so clients get an
+  error and can reconnect when the primary is lost without closing its connections.
 - Ready/Available gating waits on Pooler pods. With [`tls.mode: requireTLS`](#require-tls) each
   Pooler also sets `client_tls_sslmode=require`. `verify-full` needs a certificate issued for the
   pooler Services ([`tls.issuer`](#with-a-cert-manager-issuer)); CloudNativePG's own CA is not.

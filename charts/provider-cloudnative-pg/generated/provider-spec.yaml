@@ -4002,6 +4002,17 @@ spec:
                 when the engine's storage size increases; the StorageClass must allow
                 volume expansion. Unset keeps CNPG's default, true.
               type: boolean
+            storageReclaimPolicy:
+              description: |-
+                StorageReclaimPolicy controls what happens to the data volumes (PGDATA,
+                WAL and tablespaces) when the Instance is deleted. Delete (the default)
+                removes them with the Instance; Retain keeps them, to be used again by an
+                Instance of the same name and namespace. Scaling down removes the volumes
+                of the removed replicas either way.
+              enum:
+                - Retain
+                - Delete
+              type: string
             walStorage:
               description: |-
                 WALStorage provisions a separate WAL PVC per PostgreSQL instance using
@@ -4335,7 +4346,7 @@ spec:
           type: object
       type: object
   release:
-    version: 0.5.0
+    version: 0.5.2
   topologies:
     replicaSet:
       components:
@@ -4455,9 +4466,22 @@ spec:
               uiType: select
               validation:
                 required: true
+            storageReclaimPolicy:
+              fieldParams:
+                defaultValue: Delete
+                helperText: Whether the data volumes are kept or deleted when the instance is deleted. Kept volumes are used again by a new instance with the same name and namespace.
+                label: Data on deletion
+                options:
+                  - label: Keep (Retain)
+                    value: Retain
+                  - label: Delete
+                    value: Delete
+              path: spec.components.engine.parameters.storageReclaimPolicy
+              uiType: select
           componentsOrder:
             - externalAccess
             - storageClass
+            - storageReclaimPolicy
             - priorityClassName
             - pgHBA
             - configuration

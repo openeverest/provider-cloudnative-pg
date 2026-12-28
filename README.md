@@ -1,11 +1,5 @@
 # CloudNativePG Provider
 
-> [!WARNING]
-> **Beta.** OpenEverest v2 and this provider are under active development. CRD schemas,
-> chart values and defaults change frequently, including in breaking ways, and there is no
-> supported upgrade path between versions yet. Not for production use.
-
-[![Status](https://img.shields.io/badge/status-beta-yellow)](https://github.com/openeverest/openeverest)
 [![CI](https://github.com/openeverest/provider-cloudnative-pg/actions/workflows/build.yaml/badge.svg?branch=main)](https://github.com/openeverest/provider-cloudnative-pg/actions/workflows/build.yaml)
 [![Release](https://img.shields.io/github/v/release/openeverest/provider-cloudnative-pg)](https://github.com/openeverest/provider-cloudnative-pg/releases)
 [![Go Reference](https://pkg.go.dev/badge/github.com/openeverest/provider-cloudnative-pg.svg)](https://pkg.go.dev/github.com/openeverest/provider-cloudnative-pg)
@@ -47,10 +41,11 @@ manages pods directly — all lifecycle work is delegated to the operator.
 
 | provider-cloudnative-pg | OpenEverest | CloudNativePG | Kubernetes |
 |---|---|---|---|
-| `0.2.x` | `2.0.0-dev.2` | `1.29.x` | `1.30` – `1.34` |
+| `main` | `2.0.0-alpha.2` | `1.31.x` | `1.35+` |
+| `0.5.x` | `2.0.0-alpha.2` | `1.31.x` | `1.35+` |
 | `0.4.x` | `2.0.0-alpha.1` | `1.30.x` | `1.34` – `1.36` |
-| `0.5.x` | `2.0.0-alpha.2` | `1.31.x` | `1.35` – `1.37` |
-| `main` | `2.0.0-alpha.2` | `1.31.x` | `1.35` – `1.37` |
+| `0.2.x` | `2.0.0-dev.2` | `1.29.x` | `1.35` – `1.34` |
+
 
 Each chart also names the OpenEverest it is built for, in the `openeverest.io/contract-version`
 annotation of its `Chart.yaml`, which `make generate` writes. A Helm install on an OpenEverest
@@ -100,7 +95,7 @@ The provider chart is published as an OCI artifact:
 ```bash
 helm install provider-cloudnative-pg \
   oci://ghcr.io/openeverest/charts/provider-cloudnative-pg \
-  --version 0.5.0 \
+  --version 0.5.2 \
   --namespace everest-system
 ```
 
@@ -152,7 +147,7 @@ Upgrade and uninstall:
 
 ```bash
 helm upgrade provider-cloudnative-pg \
-  oci://ghcr.io/openeverest/charts/provider-cloudnative-pg --version 0.5.0
+  oci://ghcr.io/openeverest/charts/provider-cloudnative-pg --version 0.5.2
 helm uninstall provider-cloudnative-pg --namespace everest-system
 ```
 
@@ -252,6 +247,61 @@ zero. It reports `Stopping`, then `Stopped` once the Cluster and proxy have no c
 new Backups or Restores wait while the Instance is stopped.
 
 Connection secrets, service exposure, Instance status, monitoring, and query statistics: [Usage](docs/README.md#usage).
+
+### Data retention
+
+The engine component's `storageReclaimPolicy` parameter controls what happens to an Instance's
+volumes (PGDATA, WAL and tablespaces, of every replica) when the Instance is deleted:
+
+| Value | Behaviour |
+|---|---|
+| `Delete` (default) | The PVCs are deleted with the Instance. |
+| `Retain` | The PVCs are kept. An Instance created with the same name in the same namespace uses them again, data included. |
+
+```yaml
+spec:
+  components:
+    engine:
+      type: postgresql
+      parameters:
+        storageReclaimPolicy: Retain
+```
+
+In the UI this is **Data on deletion**, under the storage class. Set it before deleting the
+Instance, and keep it in the spec of the re-created one, or that data is deleted with it.
+Retained PVCs take up storage until you delete them:
+
+```bash
+kubectl delete pvc -n <namespace> -l cnpg.io/cluster=<instance>
+```
+
+Scaling down still deletes the removed replica's volumes, whatever the policy. Deleting the
+namespace deletes everything in it. `Delete` applies to the volumes the Instance is using, and the
+StorageClass `reclaimPolicy` decides whether the underlying disk outlives its PVC. No Secrets or
+keys are kept: none is needed to read the data.
+
+**Re-creating an Instance.** Use the same PostgreSQL major version and the same volume layout
+(`walStorage`, tablespaces) as before, with at least as many replicas: the volumes of any extra
+replicas are deleted. Set the storage sizes no smaller than the retained volumes. The data is used
+as it is, so the database keeps its roles and databases, while passwords and certificates that
+the Instance generates are new (the connection details carry the new ones). Don't set
+`dataSource` or an import.
+
+If the volumes can't be used safely, the Instance creates no database and leaves them untouched;
+its status says why:
+
+- Another PostgreSQL major or volume layout: match the previous spec.
+- `never fully initialized`: a replica was still being created when the Instance was deleted.
+  Delete the named PVC, along with the other volumes of that replica (same
+  `cnpg.io/instanceName` label).
+- A volume belongs to another object, or lacks CloudNativePG's metadata: resolve the conflict,
+  or use another Instance name.
+
+To start empty under the same name, delete the PVCs with the command above. To recover data that
+can't be re-attached, don't delete them: take a `VolumeSnapshot` of the PGDATA PVC and
+[start a new Instance from it](docs/README.md#start-from-a-volume-snapshot) (this needs a
+CSI driver with snapshot support and no separate WAL volume), or mount the volume in a pod and
+copy the files.
 
 ## Topologies
 
