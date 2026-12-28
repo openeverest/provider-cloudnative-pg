@@ -412,7 +412,9 @@ annotated.
 CloudNativePG names the PGDATA snapshot after the Backup and labels every
 snapshot of that backup `cnpg.io/backupName=<backup>`.
 `deletionPolicy: Delete` (the default) deletes those VolumeSnapshots, then
-the CloudNativePG Backup. `deletionPolicy: Retain` deletes only the
+the CloudNativePG Backup. If the VolumeSnapshot CRDs are not installed, a
+list of those snapshots returns NoMatch: there is nothing to delete, and
+the Backup is released. `deletionPolicy: Retain` deletes only the
 CloudNativePG Backup and leaves the snapshots. Those retained snapshots do
 not carry `provider-cloudnative-pg.openeverest.io/bootstrap-instance`; a
 cluster administrator must add that annotation before an Instance can start
@@ -1434,7 +1436,7 @@ Quick start commands: [Development](../README.md#development).
 | `docs/README.md` | This documentation (detailed guides) |
 | `docs/reference.md` | Generated parameter reference — do not edit; document fields with doc comments in `definition/` |
 | `hack/reference-docs/` | Generator of `docs/reference.md` (run by `make generate`) |
-| `test/integration/` | Chainsaw suites: `core/admission`, `core/replicaset`, `extensions/bundled`, `extensions/imagevolume`, `extensions/pg-stat-statements`, `extensions/pgcron-pgrepack`, `extensions/pgpartman`, `import`, `presets`, `tls-only`, `wal-storage` |
+| `test/integration/` | Chainsaw suites: `core/admission`, `core/replicaset`, `extensions/bundled`, `extensions/imagevolume`, `extensions/pg-stat-statements`, `extensions/pgcron-pgrepack`, `extensions/pgpartman`, `import`, `presets`, `tls-only`, `wal-storage`, `volume-snapshot-delete-missing-crd` |
 | `test/e2e-cluster/` | Chainsaw e2e suites on the full OpenEverest platform: `backup`, `backup-restore`, `backup-deletion`, `backup-volume-snapshot`, `monitoring` |
 | `test/testdata/` | Fixtures shared by the suites (S3Mock object store) |
 | `test/e2e/` | Playwright UI tests against the OpenEverest UI |
@@ -1465,6 +1467,9 @@ Quick start commands: [Development](../README.md#development).
   without expansion, such as k3d's `local-path`, it uses an expandable copy and checks that the
   resize request reaches the WAL PVC; the physical resize is checked only where the default
   StorageClass expands volumes (e.g. a CSI driver with a resizer).
+  `volume-snapshot-delete-missing-crd` deletes a `spec.volumeSnapshot` Backup on a
+  cluster without the CSI VolumeSnapshot CRDs, so listing snapshots returns NoMatch
+  and the Backup must not stay Deleting.
 - **E2E cluster tests** — chainsaw suites under [test/e2e-cluster/](../test/e2e-cluster/) that run
   user journeys on the full platform: OpenEverest core (server, controller and CRDs) installed by
   `make install-openeverest`, plus this provider. That is the core release `go.mod` requires.

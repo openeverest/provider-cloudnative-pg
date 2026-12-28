@@ -12,9 +12,11 @@ import (
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 	batchv1 "k8s.io/api/batch/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -274,6 +276,35 @@ func TestCleanupBackupVolumeSnapshotEdges(t *testing.T) {
 			t.Fatalf("invalid-definition CNPG Backup still present: %v", err)
 		}
 	})
+
+	t.Run("Delete with missing VolumeSnapshot CRDs finishes", func(t *testing.T) {
+		instance := instanceWithStorage(true)
+		instance.Namespace = testNamespace
+		backup := snapshotBackup(backupv1alpha1.BackupDeletionPolicyDelete)
+		cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(instance, backup).Build()
+		wrapped := volumeSnapshotListErrClient{
+			Client: cl,
+			err:    &meta.NoKindMatchError{GroupKind: schema.GroupKind{Group: "snapshot.storage.k8s.io", Kind: "VolumeSnapshot"}},
+		}
+		c := controller.NewContext(context.Background(), wrapped, instance, "provider-cloudnative-pg")
+
+		done, err := (&Provider{}).CleanupBackup(c, backup)
+		if err != nil || !done {
+			t.Fatalf("done=%t err=%v, want done; NoMatch must not leave the Backup Deleting", done, err)
+		}
+	})
+}
+
+type volumeSnapshotListErrClient struct {
+	client.Client
+	err error
+}
+
+func (c volumeSnapshotListErrClient) List(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+	if u, ok := list.(*unstructured.UnstructuredList); ok && u.GetKind() == "VolumeSnapshotList" {
+		return c.err
+	}
+	return c.Client.List(ctx, list, opts...)
 }
 
 func TestDeleteBackupVolumeSnapshotsIgnoresUnlabelledSnapshots(t *testing.T) {

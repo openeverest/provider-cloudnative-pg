@@ -234,6 +234,18 @@ func (c volumeSnapshotClassListClient) List(ctx context.Context, list client.Obj
 	return c.Client.List(ctx, list, opts...)
 }
 
+type volumeSnapshotListClient struct {
+	client.Client
+	err error
+}
+
+func (c volumeSnapshotListClient) List(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+	if u, ok := list.(*unstructured.UnstructuredList); ok && u.GroupVersionKind() == volumeSnapshotListGVK {
+		return c.err
+	}
+	return c.Client.List(ctx, list, opts...)
+}
+
 func TestApplyVolumeSnapshotBackupClassLookupErrors(t *testing.T) {
 	in := &corev1alpha1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS},
@@ -338,6 +350,20 @@ func TestDeleteBackupVolumeSnapshots(t *testing.T) {
 	done, err = DeleteBackupVolumeSnapshots(c, "b")
 	require.NoError(t, err)
 	require.True(t, done)
+}
+
+func TestDeleteBackupVolumeSnapshotsMissingCRDs(t *testing.T) {
+	in := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS}}
+	cl := fake.NewClientBuilder().WithScheme(volumeSnapshotScheme(t)).WithObjects(in).Build()
+	wrapped := volumeSnapshotListClient{
+		Client: cl,
+		err:    &meta.NoKindMatchError{GroupKind: schema.GroupKind{Group: volumeSnapshotAPIGroup, Kind: "VolumeSnapshot"}},
+	}
+	c := controller.NewContext(context.Background(), wrapped, in, "provider-cloudnative-pg")
+
+	done, err := DeleteBackupVolumeSnapshots(c, "b")
+	require.NoError(t, err)
+	require.True(t, done, "NoMatch means there is nothing to delete")
 }
 
 func TestShippedBackupClassSupportsVolumeSnapshot(t *testing.T) {

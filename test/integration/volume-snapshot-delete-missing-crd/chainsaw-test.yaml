@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: volume-snapshot-delete-missing-crd
+spec:
+  description: |
+    Deleting a volumeSnapshot Backup must finish when the CSI VolumeSnapshot
+    CRDs are not installed. Listing snapshots then returns NoMatch, which is
+    nothing to delete; the Backup must not stay Deleting.
+  timeouts:
+    cleanup: 3m
+  catch:
+    - script:
+        content: kubectl get instance,cluster,backup.backup.openeverest.io,backup.postgresql.cnpg.io,pod -n "$NAMESPACE" -o wide
+    - script:
+        content: kubectl get backup.backup.openeverest.io,backup.postgresql.cnpg.io,instance -n "$NAMESPACE" -o yaml
+    - podLogs:
+        namespace: provider-system
+        selector: app.kubernetes.io/name=provider-cloudnative-pg
+        tail: 200
+  steps:
+    - name: snapshot-crds-absent
+      try:
+        - script:
+            content: |
+              set -eu
+              if kubectl get crd volumesnapshots.snapshot.storage.k8s.io >/dev/null 2>&1; then
+                echo "VolumeSnapshot CRDs are installed; this suite needs them absent" >&2
+                exit 1
+              fi
+
+    - name: create-instance-and-backup
+      try:
+        - apply:
+            file: 00-instance.yaml
+        - apply:
+            file: 10-backup.yaml
+        - script:
+            timeout: 60s
+            content: |
+              set -eu
+              # The backup runtime adds this before CleanupBackup can run.
+              for _ in $(seq 1 30); do
+                fins="$(kubectl get backup.backup.openeverest.io/vs-del-nocrd -n "$NAMESPACE" -o jsonpath='{.metadata.finalizers}' 2>/dev/null || true)"
+                case "$fins" in *backup-runtime-finalizer*) exit 0 ;; esac
+                sleep 1
+              done
+              echo "backup-runtime-finalizer was not added" >&2
+              kubectl get backup.backup.openeverest.io/vs-del-nocrd -n "$NAMESPACE" -o yaml >&2
+              exit 1
+
+    - name: delete-backup
+      try:
+        - script:
+            timeout: 90s
+            content: |
+              set -eu
+              kubectl delete backup.backup.openeverest.io/vs-del-nocrd -n "$NAMESPACE" --wait=true --timeout=60s
+              if kubectl get backup.backup.openeverest.io/vs-del-nocrd -n "$NAMESPACE" >/dev/null 2>&1; then
+                echo "Backup still present after delete" >&2
+                kubectl get backup.backup.openeverest.io/vs-del-nocrd -n "$NAMESPACE" -o yaml >&2
+                exit 1
+              fi

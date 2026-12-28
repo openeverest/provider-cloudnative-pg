@@ -153,10 +153,16 @@ func VolumeSnapshotCRDMissing(err error) *controller.BackupConfigError {
 // DeleteBackupVolumeSnapshots deletes the VolumeSnapshots CloudNativePG
 // labelled for backupName and reports whether none remain. SnapshotOwnerReference
 // is none, so deleting the CNPG Backup does not remove them.
+//
+// A NoMatch List means the CSI VolumeSnapshot CRDs are not installed, so
+// there is nothing to delete.
 func DeleteBackupVolumeSnapshots(c *controller.Context, backupName string) (bool, error) {
 	list := &unstructured.UnstructuredList{}
 	list.SetGroupVersionKind(volumeSnapshotListGVK)
 	if err := c.List(list, client.MatchingLabels{VolumeSnapshotBackupNameLabel: backupName}); err != nil {
+		if meta.IsNoMatchError(err) {
+			return true, nil
+		}
 		return false, fmt.Errorf("list VolumeSnapshots for backup %q: %w", backupName, err)
 	}
 	remaining := false
