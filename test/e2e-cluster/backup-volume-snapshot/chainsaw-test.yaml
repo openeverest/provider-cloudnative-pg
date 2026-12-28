@@ -8,8 +8,10 @@ spec:
     On-demand CSI volumeSnapshot backup on the full OpenEverest platform: the
     provider writes Cluster.spec.backup.volumeSnapshot from the Instance, creates
     a CloudNativePG Backup with method volumeSnapshot, and the backup reaches
-    Succeeded with a ready VolumeSnapshot. Needs csi-hostpath-sc (local-path
-    cannot snapshot); install via make install-csi-snapshots.
+    Succeeded with a ready VolumeSnapshot. After that, a missing className is
+    rejected and then dropped: the Cluster keeps applying (scale is not ignored).
+    Needs csi-hostpath-sc (local-path cannot snapshot); install via
+    make install-csi-snapshots.
   catch:
     - script:
         content: kubectl get instance,cluster,backup.backup.openeverest.io,backup.postgresql.cnpg.io,volumesnapshot,pvc,pod -n "$NAMESPACE" -o wide
@@ -74,6 +76,60 @@ spec:
               msg="$(kubectl get backup.backup.openeverest.io/on-demand-vs-backup -n "$NAMESPACE" -o jsonpath='{.status.message}')"
               echo "$msg" | grep -q 'snapshots=PG_DATA=on-demand-vs-backup'
               echo "volume snapshot backup ok: $msg"
+
+    - name: rejected-class-then-drop
+      try:
+        - script:
+            timeout: 60s
+            content: |
+              set -eu
+              kubectl patch instance/vs-backup-test -n "$NAMESPACE" --type=merge \
+                -p '{"spec":{"backup":{"volumeSnapshot":{"className":"missing-snapclass"}}}}'
+              kubectl wait --for=jsonpath='{.status.backup.volumeSnapshot.reason}'=VolumeSnapshotRejected \
+                instance/vs-backup-test -n "$NAMESPACE" --timeout=45s
+        - assert:
+            timeout: 30s
+            file: 30-assert-rejected.yaml
+        - assert:
+            timeout: 30s
+            file: 30-assert-held-cluster.yaml
+        - script:
+            timeout: 90s
+            content: |
+              set -eu
+              # Dropping volumeSnapshot after a rejected className used to apply
+              # CRD defaults, then store volumeSnapshot as null and ignore scale.
+              kubectl patch instance/vs-backup-test -n "$NAMESPACE" --type=json \
+                -p '[{"op":"remove","path":"/spec/backup/volumeSnapshot"},{"op":"replace","path":"/spec/components/engine/replicas","value":2}]'
+              kubectl wait --for=jsonpath='{.spec.instances}'=2 \
+                cluster/vs-backup-test -n "$NAMESPACE" --timeout=45s
+              kubectl get cluster/vs-backup-test -n "$NAMESPACE" \
+                -o jsonpath='{.spec.backup.volumeSnapshot}' --allow-missing-template-keys=false >/dev/null
+              class="$(kubectl get cluster/vs-backup-test -n "$NAMESPACE" \
+                -o jsonpath='{.spec.backup.volumeSnapshot.className}')"
+              [ -z "$class" ] || {
+                echo "held className after drop: $class"
+                exit 1
+              }
+        - assert:
+            timeout: 30s
+            file: 31-assert-scaled-cluster.yaml
+        - script:
+            timeout: 90s
+            content: |
+              set -eu
+              kubectl patch instance/vs-backup-test -n "$NAMESPACE" --type=json \
+                -p '[{"op":"replace","path":"/spec/components/engine/replicas","value":1}]'
+              kubectl wait --for=jsonpath='{.spec.instances}'=1 \
+                cluster/vs-backup-test -n "$NAMESPACE" --timeout=20s
+              # CNPG names the extra replica vs-backup-test-2. Drop it before
+              # cleanup so instance delete is not racing a scale-down.
+              if kubectl get pod/vs-backup-test-2 -n "$NAMESPACE" >/dev/null 2>&1; then
+                kubectl wait --for=delete pod/vs-backup-test-2 -n "$NAMESPACE" --timeout=60s
+              fi
+      catch:
+        - script:
+            content: kubectl get instance/vs-backup-test cluster/vs-backup-test -n "$NAMESPACE" -o yaml
 
     - name: cleanup
       try:

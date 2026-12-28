@@ -17,6 +17,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -120,7 +121,17 @@ func TestApplyVolumeSnapshotBackup(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS},
 				Spec: cnpgv1.ClusterSpec{
 					Backup: &cnpgv1.BackupConfiguration{
-						VolumeSnapshot: &cnpgv1.VolumeSnapshotConfiguration{ClassName: "previous"},
+						// Get of a live Cluster includes CRD defaults. Holding
+						// the DeepCopy would apply those fields.
+						VolumeSnapshot: &cnpgv1.VolumeSnapshotConfiguration{
+							ClassName:              "previous",
+							SnapshotOwnerReference: cnpgv1.SnapshotOwnerReferenceNone,
+							Online:                 ptr.To(true),
+							OnlineConfiguration: cnpgv1.OnlineConfiguration{
+								WaitForArchive:      ptr.To(true),
+								ImmediateCheckpoint: ptr.To(false),
+							},
+						},
 					},
 				},
 			},
@@ -165,6 +176,10 @@ func TestApplyVolumeSnapshotBackup(t *testing.T) {
 				require.NotNil(t, pg.Spec.Backup)
 				require.NotNil(t, pg.Spec.Backup.VolumeSnapshot)
 				require.Equal(t, tt.wantClassName, pg.Spec.Backup.VolumeSnapshot.ClassName)
+				require.Nil(t, pg.Spec.Backup.VolumeSnapshot.Online)
+				require.Nil(t, pg.Spec.Backup.VolumeSnapshot.OnlineConfiguration.WaitForArchive)
+				require.Nil(t, pg.Spec.Backup.VolumeSnapshot.OnlineConfiguration.ImmediateCheckpoint)
+				require.Empty(t, pg.Spec.Backup.VolumeSnapshot.SnapshotOwnerReference)
 			}
 
 			if tt.wantReason == "" {

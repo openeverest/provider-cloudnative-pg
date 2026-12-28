@@ -26,8 +26,10 @@ const ReasonVolumeSnapshotCRDMissing = "VolumeSnapshotCRDMissing"
 // VolumeSnapshot, and the CSI snapshotter uses the driver's default class.
 //
 // Hold rule: when BackupVolumeSnapshot reports !Apply, keep the live
-// Cluster's volumeSnapshot stanza (or leave it unset if the Cluster has
-// none) instead of rendering the rejected configuration.
+// Cluster's className (or leave volumeSnapshot unset if the Cluster has
+// none) instead of rendering the rejected configuration. Only className is
+// held: a Get of the live Cluster includes CRD defaults, and applying those
+// would take ownership of them so a later empty stanza drops them as null.
 func ApplyVolumeSnapshotBackup(c *controller.Context, pg *cnpgv1.Cluster) error {
 	backup := c.Instance().Spec.Backup
 	if backup == nil || !backup.Enabled {
@@ -182,8 +184,12 @@ func holdVolumeSnapshotBackup(c *controller.Context, pg *cnpgv1.Cluster) error {
 	if live.Spec.Backup == nil || live.Spec.Backup.VolumeSnapshot == nil {
 		return nil
 	}
+	// Rebuild from className only. DeepCopy of the live stanza includes CRD
+	// defaults (online, onlineConfiguration, snapshotOwnerReference); applying
+	// those takes ownership, and a later empty stanza then stores
+	// volumeSnapshot as null, which the Cluster CRD rejects.
 	pg.Spec.Backup = &cnpgv1.BackupConfiguration{
-		VolumeSnapshot: live.Spec.Backup.VolumeSnapshot.DeepCopy(),
+		VolumeSnapshot: VolumeSnapshotConfiguration(live.Spec.Backup.VolumeSnapshot.ClassName),
 	}
 	return nil
 }
