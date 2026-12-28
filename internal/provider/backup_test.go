@@ -596,6 +596,14 @@ func TestSyncBackupVolumeSnapshot(t *testing.T) {
 			wantMsg:   "waiting for CloudNativePG cluster volume snapshot configuration",
 		},
 		{
+			name:           "fails volumeSnapshot backup without a WAL archive storage",
+			instance:       instanceWithStorage(true),
+			cluster:        clusterWithSnapshot(),
+			wantState:      backupv1alpha1.BackupStateFailed,
+			wantCNPGBackup: false,
+			wantMsg:        "requires a BackupStorage",
+		},
+		{
 			name:           "maps completed snapshot backup",
 			instance:       instanceWithStorage(true, "s3"),
 			cluster:        clusterWithSnapshot(),

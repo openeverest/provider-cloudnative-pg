@@ -2,7 +2,6 @@ package barman
 
 import (
 	"fmt"
-	"time"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	cnpgutils "github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
@@ -83,9 +82,9 @@ func resolveVolumeSnapshotCNPGBackup(c *controller.Context, oeBackup *backupv1al
 			"CloudNativePG Backup %q is not completed (phase=%q)",
 			cnpgBackupName, cnpgBackup.Status.Phase))
 	}
-	if cnpgBackup.Status.StoppedAt == nil || cnpgBackup.Status.StoppedAt.IsZero() {
+	if cnpgBackup.Status.EndLSN == "" {
 		return nil, controller.WaitFor(fmt.Sprintf(
-			"CloudNativePG Backup %q has no stoppedAt", cnpgBackupName))
+			"CloudNativePG Backup %q has no endLSN", cnpgBackupName))
 	}
 	if cnpgBackup.Spec.Method != "" && cnpgBackup.Spec.Method != cnpgv1.BackupMethodVolumeSnapshot {
 		return nil, &controller.BackupConfigError{
@@ -98,18 +97,22 @@ func resolveVolumeSnapshotCNPGBackup(c *controller.Context, oeBackup *backupv1al
 	return cnpgBackup, nil
 }
 
-// snapshotRecoveryTarget stops recovery at the snapshot Backup completion
-// time. CloudNativePG admission requires recoveryTarget.backupID for
-// targetImmediate unless recovery.volumeSnapshots is set. This provider
-// recovers through recovery.backup, and volume snapshot Backups have no
-// Barman backupId, so the provider uses targetTime from status.stoppedAt.
+// snapshotRecoveryTarget stops recovery at the snapshot Backup end LSN.
+// recoveryTarget.targetTime from status.stoppedAt fails on an idle source:
+// PostgreSQL waits for a commit at or after that timestamp, and an idle
+// database may never write one. CloudNativePG admission requires
+// recoveryTarget.backupID for targetImmediate unless
+// recovery.volumeSnapshots is set. This provider recovers through
+// recovery.backup, and volume snapshot Backups have no Barman backupId,
+// so the provider uses targetLSN from status.endLSN. targetLSN does not
+// require backupID.
 func snapshotRecoveryTarget(backup *cnpgv1.Backup) (*cnpgv1.RecoveryTarget, error) {
-	if backup.Status.StoppedAt == nil || backup.Status.StoppedAt.IsZero() {
+	if backup.Status.EndLSN == "" {
 		return nil, controller.WaitFor(fmt.Sprintf(
-			"CloudNativePG Backup %q has no stoppedAt", backup.Name))
+			"CloudNativePG Backup %q has no endLSN", backup.Name))
 	}
 	return &cnpgv1.RecoveryTarget{
-		TargetTime: backup.Status.StoppedAt.UTC().Format(time.RFC3339),
+		TargetLSN: backup.Status.EndLSN,
 	}, nil
 }
 

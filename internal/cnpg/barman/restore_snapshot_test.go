@@ -25,7 +25,7 @@ func TestBuildRecoveryConfigVolumeSnapshot(t *testing.T) {
 	online := ptr.To(true)
 	offline := ptr.To(false)
 	stoppedAt := metav1.NewTime(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
-	wantTargetTime := stoppedAt.UTC().Format(time.RFC3339)
+	const wantTargetLSN = "0/3000028"
 
 	snapshotBackup := func(online *bool, elements ...cnpgv1.BackupSnapshotElementStatus) *cnpgv1.Backup {
 		return &cnpgv1.Backup{
@@ -39,6 +39,7 @@ func TestBuildRecoveryConfigVolumeSnapshot(t *testing.T) {
 				Online:     online,
 				ServerName: "pg-src",
 				StoppedAt:  &stoppedAt,
+				EndLSN:     wantTargetLSN,
 				BackupSnapshotStatus: cnpgv1.BackupSnapshotStatus{
 					Elements: elements,
 				},
@@ -126,17 +127,17 @@ func TestBuildRecoveryConfigVolumeSnapshot(t *testing.T) {
 			wantWait: `source Instance "pg-src" has no recorded WAL archive location`,
 		},
 		{
-			name: "waits for the snapshot Backup stoppedAt",
+			name: "waits for the snapshot Backup endLSN",
 			objects: []client.Object{
 				oeSnapshot,
 				func() *cnpgv1.Backup {
 					backup := snapshotBackup(online, pgData)
-					backup.Status.StoppedAt = nil
+					backup.Status.EndLSN = ""
 					return backup
 				}(),
 				sourceInstance(true),
 			},
-			wantWait: `CloudNativePG Backup "snap" has no stoppedAt`,
+			wantWait: `CloudNativePG Backup "snap" has no endLSN`,
 		},
 	}
 	// The wait-for-location case reuses sourceInstance(true) but must drop the recorded location.
@@ -182,8 +183,11 @@ func TestBuildRecoveryConfigVolumeSnapshot(t *testing.T) {
 			if recovery.Backup == nil || recovery.Backup.Name != "snap" {
 				t.Fatalf("recovery backup = %+v, want snap", recovery.Backup)
 			}
-			if recovery.RecoveryTarget == nil || recovery.RecoveryTarget.TargetTime != wantTargetTime {
-				t.Fatalf("recoveryTarget = %+v, want targetTime %q", recovery.RecoveryTarget, wantTargetTime)
+			if recovery.RecoveryTarget == nil || recovery.RecoveryTarget.TargetLSN != wantTargetLSN {
+				t.Fatalf("recoveryTarget = %+v, want targetLSN %q", recovery.RecoveryTarget, wantTargetLSN)
+			}
+			if recovery.RecoveryTarget.TargetTime != "" {
+				t.Fatalf("recoveryTarget = %+v, targetTime fails on an idle source", recovery.RecoveryTarget)
 			}
 			if recovery.RecoveryTarget.TargetImmediate != nil {
 				t.Fatalf("recoveryTarget = %+v, targetImmediate needs a Barman backupID", recovery.RecoveryTarget)
