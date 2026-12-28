@@ -27,9 +27,12 @@ const ReasonVolumeSnapshotCRDMissing = "VolumeSnapshotCRDMissing"
 //
 // Hold rule: when BackupVolumeSnapshot reports !Apply, keep the live
 // Cluster's className (or leave volumeSnapshot unset if the Cluster has
-// none) instead of rendering the rejected configuration. Only className is
-// held: a Get of the live Cluster includes CRD defaults, and applying those
-// would take ownership of them so a later empty stanza drops them as null.
+// none) instead of rendering the rejected configuration. Missing CSI
+// snapshot CRDs use the same hold: they must not return before the Cluster
+// is applied, or replicas and resources never reach the engine. Only
+// className is held: a Get of the live Cluster includes CRD defaults, and
+// applying those would take ownership of them so a later empty stanza
+// drops them as null.
 func ApplyVolumeSnapshotBackup(c *controller.Context, pg *cnpgv1.Cluster) error {
 	backup := c.Instance().Spec.Backup
 	if backup == nil || !backup.Enabled {
@@ -42,15 +45,16 @@ func ApplyVolumeSnapshotBackup(c *controller.Context, pg *cnpgv1.Cluster) error 
 	}
 	if resolved != nil && resolved.Apply() {
 		if err := EnsureVolumeSnapshotAPI(c); err != nil {
-			return err
-		}
-		if className := resolved.Entry.ClassName; className != "" {
+			if !recordVolumeSnapshotCRDMissing(resolved, err) {
+				return err
+			}
+		} else if className := resolved.Entry.ClassName; className != "" {
 			if err := ValidateVolumeSnapshotClass(c, className); err != nil {
 				switch {
 				case apierrors.IsNotFound(err):
 					c.RejectVolumeSnapshot(fmt.Errorf("VolumeSnapshotClass %q not found", className))
 				case meta.IsNoMatchError(err):
-					return VolumeSnapshotCRDMissing(err)
+					recordVolumeSnapshotCRDMissing(resolved, err)
 				default:
 					return fmt.Errorf("get VolumeSnapshotClass %q: %w", className, err)
 				}
@@ -177,6 +181,24 @@ func DeleteBackupVolumeSnapshots(c *controller.Context, backupName string) (bool
 		remaining = true
 	}
 	return !remaining, nil
+}
+
+// recordVolumeSnapshotCRDMissing marks resolved so the hold rule applies and
+// BackupConfigured reports VolumeSnapshotCRDMissing. Sync can still apply
+// the rest of the Cluster. It is true when err is a missing-CRD NoMatch.
+func recordVolumeSnapshotCRDMissing(resolved *controller.ResolvedVolumeSnapshot, err error) bool {
+	if resolved == nil {
+		return false
+	}
+	bce := controller.AsBackupConfigError(err)
+	if bce == nil || bce.Reason != ReasonVolumeSnapshotCRDMissing {
+		bce = VolumeSnapshotCRDMissing(err)
+	}
+	if bce == nil {
+		return false
+	}
+	resolved.Reason, resolved.Message = bce.Reason, bce.Message
+	return true
 }
 
 func holdVolumeSnapshotBackup(c *controller.Context, pg *cnpgv1.Cluster) error {

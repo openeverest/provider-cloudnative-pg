@@ -277,7 +277,7 @@ func TestApplyVolumeSnapshotBackupClassLookupErrors(t *testing.T) {
 		require.Nil(t, pg.Spec.Backup)
 	})
 
-	t.Run("missing VolumeSnapshot CRDs is a BackupConfigError", func(t *testing.T) {
+	t.Run("missing VolumeSnapshot CRDs hold and do not fail apply", func(t *testing.T) {
 		cl := fake.NewClientBuilder().WithScheme(volumeSnapshotScheme(t)).WithObjects(in, class).Build()
 		wrapped := volumeSnapshotClassGetClient{
 			Client: cl,
@@ -285,17 +285,48 @@ func TestApplyVolumeSnapshotBackupClassLookupErrors(t *testing.T) {
 		}
 		c := controller.NewContext(context.Background(), wrapped, in, "provider-cloudnative-pg")
 		pg := &cnpgv1.Cluster{ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS}}
+		pg.Spec.Instances = 2
 
-		err := ApplyVolumeSnapshotBackup(c, pg)
-		bce := controller.AsBackupConfigError(err)
-		require.NotNil(t, bce)
-		require.Equal(t, ReasonVolumeSnapshotCRDMissing, bce.Reason)
+		require.NoError(t, ApplyVolumeSnapshotBackup(c, pg))
+		require.Nil(t, pg.Spec.Backup, "no live stanza to hold")
+		require.Equal(t, 2, pg.Spec.Instances)
 		resolved, resolveErr := c.BackupVolumeSnapshot()
 		require.NoError(t, resolveErr)
-		require.True(t, resolved.Apply(), "missing CRDs must not look like a rejected className")
+		require.False(t, resolved.Apply())
+		require.Equal(t, ReasonVolumeSnapshotCRDMissing, resolved.Reason)
+		require.NotEqual(t, corev1alpha1.ReasonVolumeSnapshotRejected, resolved.Reason)
 	})
 
-	t.Run("empty className with missing VolumeSnapshot CRDs is a BackupConfigError", func(t *testing.T) {
+	t.Run("missing VolumeSnapshot CRDs hold live className", func(t *testing.T) {
+		live := &cnpgv1.Cluster{
+			ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS},
+			Spec: cnpgv1.ClusterSpec{
+				Backup: &cnpgv1.BackupConfiguration{
+					VolumeSnapshot: &cnpgv1.VolumeSnapshotConfiguration{ClassName: "previous"},
+				},
+			},
+		}
+		cl := fake.NewClientBuilder().WithScheme(volumeSnapshotScheme(t)).WithObjects(in, class, live).Build()
+		wrapped := volumeSnapshotClassGetClient{
+			Client: cl,
+			err:    &meta.NoKindMatchError{GroupKind: schema.GroupKind{Group: volumeSnapshotAPIGroup, Kind: "VolumeSnapshotClass"}},
+		}
+		c := controller.NewContext(context.Background(), wrapped, in, "provider-cloudnative-pg")
+		pg := &cnpgv1.Cluster{ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS}}
+		pg.Spec.Instances = 2
+
+		require.NoError(t, ApplyVolumeSnapshotBackup(c, pg))
+		require.NotNil(t, pg.Spec.Backup)
+		require.Equal(t, "previous", pg.Spec.Backup.VolumeSnapshot.ClassName)
+		require.Nil(t, pg.Spec.Backup.VolumeSnapshot.Online)
+		require.Equal(t, 2, pg.Spec.Instances)
+		resolved, resolveErr := c.BackupVolumeSnapshot()
+		require.NoError(t, resolveErr)
+		require.False(t, resolved.Apply())
+		require.Equal(t, ReasonVolumeSnapshotCRDMissing, resolved.Reason)
+	})
+
+	t.Run("empty className with missing VolumeSnapshot CRDs holds and does not fail apply", func(t *testing.T) {
 		empty := in.DeepCopy()
 		empty.Spec.Backup.VolumeSnapshot = &corev1alpha1.InstanceBackupVolumeSnapshot{}
 		cl := fake.NewClientBuilder().WithScheme(volumeSnapshotScheme(t)).WithObjects(empty, class).Build()
@@ -305,14 +336,16 @@ func TestApplyVolumeSnapshotBackupClassLookupErrors(t *testing.T) {
 		}
 		c := controller.NewContext(context.Background(), wrapped, empty, "provider-cloudnative-pg")
 		pg := &cnpgv1.Cluster{ObjectMeta: metav1.ObjectMeta{Name: testInstance, Namespace: testNS}}
+		pg.Spec.Instances = 2
 
-		err := ApplyVolumeSnapshotBackup(c, pg)
-		bce := controller.AsBackupConfigError(err)
-		require.NotNil(t, bce)
-		require.Equal(t, ReasonVolumeSnapshotCRDMissing, bce.Reason)
+		require.NoError(t, ApplyVolumeSnapshotBackup(c, pg))
+		require.Nil(t, pg.Spec.Backup, "no live stanza to hold")
+		require.Equal(t, 2, pg.Spec.Instances)
 		resolved, resolveErr := c.BackupVolumeSnapshot()
 		require.NoError(t, resolveErr)
-		require.True(t, resolved.Apply(), "missing CRDs must not look like a rejected className")
+		require.False(t, resolved.Apply())
+		require.Equal(t, ReasonVolumeSnapshotCRDMissing, resolved.Reason)
+		require.NotEqual(t, corev1alpha1.ReasonVolumeSnapshotRejected, resolved.Reason)
 	})
 }
 
