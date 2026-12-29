@@ -30,6 +30,21 @@ spec:
                 exit 1
               fi
 
+    - name: backup-class-compatible
+      try:
+        - script:
+            timeout: 60s
+            content: |
+              set -eu
+              # Integration tests install OpenEverest CRDs only. Core is what
+              # publishes BackupClass.status.providers; without that verdict the
+              # provider holds Instances with backups enabled (BackupClassPending)
+              # and never applies the Cluster.
+              kubectl wait --for=condition=Accepted backupclass/cnpg-barman-plugin --timeout=60s
+              gen="$(kubectl get backupclass/cnpg-barman-plugin -o jsonpath='{.metadata.generation}')"
+              kubectl patch backupclass/cnpg-barman-plugin --subresource=status --type=merge -p \
+                "{\"status\":{\"providers\":[{\"name\":\"provider-cloudnative-pg\",\"compatibility\":\"Compatible\",\"classGeneration\":${gen}}]}}"
+
     - name: create-instance
       try:
         - apply:
