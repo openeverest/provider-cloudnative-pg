@@ -293,6 +293,21 @@ spec:
         key: ca.crt
 ```
 
+Set `region` to the bucket's region. For backups and restores, the provider
+stores the region in a separate Secret for each ObjectStore. You don't need
+to add a region key to your credentials Secret.
+
+The `s3` storage class requires `endpointURL`. With an explicit endpoint,
+Barman's S3 client (botocore) uses path-style addressing by default. The
+provider leaves `s3AddressingStyle` unset even when `forcePathStyle` is true.
+Setting that field requires the ObjectStore CRD from plugin-barman-cloud
+v0.16.0 or later. Leaving it unset keeps the ObjectStore compatible with
+externally managed v0.15 CRDs.
+
+`BackupImport` uses a separate S3 client to discover existing backups.
+Set `forcePathStyle: true` if your endpoint requires path-style requests
+for imports.
+
 Barman cannot skip certificate verification, so a storage with
 `tls.insecureSkipVerify: true` is incompatible with the class; trust a private
 CA through `tls.ca` instead. GCS is not supported through the S3 class.

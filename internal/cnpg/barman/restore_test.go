@@ -14,6 +14,7 @@ import (
 	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -234,6 +235,27 @@ func TestBuildRecoveryConfig(t *testing.T) {
 			}
 			if got := store.Spec.Configuration.DestinationPath; got != tt.wantPath {
 				t.Fatalf("destinationPath = %q, want %q", got, tt.wantPath)
+			}
+			if got := store.Spec.Configuration.S3AddressingStyle; got != "" {
+				t.Fatalf("s3AddressingStyle = %q, want it empty", got)
+			}
+			wantRegionSecret := RegionSecretName(restoreSource)
+			ref := store.Spec.Configuration.AWS.RegionReference
+			if ref == nil || ref.Name != wantRegionSecret || ref.Key != RegionSecretKey {
+				t.Fatalf("RegionReference = %+v, want %s/%s", ref, wantRegionSecret, RegionSecretKey)
+			}
+			regionSecret := &corev1.Secret{}
+			if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: wantRegionSecret}, regionSecret); err != nil {
+				t.Fatalf("get restore source region Secret: %v", err)
+			}
+			if got := string(regionSecret.Data[RegionSecretKey]); got != "us-east-1" {
+				t.Fatalf("restore source region Secret Data[%q] = %q, want %q", RegionSecretKey, got, "us-east-1")
+			}
+			if _, hasStorageLabel := regionSecret.Labels[StorageLabel]; hasStorageLabel {
+				t.Fatalf("restore source region Secret must not carry %s label", StorageLabel)
+			}
+			if !metav1.IsControlledBy(regionSecret, instance) {
+				t.Fatal("restore source region Secret must be owned by the Instance")
 			}
 			if got := external.PluginConfiguration.Parameters["serverName"]; got != tt.wantServer {
 				t.Fatalf("serverName = %q, want %q", got, tt.wantServer)

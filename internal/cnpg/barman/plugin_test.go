@@ -2,6 +2,7 @@ package barman
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/AlekSi/pointer"
@@ -10,6 +11,7 @@ import (
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -97,4 +99,66 @@ func TestSyncBackupInfrastructureMissingCRD(t *testing.T) {
 	if bce == nil || bce.Reason != ReasonBarmanPluginMissing {
 		t.Fatalf("error = %v, want BackupConfigError reason %q", err, ReasonBarmanPluginMissing)
 	}
+}
+
+// failingApplyClient fails writes to the named object.
+type failingApplyClient struct {
+	client.Client
+	name string
+	err  error
+}
+
+func (c failingApplyClient) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...client.ApplyOption) error {
+	if o, ok := obj.(interface{ GetName() string }); ok && o.GetName() == c.name {
+		return c.err
+	}
+	return c.Client.Apply(ctx, obj, opts...)
+}
+
+func TestSyncBackupInfrastructureRegionSecretFailure(t *testing.T) {
+	t.Run("failed region Secret write does not leave a dangling ObjectStore", func(t *testing.T) {
+		instance := backupInstance("pg", "uid-1", "s3")
+		_, base := storageTestContext(t, instance, testBackupStorage("s3", minioParameters, nil))
+		name := ObjectStoreName("pg", "s3")
+		secretErr := errors.New("etcdserver: request timed out")
+
+		ctx, _ := storageTestContextWithClient(
+			failingApplyClient{Client: base, name: RegionSecretName(name), err: secretErr}, instance)
+		if _, err := SyncBackupInfrastructure(ctx); !errors.Is(err, secretErr) {
+			t.Fatalf("error = %v, want %v", err, secretErr)
+		}
+		if err := base.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: name}, &barmancloudv1.ObjectStore{}); !apierrors.IsNotFound(err) {
+			t.Fatalf("ObjectStore get err = %v, want NotFound before Secret exists", err)
+		}
+	})
+
+	t.Run("upgrade does not add a reference if Secret creation fails", func(t *testing.T) {
+		instance := backupInstance("pg", "uid-1", "s3")
+		bs := testBackupStorage("s3", minioParameters, nil)
+		ctx, base := storageTestContext(t, instance, bs)
+		name := ObjectStoreName("pg", "s3")
+		store, _, err := BuildObjectStore(ctx, name, bs, "s3")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Simulate the ObjectStore from before the provider supported region.
+		store.Spec.Configuration.AWS.RegionReference = nil
+		store.Labels[StorageLabel] = "s3"
+		if err := ctx.Apply(store); err != nil {
+			t.Fatal(err)
+		}
+		secretErr := errors.New("etcdserver: request timed out")
+		ctx, _ = storageTestContextWithClient(
+			failingApplyClient{Client: base, name: RegionSecretName(name), err: secretErr}, instance)
+		if _, err := SyncBackupInfrastructure(ctx); !errors.Is(err, secretErr) {
+			t.Fatalf("error = %v, want %v", err, secretErr)
+		}
+		after := &barmancloudv1.ObjectStore{}
+		if err := ctx.Get(after, name); err != nil {
+			t.Fatal(err)
+		}
+		if after.Spec.Configuration.AWS.RegionReference != nil {
+			t.Fatal("existing ObjectStore references a missing Secret")
+		}
+	})
 }

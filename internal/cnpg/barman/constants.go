@@ -22,6 +22,10 @@ const (
 	// Instance renders.
 	StorageLabel = "backup.openeverest.io/storage"
 
+	// RegionSecretKey is the key in the provider-owned region Secret that
+	// holds the S3 bucket region for ObjectStore.spec.configuration.s3Credentials.region.
+	RegionSecretKey = "AWS_REGION"
+
 	// RestoreSourceRole is the ObjectStoreName role of the ObjectStore an
 	// Instance bootstraps from.
 	RestoreSourceRole = "restore-source"
