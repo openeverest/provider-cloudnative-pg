@@ -239,8 +239,10 @@ func TestObserveCluster(t *testing.T) {
 func TestObserveClusterDivergence(t *testing.T) {
 	t.Parallel()
 
-	const rebuild = "Timeline divergence affects pg-2. Rebuild the affected replicas from the current primary."
-	const blocked = "No instance can be promoted. Timeline divergence affects pg-2, pg-3. Manual intervention is required."
+	const rebuild = "Timeline divergence affects pg-2. An affected replica may hold writes that the primary does not have." +
+		" Save any you need first, because a rebuild deletes the replica's data." +
+		" To rebuild it, run: kubectl cnpg destroy <cluster> <instance>"
+	const blocked = "Timeline divergence affects pg-2, pg-3. No replica can take over if the primary does not come back."
 
 	diverged := func(pg *cnpgv1.Cluster) {
 		pg.Status.ReadyInstances = 1

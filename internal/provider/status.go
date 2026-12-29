@@ -343,11 +343,13 @@ func divergenceProblem(pg *cnpgv1.Cluster) (reason, message string) {
 	)
 
 	if noPromotableInstance {
-		return reasonNoPromotableInstance, "No instance can be promoted. Timeline divergence affects " + replicas +
-			". Manual intervention is required."
+		return reasonNoPromotableInstance, "Timeline divergence affects " + replicas +
+			". No replica can take over if the primary does not come back."
 	}
 	return reasonReplicaDiverged, "Timeline divergence affects " + replicas +
-		". Rebuild the affected replicas from the current primary."
+		". An affected replica may hold writes that the primary does not have." +
+		" Save any you need first, because a rebuild deletes the replica's data." +
+		" To rebuild it, run: kubectl cnpg destroy <cluster> <instance>"
 }
 
 func initializingMessage(pg *cnpgv1.Cluster) string {
