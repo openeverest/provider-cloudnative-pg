@@ -13,7 +13,7 @@ metadata:
   name: user-secret
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   userSecretRef:
     name: user-secret-credentials
   components:

@@ -18,7 +18,7 @@ metadata:
   name: orders-db
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   parameters:
     tls:
       mode: requireTLS

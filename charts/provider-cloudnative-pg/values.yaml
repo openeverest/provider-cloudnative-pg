@@ -81,7 +81,7 @@ tolerations: []
 affinity: {}
 provider:
   # -- The name to register for the Provider custom resource
-  name: provider-cloudnative-pg
+  name: cloudnative-pg
   # -- Short provider identifier, used as the prefix of preset names
   # (e.g. 'postgresql-replicaset').
   shortName: postgresql

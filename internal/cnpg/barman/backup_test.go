@@ -180,7 +180,7 @@ func storageTestContext(t *testing.T, instance *corev1alpha1.Instance, objs ...c
 // storageTestContextWithClient starts a new reconcile of instance: the
 // Context caches resolved storages, so a changed spec needs a new one.
 func storageTestContextWithClient(cl client.Client, instance *corev1alpha1.Instance) (*controller.Context, client.Client) {
-	return controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg"), cl
+	return controller.NewContext(context.Background(), cl, instance, "cloudnative-pg"), cl
 }
 
 func backupInstance(name string, uid types.UID, storages ...string) *corev1alpha1.Instance {

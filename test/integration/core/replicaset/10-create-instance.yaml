@@ -4,7 +4,7 @@ metadata:
   name: test-cnpg-cluster
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   components:
     engine:
       type: postgresql

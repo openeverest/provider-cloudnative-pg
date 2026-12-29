@@ -92,7 +92,7 @@ func (c noMatchObjectStoreClient) Get(ctx context.Context, key client.ObjectKey,
 func TestSyncBackupInfrastructureMissingCRD(t *testing.T) {
 	instance := backupInstance("pg", "uid-1", "s3")
 	_, base := storageTestContext(t, instance, testBackupStorage("s3", minioParameters, nil))
-	ctx := controller.NewContext(context.Background(), noMatchObjectStoreClient{Client: base}, instance, "provider-cloudnative-pg")
+	ctx := controller.NewContext(context.Background(), noMatchObjectStoreClient{Client: base}, instance, "cloudnative-pg")
 
 	_, err := SyncBackupInfrastructure(ctx)
 	bce := controller.AsBackupConfigError(err)

@@ -14,5 +14,5 @@ const (
 
 	// AnnotationPostgresMajor records on a retained volume the PostgreSQL major
 	// version of its data.
-	AnnotationPostgresMajor = "cnpg.openeverest.io/postgres-major"
+	AnnotationPostgresMajor = "cloudnative-pg.providers.openeverest.io/postgres-major"
 )

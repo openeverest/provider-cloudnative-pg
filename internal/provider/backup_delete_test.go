@@ -147,7 +147,7 @@ func TestDeletionStorage(t *testing.T) {
 	}
 
 	cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(instance, bs, creds).Build()
-	c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+	c := controller.NewContext(context.Background(), cl, instance, "cloudnative-pg")
 
 	cfg, region, err := deletionStorage(c, backup, cnpgBackup)
 	if err != nil {

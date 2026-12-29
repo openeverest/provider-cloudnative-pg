@@ -4,7 +4,7 @@ metadata:
   name: exposed-invalid-externalname
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   version: "18.7"
   components:
     engine:

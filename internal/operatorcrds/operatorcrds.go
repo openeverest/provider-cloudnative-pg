@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-const fieldOwner = "provider-cloudnative-pg"
+const fieldOwner = "cloudnative-pg"
 
 //go:embed crd.yaml
 var manifest []byte

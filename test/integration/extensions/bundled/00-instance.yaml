@@ -4,7 +4,7 @@ metadata:
   name: ext-bundled
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   version: "17.10"
   components:
     engine:

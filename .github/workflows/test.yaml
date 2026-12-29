@@ -91,7 +91,7 @@ jobs:
         run: |
           kubectl wait --for=condition=Available -n provider-system \
             deploy/provider-cloudnative-pg deploy/cnpg-operator --timeout=5m
-          kubectl get provider provider-cloudnative-pg
+          kubectl get provider cloudnative-pg
 
       - name: Run integration tests
         run: make test-integration

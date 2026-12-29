@@ -45,7 +45,7 @@ spec:
                 name: wal-test
               spec:
                 providerRef:
-                  name: provider-cloudnative-pg
+                  name: cloudnative-pg
                 components:
                   engine:
                     type: postgresql

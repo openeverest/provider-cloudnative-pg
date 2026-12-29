@@ -79,7 +79,7 @@ func TestCleanupBackupWithoutCNPGBackup(t *testing.T) {
 				objects = append(objects, tt.job)
 			}
 			cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(objects...).Build()
-			c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+			c := controller.NewContext(context.Background(), cl, instance, "cloudnative-pg")
 			done, err := (&Provider{}).CleanupBackup(c, backup)
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
@@ -152,7 +152,7 @@ func TestCleanupBackupByCNPGPhase(t *testing.T) {
 			}
 			cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).
 				WithObjects(instance, backup, cnpgBackup, creds, storage).Build()
-			c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+			c := controller.NewContext(context.Background(), cl, instance, "cloudnative-pg")
 			done, err := (&Provider{}).CleanupBackup(c, backup)
 			if err != nil || done {
 				t.Fatalf("done=%t err=%v; cleanup must requeue until the CNPG Backup is gone", done, err)
@@ -341,7 +341,7 @@ func TestSyncBackupStorageChecks(t *testing.T) {
 				})
 			}
 			cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
-			c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+			c := controller.NewContext(context.Background(), cl, instance, "cloudnative-pg")
 
 			got, err := (&Provider{}).SyncBackup(c, backup)
 			if err != nil {
@@ -394,7 +394,7 @@ func TestSyncRestoreInPlaceUnsupported(t *testing.T) {
 		},
 	}
 	cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(instance, cluster).Build()
-	c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+	c := controller.NewContext(context.Background(), cl, instance, "cloudnative-pg")
 
 	got, err := (&Provider{}).SyncRestore(c, restore)
 	if err != nil {
@@ -487,7 +487,7 @@ func TestSyncRestoreSeedingTracksCluster(t *testing.T) {
 				objects = append(objects, tt.cluster)
 			}
 			cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(objects...).Build()
-			c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+			c := controller.NewContext(context.Background(), cl, instance, "cloudnative-pg")
 
 			got, err := (&Provider{}).SyncRestore(c, restore)
 			if err != nil {
@@ -511,7 +511,7 @@ func TestCleanupRestoreNoOp(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "inplace", Namespace: testNamespace},
 	}
 	cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(instance).Build()
-	c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+	c := controller.NewContext(context.Background(), cl, instance, "cloudnative-pg")
 
 	done, err := (&Provider{}).CleanupRestore(c, restore)
 	if err != nil || !done {

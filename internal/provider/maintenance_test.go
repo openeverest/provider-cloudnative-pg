@@ -128,7 +128,7 @@ func maintenanceContext(
 	clientObjects = append(clientObjects, objects...)
 	return controller.NewContext(context.Background(),
 		fake.NewClientBuilder().WithScheme(scheme).WithRuntimeObjects(clientObjects...).Build(),
-		instance, "provider-cloudnative-pg",
+		instance, "cloudnative-pg",
 	)
 }
 

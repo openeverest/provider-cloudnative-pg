@@ -433,7 +433,7 @@ func statusWithObjects(t *testing.T, cluster *cnpgv1.Cluster, parameters string,
 	}
 	objects = append(objects, cluster)
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
-	c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+	c := controller.NewContext(context.Background(), cl, instance, "cloudnative-pg")
 	return (&Provider{}).Status(c)
 }
 

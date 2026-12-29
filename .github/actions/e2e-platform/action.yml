@@ -92,7 +92,7 @@ runs:
         kubectl wait --for=condition=Available -n everest-system deploy --all --timeout=5m
         kubectl wait --for=condition=Available -n provider-system \
           deploy/provider-cloudnative-pg deploy/cnpg-operator --timeout=5m
-        kubectl get provider provider-cloudnative-pg
+        kubectl get provider cloudnative-pg
         kubectl get backupclass cnpg-barman-plugin
         # Deployments report Available before a crash loop starts. Let them
         # settle, require every OpenEverest pod to be Ready, and record the

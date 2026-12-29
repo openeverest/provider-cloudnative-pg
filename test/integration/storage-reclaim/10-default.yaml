@@ -4,7 +4,7 @@ metadata:
   name: reclaim-default
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   components:
     engine:
       type: postgresql

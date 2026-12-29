@@ -17,7 +17,7 @@ kind: Instance
 metadata:
   name: my-timescaledb-community
 spec:
-  provider: provider-cloudnative-pg
+  provider: cloudnative-pg
   version: "18.7"
   components:
     engine:

@@ -18,7 +18,7 @@ package provider
 // records the version it was built for on its Provider's status. Keep
 // resourceNames in sync with common.ProviderName.
 // +kubebuilder:rbac:groups=apiextensions.k8s.io,resources=customresourcedefinitions,resourceNames=providers.core.openeverest.io,verbs=get
-// +kubebuilder:rbac:groups=core.openeverest.io,resources=providers/status,resourceNames=provider-cloudnative-pg,verbs=patch
+// +kubebuilder:rbac:groups=core.openeverest.io,resources=providers/status,resourceNames=cloudnative-pg,verbs=patch
 
 // =============================================================================
 // OPENEVEREST BACKUP RESOURCES

@@ -6,6 +6,6 @@ metadata:
   name: cnpg-metrics-e2e
 status:
   (conditions[?type == 'Accepted'].status | [0]): "True"
-  (providers[?name == 'provider-cloudnative-pg'] | [0]):
+  (providers[?name == 'cloudnative-pg'] | [0]):
     mode: ExtensionManaged
     disruption: None

@@ -20,7 +20,7 @@ const (
 
 	// StorageLabel names the BackupStorage an archive ObjectStore of an
 	// Instance renders.
-	StorageLabel = "backup.openeverest.io/storage"
+	StorageLabel = "cloudnative-pg.providers.openeverest.io/storage"
 
 	// RegionSecretKey is the key in the provider-owned region Secret that
 	// holds the S3 bucket region for ObjectStore.spec.configuration.s3Credentials.region.

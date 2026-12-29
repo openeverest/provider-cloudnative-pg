@@ -26,8 +26,8 @@ import (
 const backupCAPath = "/etc/barman-cloud/backup-ca.crt"
 
 const (
-	backupDeletionLabel       = "backup.openeverest.io/data-deletion"
-	backupDeletionScheduleKey = "backup.openeverest.io/schedule-name"
+	backupDeletionLabel       = "cloudnative-pg.providers.openeverest.io/data-deletion"
+	backupDeletionScheduleKey = "cloudnative-pg.providers.openeverest.io/schedule-name"
 )
 
 func (p *Provider) deleteBackupData(

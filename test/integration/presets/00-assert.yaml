@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/component: preset
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   version: "18.7"
   topology:
     type: replicaSet
