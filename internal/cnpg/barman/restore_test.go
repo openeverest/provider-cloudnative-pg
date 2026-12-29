@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	barmanapi "github.com/cloudnative-pg/barman-cloud/pkg/api"
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	barmancloudv1 "github.com/cloudnative-pg/plugin-barman-cloud/api/v1"
 	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
@@ -237,8 +236,8 @@ func TestBuildRecoveryConfig(t *testing.T) {
 			if got := store.Spec.Configuration.DestinationPath; got != tt.wantPath {
 				t.Fatalf("destinationPath = %q, want %q", got, tt.wantPath)
 			}
-			if got := store.Spec.Configuration.S3AddressingStyle; got != barmanapi.S3AddressingStylePath {
-				t.Fatalf("s3AddressingStyle = %q, want %q", got, barmanapi.S3AddressingStylePath)
+			if got := store.Spec.Configuration.S3AddressingStyle; got != "" {
+				t.Fatalf("s3AddressingStyle = %q, want it empty", got)
 			}
 			wantRegionSecret := RegionSecretName(restoreSource)
 			ref := store.Spec.Configuration.AWS.RegionReference

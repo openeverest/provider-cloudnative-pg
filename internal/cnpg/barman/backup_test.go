@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	barmanapi "github.com/cloudnative-pg/barman-cloud/pkg/api"
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	barmancloudv1 "github.com/cloudnative-pg/plugin-barman-cloud/api/v1"
 	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
@@ -371,45 +370,25 @@ func TestStaleObjectStoresDeleted(t *testing.T) {
 	}
 }
 
-func TestObjectStoreAddressingStyle(t *testing.T) {
-	tests := []struct {
-		name       string
-		parameters string
-		want       barmanapi.S3AddressingStyle
-	}{
-		{
-			name:       "forcePathStyle true",
-			parameters: `{"region":"us-east-1","endpointURL":"https://minio.minio.svc:9000","forcePathStyle":true,"implementation":"minio"}`,
-			want:       barmanapi.S3AddressingStylePath,
-		},
-		{
-			name:       "forcePathStyle false",
-			parameters: `{"region":"us-east-1","endpointURL":"https://s3.us-east-1.amazonaws.com","forcePathStyle":false,"implementation":"aws"}`,
-			want:       "",
-		},
-		{
-			name:       "forcePathStyle unset",
-			parameters: `{"region":"us-east-1","endpointURL":"https://s3.us-east-1.amazonaws.com","implementation":"aws"}`,
-			want:       "",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			instance := backupInstance("pg", "uid-1", "s3")
-			bs := testBackupStorage("s3", tt.parameters, nil)
-			ctx, _ := storageTestContext(t, instance, bs)
+// ObjectStore CRDs before plugin-barman-cloud v0.16.0 reject s3AddressingStyle,
+// so forcePathStyle must not set it.
+func TestObjectStoreForcePathStyle(t *testing.T) {
+	instance := backupInstance("pg", "uid-1", "s3")
+	bs := testBackupStorage("s3", minioParameters, nil)
+	ctx, _ := storageTestContext(t, instance, bs)
 
-			cfg, err := ObjectStoreConfiguration(ctx, bs, "s3://backups/")
-			if err != nil {
-				t.Fatalf("ObjectStoreConfiguration: %v", err)
-			}
-			if cfg.S3AddressingStyle != tt.want {
-				t.Fatalf("S3AddressingStyle = %q, want %q", cfg.S3AddressingStyle, tt.want)
-			}
-			if cfg.AWS == nil || cfg.AWS.RegionReference != nil {
-				t.Fatalf("ObjectStoreConfiguration must leave RegionReference nil, got %+v", cfg.AWS)
-			}
-		})
+	cfg, err := ObjectStoreConfiguration(ctx, bs, "s3://backups/")
+	if err != nil {
+		t.Fatalf("ObjectStoreConfiguration: %v", err)
+	}
+	if cfg.S3AddressingStyle != "" {
+		t.Fatalf("S3AddressingStyle = %q, want it empty", cfg.S3AddressingStyle)
+	}
+	if cfg.EndpointURL == "" {
+		t.Fatal("EndpointURL is empty, so botocore would not choose path style")
+	}
+	if cfg.AWS == nil || cfg.AWS.RegionReference != nil {
+		t.Fatalf("ObjectStoreConfiguration must leave RegionReference nil, got %+v", cfg.AWS)
 	}
 }
 

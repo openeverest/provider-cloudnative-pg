@@ -42,9 +42,8 @@ func TestBuildBackupDeletionJob(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "minio", Namespace: backup.Namespace},
 		Spec: barmancloudv1.ObjectStoreSpec{
 			Configuration: barmanapi.BarmanObjectStoreConfiguration{
-				EndpointURL:       "http://minio:9000",
-				DestinationPath:   "s3://backups/",
-				S3AddressingStyle: barmanapi.S3AddressingStylePath,
+				EndpointURL:     "http://minio:9000",
+				DestinationPath: "s3://backups/",
 				BarmanCredentials: barmanapi.BarmanCredentials{AWS: &barmanapi.S3Credentials{
 					AccessKeyIDReference: &machineryapi.SecretKeySelector{
 						LocalObjectReference: machineryapi.LocalObjectReference{Name: "minio-creds"},
@@ -75,7 +74,6 @@ func TestBuildBackupDeletionJob(t *testing.T) {
 	for _, arg := range []string{
 		"--endpoint-url", "http://minio:9000",
 		"--cloud-provider", "aws-s3",
-		"--addressing-style", "path",
 		"--backup-id", "20260101T120000",
 		"s3://backups/", "pg",
 	} {
@@ -155,9 +153,6 @@ func TestDeletionStorage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deletionStorage: %v", err)
 	}
-	if cfg.S3AddressingStyle != barmanapi.S3AddressingStylePath {
-		t.Fatalf("S3AddressingStyle = %q, want %q", cfg.S3AddressingStyle, barmanapi.S3AddressingStylePath)
-	}
 	if cfg.AWS == nil || cfg.AWS.RegionReference != nil {
 		t.Fatalf("deletionStorage must leave RegionReference nil, got %+v", cfg.AWS)
 	}
@@ -170,16 +165,6 @@ func TestDeletionStorage(t *testing.T) {
 		t.Fatalf("buildBackupDeletionJob: %v", err)
 	}
 	container := job.Spec.Template.Spec.Containers[0]
-	hasPathStyle := false
-	for i := 0; i+1 < len(container.Args); i++ {
-		if container.Args[i] == "--addressing-style" && container.Args[i+1] == "path" {
-			hasPathStyle = true
-			break
-		}
-	}
-	if !hasPathStyle {
-		t.Fatalf("arguments %v do not contain --addressing-style path", container.Args)
-	}
 	seenRegionEnv := make(map[string]bool, 2)
 	for _, env := range container.Env {
 		if env.Name == "AWS_REGION" || env.Name == "AWS_DEFAULT_REGION" {
