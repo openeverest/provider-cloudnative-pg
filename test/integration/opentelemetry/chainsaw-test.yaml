@@ -1,0 +1,153 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+# OpenTelemetry log export: admission rejects a protocol CloudNativePG
+# cannot export and a missing endpoint; the Cluster and Pooler get the
+# OTEL_* wiring with headers from a Secret; PostgreSQL stays Ready and
+# keeps logging to stdout when the collector is unreachable.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: opentelemetry
+spec:
+  timeouts:
+    cleanup: 3m
+  steps:
+    - name: reject-invalid
+      try:
+        - script:
+            content: kubectl apply --dry-run=server -n $NAMESPACE -f 10-invalid-protocol.yaml
+            check:
+              ($error != null): true
+              (contains($stderr, 'spec.parameters.opentelemetry.protocol')): true
+        - script:
+            content: kubectl apply --dry-run=server -n $NAMESPACE -f 11-invalid-missing-endpoint.yaml
+            check:
+              ($error != null): true
+              (contains($stderr, 'spec.parameters.opentelemetry.endpoint')): true
+
+    - name: wait-for-secrets
+      try:
+        - apply:
+            file: 00-instance.yaml
+        - script:
+            timeout: 2m
+            content: |
+              set -eu
+              for _ in $(seq 1 30); do
+                msg="$(kubectl get instance otel-logs -n "$NAMESPACE" -o jsonpath='{.status.conditions[?(@.type=="Ready")].message}' 2>/dev/null || true)"
+                case "$msg" in *'Waiting for the Secret otel-exporter-auth'*) break ;; esac
+                sleep 2
+              done
+              echo "Ready: $msg"
+              case "$msg" in *'Waiting for the Secret otel-exporter-auth'*) ;; *) exit 1 ;; esac
+              ! kubectl get cluster otel-logs -n "$NAMESPACE" >/dev/null 2>&1
+      catch:
+        - script:
+            content: kubectl get instance/otel-logs -n "$NAMESPACE" -o yaml
+
+    - name: create-secrets
+      try:
+        - script:
+            timeout: 1m
+            content: |
+              set -eu
+              tmp="$(mktemp -d)"
+              trap 'rm -rf "$tmp"' EXIT
+              openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=otel-collector-test \
+                -keyout "$tmp/ca.key" -out "$tmp/ca.crt"
+              kubectl create secret generic otel-exporter-auth -n "$NAMESPACE" \
+                --from-literal=OTEL_EXPORTER_OTLP_HEADERS='Authorization=Bearer%20test-token'
+              kubectl create secret generic otel-collector-ca -n "$NAMESPACE" \
+                --from-file=ca.crt="$tmp/ca.crt"
+
+    - name: cluster-and-pooler-wired
+      try:
+        - script:
+            timeout: 8m
+            content: |
+              set -eu
+              kubectl wait --for=create cluster/otel-logs -n "$NAMESPACE" --timeout=90s
+              kubectl wait --for=condition=Ready cluster/otel-logs -n "$NAMESPACE" --timeout=300s
+              kubectl wait --for=create pooler/otel-logs-pooler -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=jsonpath='{.status.phase}'=active pooler/otel-logs-pooler -n "$NAMESPACE" --timeout=180s
+              kubectl wait --for=condition=Available deployment/otel-logs-pooler -n "$NAMESPACE" --timeout=180s
+              kubectl wait --for=condition=Ready instance/otel-logs -n "$NAMESPACE" --timeout=120s
+
+              kubectl get cluster otel-logs -n "$NAMESPACE" -o json | jq -e '
+                def env($n): [.spec.env[] | select(.name==$n)] | if length == 1 then .[0] else empty end;
+                env("OTEL_EXPORTER_OTLP_ENDPOINT").value == "https://otel-collector.invalid:4317"
+                and env("OTEL_EXPORTER_OTLP_PROTOCOL").value == "grpc"
+                and env("OTEL_SERVICE_NAME").value == "$(CLUSTER_NAME)"
+                and env("OTEL_RESOURCE_ATTRIBUTES").value == "k8s.pod.name=$(POD_NAME),k8s.namespace.name=$(NAMESPACE)"
+                and env("OTEL_EXPORTER_OTLP_CERTIFICATE").value == "/projected/otel/ca.crt"
+                and env("OTEL_EXPORTER_OTLP_HEADERS").valueFrom.secretKeyRef.name == "otel-exporter-auth"
+                and env("OTEL_EXPORTER_OTLP_HEADERS").valueFrom.secretKeyRef.key == "OTEL_EXPORTER_OTLP_HEADERS"
+                and (env("OTEL_EXPORTER_OTLP_HEADERS").value // "") == ""
+                and .spec.projectedVolumeTemplate.sources[0].secret.name == "otel-collector-ca"
+                and .spec.projectedVolumeTemplate.sources[0].secret.items[0].key == "ca.crt"
+                and .spec.projectedVolumeTemplate.sources[0].secret.items[0].path == "otel/ca.crt"
+              '
+              # The header value stays in the Secret, not on the Instance or Cluster.
+              ! kubectl get instance otel-logs -n "$NAMESPACE" -o yaml | grep -F 'Bearer'
+              ! kubectl get cluster otel-logs -n "$NAMESPACE" -o yaml | grep -F 'Bearer'
+
+              kubectl get pooler otel-logs-pooler -n "$NAMESPACE" -o json | jq -e '
+                def pgbouncer: .spec.template.spec.containers[] | select(.name=="pgbouncer");
+                def env($n): [pgbouncer | .env[] | select(.name==$n)] | if length == 1 then .[0] else empty end;
+                env("OTEL_EXPORTER_OTLP_ENDPOINT").value == "https://otel-collector.invalid:4317"
+                and env("OTEL_EXPORTER_OTLP_PROTOCOL").value == "grpc"
+                and env("OTEL_SERVICE_NAME").value == "otel-logs-pooler"
+                and env("OTEL_RESOURCE_ATTRIBUTES").value == "k8s.pod.name=$(K8S_POD_NAME),k8s.namespace.name=$(K8S_NAMESPACE_NAME)"
+                and env("OTEL_EXPORTER_OTLP_CERTIFICATE").value == "/projected/otel/ca.crt"
+                and env("OTEL_EXPORTER_OTLP_HEADERS").valueFrom.secretKeyRef.name == "otel-exporter-auth"
+                and env("OTEL_EXPORTER_OTLP_HEADERS").valueFrom.secretKeyRef.key == "OTEL_EXPORTER_OTLP_HEADERS"
+                and (env("OTEL_EXPORTER_OTLP_HEADERS").value // "") == ""
+                and ([.spec.template.spec.volumes[] | select(.name=="otel-ca")] | length) == 1
+                and ([.spec.template.spec.volumes[] | select(.name=="otel-ca")][0].secret.secretName == "otel-collector-ca")
+                and ([.spec.template.spec.volumes[] | select(.name=="otel-ca")][0].secret.items[0].path == "ca.crt")
+                and ([pgbouncer | .volumeMounts[] | select(.name=="otel-ca")][0].mountPath == "/projected/otel")
+              '
+              ! kubectl get pooler otel-logs-pooler -n "$NAMESPACE" -o yaml | grep -F 'Bearer'
+      catch:
+        - script:
+            content: kubectl get instance,cluster,pooler,pod,secret -n "$NAMESPACE" -o wide
+        - script:
+            content: kubectl get cluster/otel-logs pooler/otel-logs-pooler -n "$NAMESPACE" -o yaml
+
+    - name: postgres-and-stdout-without-collector
+      try:
+        - script:
+            timeout: 3m
+            content: |
+              set -eu
+              test "$(kubectl exec -n "$NAMESPACE" otel-logs-1 -c postgres -- printenv OTEL_EXPORTER_OTLP_ENDPOINT)" = "https://otel-collector.invalid:4317"
+              test "$(kubectl exec -n "$NAMESPACE" otel-logs-1 -c postgres -- printenv OTEL_EXPORTER_OTLP_PROTOCOL)" = grpc
+              test "$(kubectl exec -n "$NAMESPACE" otel-logs-1 -c postgres -- printenv OTEL_EXPORTER_OTLP_CERTIFICATE)" = /projected/otel/ca.crt
+              kubectl exec -n "$NAMESPACE" otel-logs-1 -c postgres -- test -f /projected/otel/ca.crt
+              test "$(kubectl exec -n "$NAMESPACE" otel-logs-1 -c postgres -- printenv OTEL_EXPORTER_OTLP_HEADERS)" = 'Authorization=Bearer%20test-token'
+
+              pooler_pod="$(kubectl get pods -n "$NAMESPACE" -l cnpg.io/poolerName=otel-logs-pooler -o jsonpath='{.items[0].metadata.name}')"
+              test -n "$pooler_pod"
+              test "$(kubectl exec -n "$NAMESPACE" "$pooler_pod" -c pgbouncer -- printenv OTEL_EXPORTER_OTLP_ENDPOINT)" = "https://otel-collector.invalid:4317"
+              test "$(kubectl exec -n "$NAMESPACE" "$pooler_pod" -c pgbouncer -- printenv OTEL_EXPORTER_OTLP_PROTOCOL)" = grpc
+              test "$(kubectl exec -n "$NAMESPACE" "$pooler_pod" -c pgbouncer -- printenv OTEL_EXPORTER_OTLP_HEADERS)" = 'Authorization=Bearer%20test-token'
+              kubectl exec -n "$NAMESPACE" "$pooler_pod" -c pgbouncer -- test -f /projected/otel/ca.crt
+
+              password="$(kubectl get secret otel-logs-app -n "$NAMESPACE" -o jsonpath='{.data.password}' | base64 -d)"
+              connected=""
+              for _ in $(seq 1 30); do
+                connected="$(kubectl exec -n "$NAMESPACE" otel-logs-1 -c postgres -- env PGPASSWORD="$password" \
+                  psql "host=otel-logs-rw user=app dbname=app sslmode=require" -tAc 'SELECT 1' 2>/dev/null || true)"
+                [ "$connected" = 1 ] && break
+                sleep 2
+              done
+              echo "postgres query: $connected"
+              test "$connected" = 1
+
+              logs="$(kubectl logs -n "$NAMESPACE" otel-logs-1 -c postgres --tail=50)"
+              echo "$logs" | grep -q '"logger"'
+              kubectl wait --for=condition=Ready cluster/otel-logs -n "$NAMESPACE" --timeout=30s
+      catch:
+        - script:
+            content: kubectl get instance,cluster,pooler,pod -n "$NAMESPACE" -o wide
+        - script:
+            content: kubectl logs -n "$NAMESPACE" otel-logs-1 -c postgres --tail=80

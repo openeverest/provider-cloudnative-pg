@@ -222,6 +222,10 @@ test-integration-imagevolume: ## Run the image-volume extensions integration tes
 test-integration-import: ## Run bootstrap.initdb.import integration tests (chainsaw; needs a Ready provider + CNPG).
 	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/import
 
+.PHONY: test-integration-opentelemetry
+test-integration-opentelemetry: ## Run OpenTelemetry log export integration tests (chainsaw; needs jq and openssl).
+	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/opentelemetry
+
 .PHONY: test-e2e-cluster
 test-e2e-cluster: ## Run e2e-cluster suites (chainsaw) against OpenEverest core and this provider (see `make install-openeverest`).
 	. ./test/vars.sh && chainsaw test --config ./test/e2e-cluster/.chainsaw.yaml ./test/e2e-cluster

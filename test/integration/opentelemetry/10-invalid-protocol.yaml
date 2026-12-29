@@ -1,0 +1,25 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: otel-logs-invalid-protocol
+spec:
+  providerRef:
+    name: provider-cloudnative-pg
+  version: "17.10"
+  parameters:
+    opentelemetry:
+      endpoint: https://otel-collector.invalid:4318
+      protocol: http/json
+  components:
+    engine:
+      type: postgresql
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+      storage:
+        size: 1Gi
