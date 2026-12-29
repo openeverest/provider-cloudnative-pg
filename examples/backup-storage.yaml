@@ -25,10 +25,11 @@ spec:
   parameters:
     region: us-east-1
     endpointURL: https://s3.us-east-1.amazonaws.com
-    # For S3-compatible stores, set the endpoint and the implementation
-    # (minio, ceph or other) and usually forcePathStyle.
+    # For other S3-compatible stores, replace endpointURL and set
+    # implementation to minio, ceph or other.
     # endpointURL: https://s3.example.com
     # implementation: other
+    # Enable for BackupImport if the endpoint requires path-style requests.
     # forcePathStyle: true
   authentication:
     mode: AccessKey
