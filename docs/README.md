@@ -18,6 +18,7 @@ Detailed provider guides. Overview, compatibility, capability tables, installati
   - [Instance status](#instance-status)
   - [Monitoring](#monitoring)
     - [Monitoring user](#monitoring-user)
+  - [OpenTelemetry logs](#opentelemetry-logs)
   - [Query statistics](#query-statistics)
 - [Connection pooling](#connection-pooling)
 - [Configuration](#configuration)
@@ -619,6 +620,46 @@ declare it. `pg_hba_file_rules` stays superuser-only, since CloudNativePG manage
 > `PodMonitor` would scrape every pod a second time. To keep collecting metrics, list a
 > destination in `spec.monitoring.destinations`.
 
+### OpenTelemetry logs
+
+CloudNativePG 1.31 can export operator, instance-manager, PgBouncer, PostgreSQL and
+pgAudit logs over OTLP. Configure the Instance; the provider sets the standard
+`OTEL_*` environment variables on the Cluster and, when the proxy is enabled, on
+the Pooler. Credentials stay in a Secret.
+
+```yaml
+spec:
+  parameters:
+    opentelemetry:
+      endpoint: https://otel-collector.observability.svc:4317
+      protocol: grpc
+      headersSecretRef:
+        name: otel-exporter-auth
+      caSecretRef:
+        name: otel-collector-ca
+```
+
+The headers Secret holds `OTEL_EXPORTER_OTLP_HEADERS` (`key=value` pairs,
+comma-separated, values percent-encoded, for example `Authorization=Bearer%20<token>`).
+The CA Secret holds `ca.crt` unless `caSecretRef.key` names another key.
+`protocol` is `http/protobuf` (the default, usually port 4318) or `grpc`
+(usually 4317). CloudNativePG does not export with any other protocol.
+
+Logs continue to standard output. Export runs in the background: when the
+collector is unavailable or cannot keep up, records that do not fit in the
+queue are dropped and PostgreSQL is not blocked. A failed export writes an
+`OpenTelemetry error` entry only to standard output. OpenEverest monitoring
+destinations that collect container logs still see the same stdout stream.
+
+Changing this configuration rolls the instance pods (and PgBouncer). A change
+to the Secret or CA contents takes effect after the pods restart. Prefer an
+`https` endpoint: with `http`, the records and the authentication headers
+travel in clear text. The records include statement text and, with pgAudit,
+parameters, which can hold passwords or personal data.
+
+See [examples/instance-opentelemetry.yaml](../examples/instance-opentelemetry.yaml)
+and the CloudNativePG [logging documentation](https://cloudnative-pg.io/docs/current/logging/).
+
 ### Query statistics
 
 New instances run [`pg_stat_statements`](https://www.postgresql.org/docs/current/pgstatstatements.html):
@@ -776,6 +817,7 @@ The technology-specific knobs worth knowing about:
 | `resizeInUseVolumes` | `engine` | Allow PVC expansion on running instances |
 | `priorityClassName` | `engine` | Kubernetes PriorityClass of the instance pods |
 | `tls` | instance (`spec.parameters`) | TLS mode, certificates and issuer; see [Require TLS](#require-tls), [Bring your own CA](#bring-your-own-ca) and [Client certificate authentication](#client-certificate-authentication) |
+| `opentelemetry` | instance (`spec.parameters`) | OTLP log export of PostgreSQL, pgAudit and PgBouncer; see [OpenTelemetry logs](#opentelemetry-logs) |
 | `replicationSlots` | `engine` | CloudNativePG `ReplicationSlotsConfiguration` (HA slots, user slot synchronization, logical slot failover); see [Logical replication slot failover](#logical-replication-slot-failover) |
 | `pgHBA` | `engine` | `pg_hba.conf` records, one per line; see [Client access rules](#client-access-rules-pg_hba) |
 | `monitoring` | `engine` | CloudNativePG [monitoring](https://cloudnative-pg.io/docs/current/monitoring/) configuration (custom queries, metrics TLS, …); `enablePodMonitor` is ignored, see [Monitoring](#monitoring) |
@@ -1321,7 +1363,7 @@ Quick start commands: [Development](../README.md#development).
 | `docs/README.md` | This documentation (detailed guides) |
 | `docs/reference.md` | Generated parameter reference — do not edit; document fields with doc comments in `definition/` |
 | `hack/reference-docs/` | Generator of `docs/reference.md` (run by `make generate`) |
-| `test/integration/` | Chainsaw suites: `core/admission`, `core/replicaset`, `extensions/bundled`, `extensions/imagevolume`, `extensions/pg-stat-statements`, `extensions/pgcron-pgrepack`, `extensions/pgpartman`, `import`, `presets`, `tls-only`, `wal-storage` |
+| `test/integration/` | Chainsaw suites: `core/admission`, `core/replicaset`, `extensions/bundled`, `extensions/imagevolume`, `extensions/pg-stat-statements`, `extensions/pgcron-pgrepack`, `extensions/pgpartman`, `import`, `opentelemetry`, `presets`, `tls-only`, `wal-storage` |
 | `test/e2e-cluster/` | Chainsaw e2e suites on the full OpenEverest platform: `backup`, `backup-restore`, `backup-deletion`, `monitoring` |
 | `test/testdata/` | Fixtures shared by the suites (S3Mock object store) |
 | `test/e2e/` | Playwright UI tests against the OpenEverest UI |
@@ -1352,6 +1394,10 @@ Quick start commands: [Development](../README.md#development).
   without expansion, such as k3d's `local-path`, it uses an expandable copy and checks that the
   resize request reaches the WAL PVC; the physical resize is checked only where the default
   StorageClass expands volumes (e.g. a CSI driver with a resizer).
+  `opentelemetry` (`make test-integration-opentelemetry`, needs `jq` and `openssl`) rejects an
+  unsupported OTLP protocol, waits for the headers and CA Secrets, checks the Cluster and Pooler
+  wiring, and checks that PostgreSQL stays Ready with stdout logs while the collector is
+  unreachable.
 - **E2E cluster tests** — chainsaw suites under [test/e2e-cluster/](../test/e2e-cluster/) that run
   user journeys on the full platform: OpenEverest core (server, controller and CRDs) installed by
   `make install-openeverest`, plus this provider. That is the core release `go.mod` requires.

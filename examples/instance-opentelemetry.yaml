@@ -1,0 +1,42 @@
+# Instance that exports PostgreSQL and PgBouncer logs to an OpenTelemetry
+# collector. Create the Secrets first: otel-exporter-auth holds
+# OTEL_EXPORTER_OTLP_HEADERS, otel-collector-ca holds ca.crt.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: my-database
+spec:
+  providerRef:
+    name: provider-cloudnative-pg
+  version: "18.7"
+  parameters:
+    opentelemetry:
+      endpoint: https://otel-collector.observability.svc:4317
+      protocol: grpc
+      headersSecretRef:
+        name: otel-exporter-auth
+      caSecretRef:
+        name: otel-collector-ca
+  components:
+    engine:
+      type: postgresql
+      replicas: 3
+      resources:
+        requests:
+          cpu: "1"
+          memory: 1Gi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      storage:
+        size: 5Gi
+    proxy:
+      type: pgbouncer
+      replicas: 2
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 100m
+          memory: 128Mi
