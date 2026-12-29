@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/yaml"
 
 	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
@@ -199,4 +200,61 @@ func TestUIResourceFieldsAreQuantities(t *testing.T) {
 		assert.Empty(t, cnpg.ValidateEngineMinimums(enginePath, corev1alpha1.ComponentSpec{Resources: set[common.ComponentEngine]}),
 			"the %s engine resources the UI offers", name)
 	}
+}
+
+// OpenTelemetry UI options and regexes must match ValidateOpenTelemetry:
+// CloudNativePG accepts only http/protobuf and grpc, Secret names are
+// DNS-1123 subdomains, and Secret keys follow Kubernetes key rules.
+func TestUIOpenTelemetryFieldsMatchValidate(t *testing.T) {
+	t.Parallel()
+
+	wantProtocol := map[string]bool{"http/protobuf": true, "grpc": true}
+	secretName := regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`)
+	secretKey := regexp.MustCompile(`^[-._a-zA-Z0-9]+$`)
+
+	var sawProtocol, sawEndpoint bool
+	for _, field := range uiFields(t) {
+		path, _ := field["path"].(string)
+		validation, _ := field["validation"].(map[string]any)
+		params, _ := field["fieldParams"].(map[string]any)
+		switch path {
+		case "spec.parameters.opentelemetry.endpoint":
+			sawEndpoint = true
+			regex, _ := validation["regex"].(map[string]any)
+			assert.Equal(t, `^(|\S+)$`, regex["pattern"], path)
+			in := &corev1alpha1.Instance{}
+			in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"opentelemetry":{"endpoint":"https://otel:4318"}}`)}
+			assert.Empty(t, cnpg.ValidateOpenTelemetry(in), path)
+		case "spec.parameters.opentelemetry.protocol":
+			sawProtocol = true
+			options, _ := params["options"].([]any)
+			got := map[string]bool{}
+			for _, opt := range options {
+				m, _ := opt.(map[string]any)
+				got[m["value"].(string)] = true
+			}
+			assert.Equal(t, wantProtocol, got, path)
+			for protocol := range wantProtocol {
+				in := &corev1alpha1.Instance{}
+				in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"opentelemetry":{"endpoint":"https://otel:4318","protocol":"` + protocol + `"}}`)}
+				assert.Empty(t, cnpg.ValidateOpenTelemetry(in), protocol)
+			}
+			in := &corev1alpha1.Instance{}
+			in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"opentelemetry":{"endpoint":"https://otel:4318","protocol":"http/json"}}`)}
+			assert.NotEmpty(t, cnpg.ValidateOpenTelemetry(in))
+		case "spec.parameters.opentelemetry.headersSecretRef.name",
+			"spec.parameters.opentelemetry.caSecretRef.name",
+			"spec.parameters.opentelemetry.clientCertificateSecretName":
+			regex, _ := validation["regex"].(map[string]any)
+			pattern, _ := regex["pattern"].(string)
+			assert.Equal(t, secretName.String(), pattern, path)
+		case "spec.parameters.opentelemetry.headersSecretRef.key",
+			"spec.parameters.opentelemetry.caSecretRef.key":
+			regex, _ := validation["regex"].(map[string]any)
+			pattern, _ := regex["pattern"].(string)
+			assert.Equal(t, secretKey.String(), pattern, path)
+		}
+	}
+	assert.True(t, sawEndpoint)
+	assert.True(t, sawProtocol)
 }

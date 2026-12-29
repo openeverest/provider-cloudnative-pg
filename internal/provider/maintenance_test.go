@@ -87,6 +87,20 @@ func TestGateDisruptiveClusterChanges(t *testing.T) {
 		assert.Equal(t, corev1alpha1.MaintenanceDowntime, c.GetPendingMaintenance()[0].Severity)
 	})
 
+	t.Run("OpenTelemetry env rollout is held at the live spec", func(t *testing.T) {
+		live := maintenanceCluster("18.7", "1")
+		c := maintenanceContext(t, 3, nil, live)
+		desired := maintenanceCluster("18.7", "1")
+		desired.Spec.Env = []corev1.EnvVar{{Name: "OTEL_EXPORTER_OTLP_ENDPOINT", Value: "https://otel:4318"}}
+
+		allowed, err := gateDisruptiveClusterChanges(c, desired)
+
+		require.NoError(t, err)
+		assert.False(t, allowed)
+		assert.Empty(t, desired.Spec.Env)
+		require.Len(t, c.GetPendingMaintenance(), 1)
+	})
+
 	t.Run("approved extension rollout applies", func(t *testing.T) {
 		live := maintenanceCluster("18.7", "1")
 		desired := maintenanceCluster("18.7", "1")

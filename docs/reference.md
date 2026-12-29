@@ -48,6 +48,87 @@ The fields of the Instance itself (`spec.version`, `spec.components.<name>.repli
 
 Set in `spec.parameters` of an Instance.
 
+### `opentelemetry`
+
+`object`
+
+OpenTelemetry exports the CloudNativePG logs of the PostgreSQL
+instances and of PgBouncer to an OpenTelemetry collector over OTLP.
+The same records stay on standard output. Export runs in the
+background: when the collector is unavailable the records that do
+not fit in the queue are dropped and PostgreSQL is not blocked.
+Changing this configuration rolls the instance pods.
+
+#### `opentelemetry.caSecretRef`
+
+`object`
+
+CASecretRef names a Secret whose key holds the PEM CA certificate
+of the collector, mounted for OTEL_EXPORTER_OTLP_CERTIFICATE.
+Empty key selects ca.crt. Use it when the collector is signed by
+a private CA.
+
+#### `opentelemetry.caSecretRef.key`
+
+`string`
+
+Key in the Secret. Empty selects the default documented on the
+field that holds this reference.
+
+#### `opentelemetry.caSecretRef.name`
+
+`string` · required
+
+Name of the Secret.
+
+#### `opentelemetry.clientCertificateSecretName`
+
+`string`
+
+ClientCertificateSecretName names a Secret with the client
+certificate (tls.crt) and key (tls.key) the exporter presents to
+the collector. Empty means no client certificate.
+
+#### `opentelemetry.endpoint`
+
+`string` · required
+
+Endpoint is the collector the logs are sent to, as
+OTEL_EXPORTER_OTLP_ENDPOINT: a URL, or host:port for gRPC. Setting
+it enables the export. Prefer https, so the records and the
+authentication headers are not sent in clear text.
+
+#### `opentelemetry.headersSecretRef`
+
+`object`
+
+HeadersSecretRef names a Secret whose key holds
+OTEL_EXPORTER_OTLP_HEADERS (key=value pairs, comma-separated,
+values percent-encoded). Empty key selects
+OTEL_EXPORTER_OTLP_HEADERS. The header values stay in the Secret.
+
+#### `opentelemetry.headersSecretRef.key`
+
+`string`
+
+Key in the Secret. Empty selects the default documented on the
+field that holds this reference.
+
+#### `opentelemetry.headersSecretRef.name`
+
+`string` · required
+
+Name of the Secret.
+
+#### `opentelemetry.protocol`
+
+`string`
+
+Protocol is the OTLP transport: http/protobuf or grpc. Empty
+selects http/protobuf, CloudNativePG's default. http/json is not
+supported: CloudNativePG then keeps logging to standard output
+and does not export.
+
 ### `tls`
 
 `object`

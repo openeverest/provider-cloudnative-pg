@@ -9,6 +9,79 @@ type Parameters struct {
 	// TLS configures encryption in transit between clients and the instance.
 	// +optional
 	TLS *TLSParameters `json:"tls,omitempty"`
+
+	// OpenTelemetry exports the CloudNativePG logs of the PostgreSQL
+	// instances and of PgBouncer to an OpenTelemetry collector over OTLP.
+	// The same records stay on standard output. Export runs in the
+	// background: when the collector is unavailable the records that do
+	// not fit in the queue are dropped and PostgreSQL is not blocked.
+	// Changing this configuration rolls the instance pods.
+	// +optional
+	OpenTelemetry *OpenTelemetryParameters `json:"opentelemetry,omitempty"`
+}
+
+// OpenTelemetryProtocol is the OTLP transport CloudNativePG 1.31 accepts
+// for log export. Empty selects the operator default, http/protobuf.
+// +enum
+type OpenTelemetryProtocol string
+
+const (
+	// OpenTelemetryProtocolHTTP is OTLP/HTTP with protobuf, usually on
+	// port 4318. CloudNativePG's default.
+	OpenTelemetryProtocolHTTP OpenTelemetryProtocol = "http/protobuf"
+	// OpenTelemetryProtocolGRPC is OTLP/gRPC, usually on port 4317.
+	OpenTelemetryProtocolGRPC OpenTelemetryProtocol = "grpc"
+)
+
+// OpenTelemetrySecretKeyRef names a key of a Secret in the Instance
+// namespace.
+type OpenTelemetrySecretKeyRef struct {
+	// Name of the Secret.
+	Name string `json:"name"`
+
+	// Key in the Secret. Empty selects the default documented on the
+	// field that holds this reference.
+	// +optional
+	Key string `json:"key,omitempty"`
+}
+
+// OpenTelemetryParameters configures OTLP log export for the PostgreSQL
+// instances and, when the proxy component is present, for PgBouncer.
+// Authentication headers stay in a Secret: they are never written on the
+// Instance.
+type OpenTelemetryParameters struct {
+	// Endpoint is the collector the logs are sent to, as
+	// OTEL_EXPORTER_OTLP_ENDPOINT: a URL, or host:port for gRPC. Setting
+	// it enables the export. Prefer https, so the records and the
+	// authentication headers are not sent in clear text.
+	Endpoint string `json:"endpoint"`
+
+	// Protocol is the OTLP transport: http/protobuf or grpc. Empty
+	// selects http/protobuf, CloudNativePG's default. http/json is not
+	// supported: CloudNativePG then keeps logging to standard output
+	// and does not export.
+	// +optional
+	Protocol OpenTelemetryProtocol `json:"protocol,omitempty"`
+
+	// HeadersSecretRef names a Secret whose key holds
+	// OTEL_EXPORTER_OTLP_HEADERS (key=value pairs, comma-separated,
+	// values percent-encoded). Empty key selects
+	// OTEL_EXPORTER_OTLP_HEADERS. The header values stay in the Secret.
+	// +optional
+	HeadersSecretRef *OpenTelemetrySecretKeyRef `json:"headersSecretRef,omitempty"`
+
+	// CASecretRef names a Secret whose key holds the PEM CA certificate
+	// of the collector, mounted for OTEL_EXPORTER_OTLP_CERTIFICATE.
+	// Empty key selects ca.crt. Use it when the collector is signed by
+	// a private CA.
+	// +optional
+	CASecretRef *OpenTelemetrySecretKeyRef `json:"caSecretRef,omitempty"`
+
+	// ClientCertificateSecretName names a Secret with the client
+	// certificate (tls.crt) and key (tls.key) the exporter presents to
+	// the collector. Empty means no client certificate.
+	// +optional
+	ClientCertificateSecretName string `json:"clientCertificateSecretName,omitempty"`
 }
 
 // TLSMode controls which client connections must use TLS. CloudNativePG

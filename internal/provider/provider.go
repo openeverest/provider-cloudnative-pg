@@ -126,6 +126,13 @@ func (p *Provider) Sync(c *controller.Context) error {
 	if err != nil {
 		return err
 	}
+	otel, err := cnpg.OpenTelemetry(c.Instance())
+	if err != nil {
+		return err
+	}
+	if err := ensureOpenTelemetrySecrets(c, otel); err != nil {
+		return err
+	}
 
 	pg := &cnpgv1.Cluster{
 		ObjectMeta: c.ObjectMeta(c.Name()),
@@ -139,6 +146,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return err
 	}
 	cnpg.ApplyTLS(pg, tls, c.Name())
+	cnpg.ApplyOpenTelemetry(pg, otel)
 	cnpg.ApplyReplicationSlots(pg, &custom, engine.Version, c.Instance().Spec.Version)
 
 	if custom.Managed != nil {
@@ -240,7 +248,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return err
 	}
 
-	if err := syncPooler(c, cnpg.RequireTLS(tls)); err != nil {
+	if err := syncPooler(c, cnpg.RequireTLS(tls), otel); err != nil {
 		return err
 	}
 

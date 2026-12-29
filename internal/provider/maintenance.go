@@ -17,13 +17,16 @@ import (
 )
 
 type disruptiveClusterSpec struct {
-	ImageName           string                          `json:"image"`
-	Resources           corev1.ResourceRequirements     `json:"resources"`
-	PriorityClassName   string                          `json:"priorityClassName"`
-	Affinity            cnpgv1.AffinityConfiguration    `json:"affinity"`
-	Parameters          map[string]string               `json:"parameters,omitempty"`
-	AdditionalLibraries []string                        `json:"additionalLibraries,omitempty"`
-	Extensions          []cnpgv1.ExtensionConfiguration `json:"extensions,omitempty"`
+	ImageName               string                          `json:"image"`
+	Resources               corev1.ResourceRequirements     `json:"resources"`
+	PriorityClassName       string                          `json:"priorityClassName"`
+	Affinity                cnpgv1.AffinityConfiguration    `json:"affinity"`
+	Parameters              map[string]string               `json:"parameters,omitempty"`
+	AdditionalLibraries     []string                        `json:"additionalLibraries,omitempty"`
+	Extensions              []cnpgv1.ExtensionConfiguration `json:"extensions,omitempty"`
+	Env                     []corev1.EnvVar                 `json:"env,omitempty"`
+	EnvFrom                 []corev1.EnvFromSource          `json:"envFrom,omitempty"`
+	ProjectedVolumeTemplate *corev1.ProjectedVolumeSource   `json:"projectedVolumeTemplate,omitempty"`
 }
 
 // gateDisruptiveClusterChanges keeps the currently converged pod-driving spec
@@ -44,7 +47,7 @@ func gateDisruptiveClusterChanges(c *controller.Context, desired *cnpgv1.Cluster
 	}
 
 	severity := controller.MaintenanceRollingRestart
-	description := "Apply a PostgreSQL pod rollout for changed image, resources, scheduling, configuration, or extensions"
+	description := "Apply a PostgreSQL pod rollout for changed image, resources, scheduling, configuration, extensions, or OpenTelemetry export"
 	if engine := c.Instance().Spec.Components[common.ComponentEngine]; engine.Replicas != nil &&
 		*engine.Replicas <= 1 {
 		severity = controller.MaintenanceDowntime
@@ -65,13 +68,16 @@ func gateDisruptiveClusterChanges(c *controller.Context, desired *cnpgv1.Cluster
 
 func disruptiveSpec(cluster *cnpgv1.Cluster) disruptiveClusterSpec {
 	return disruptiveClusterSpec{
-		ImageName:           cluster.Spec.ImageName,
-		Resources:           *cluster.Spec.Resources.DeepCopy(),
-		PriorityClassName:   cluster.Spec.PriorityClassName,
-		Affinity:            cluster.Spec.Affinity,
-		Parameters:          cluster.Spec.PostgresConfiguration.Parameters,
-		AdditionalLibraries: cluster.Spec.PostgresConfiguration.AdditionalLibraries,
-		Extensions:          cluster.Spec.PostgresConfiguration.Extensions,
+		ImageName:               cluster.Spec.ImageName,
+		Resources:               *cluster.Spec.Resources.DeepCopy(),
+		PriorityClassName:       cluster.Spec.PriorityClassName,
+		Affinity:                cluster.Spec.Affinity,
+		Parameters:              cluster.Spec.PostgresConfiguration.Parameters,
+		AdditionalLibraries:     cluster.Spec.PostgresConfiguration.AdditionalLibraries,
+		Extensions:              cluster.Spec.PostgresConfiguration.Extensions,
+		Env:                     cluster.Spec.Env,
+		EnvFrom:                 cluster.Spec.EnvFrom,
+		ProjectedVolumeTemplate: cluster.Spec.ProjectedVolumeTemplate,
 	}
 }
 
@@ -96,6 +102,13 @@ func copyLiveDisruptiveSpec(live, desired *cnpgv1.Cluster) {
 	desired.Spec.PostgresConfiguration.Parameters = preserved.Parameters
 	desired.Spec.PostgresConfiguration.AdditionalLibraries = slices.Clone(preserved.AdditionalLibraries)
 	desired.Spec.PostgresConfiguration.Extensions = slices.Clone(preserved.Extensions)
+	desired.Spec.Env = slices.Clone(preserved.Env)
+	desired.Spec.EnvFrom = slices.Clone(preserved.EnvFrom)
+	if preserved.ProjectedVolumeTemplate != nil {
+		desired.Spec.ProjectedVolumeTemplate = preserved.ProjectedVolumeTemplate.DeepCopy()
+	} else {
+		desired.Spec.ProjectedVolumeTemplate = nil
+	}
 }
 
 func maintenanceToken(prefix string, current, target disruptiveClusterSpec) string {
