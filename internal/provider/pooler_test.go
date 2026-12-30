@@ -20,7 +20,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/openeverest/provider-cloudnative-pg/definition"
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
+	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg"
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"
 )
 
@@ -125,9 +127,9 @@ func TestValidateProxy(t *testing.T) {
 		{name: "pgbouncer type", proxy: corev1alpha1.ComponentSpec{Type: common.ComponentTypePgbouncer}},
 		{name: "unknown type", proxy: corev1alpha1.ComponentSpec{Type: "pgpool"}, wantErr: "pgpool"},
 		{
-			name:    "readOnly with two engine replicas",
-			engine:  corev1alpha1.ComponentSpec{Replicas: ptr.To(int32(2))},
-			proxy:   proxyComponent(`{"readOnly":true}`, ptr.To(int32(1)), nil),
+			name:   "readOnly with two engine replicas",
+			engine: corev1alpha1.ComponentSpec{Replicas: ptr.To(int32(2))},
+			proxy:  proxyComponent(`{"readOnly":true}`, ptr.To(int32(1)), nil),
 		},
 		{
 			name:    "readOnly with one engine replica",
@@ -205,7 +207,7 @@ func TestValidateProxyRejectsAReadOnlyNameTheServiceCannotUse(t *testing.T) {
 func TestSyncPooler(t *testing.T) {
 	t.Run("creates the pooler", func(t *testing.T) {
 		c, cl := proxyContextWithClient(t, proxyComponent(`{"poolMode":"session"}`, ptr.To(int32(1)), nil))
-		if err := syncPooler(c, false); err != nil {
+		if err := syncPooler(c, false, nil); err != nil {
 			t.Fatal(err)
 		}
 		got := &cnpgv1.Pooler{}
@@ -223,7 +225,7 @@ func TestSyncPooler(t *testing.T) {
 
 	t.Run("creates the read-only pooler", func(t *testing.T) {
 		c, cl := proxyContextWithClient(t, proxyComponent(`{"poolMode":"transaction","readOnly":true}`, ptr.To(int32(2)), nil))
-		if err := syncPooler(c, true); err != nil {
+		if err := syncPooler(c, true, nil); err != nil {
 			t.Fatal(err)
 		}
 		rw := &cnpgv1.Pooler{}
@@ -253,7 +255,7 @@ func TestSyncPooler(t *testing.T) {
 		if err := cl.Create(context.Background(), &cnpgv1.Pooler{ObjectMeta: metav1.ObjectMeta{Name: "pg-pooler-ro", Namespace: testNamespace}}); err != nil {
 			t.Fatal(err)
 		}
-		if err := syncPooler(c, false); err != nil {
+		if err := syncPooler(c, false, nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "pg-pooler"}, &cnpgv1.Pooler{}); err != nil {
@@ -272,7 +274,7 @@ func TestSyncPooler(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := syncPooler(c, false); err != nil {
+		if err := syncPooler(c, false, nil); err != nil {
 			t.Fatal(err)
 		}
 		for _, name := range []string{"pg-pooler", "pg-pooler-ro"} {
@@ -285,8 +287,46 @@ func TestSyncPooler(t *testing.T) {
 
 	t.Run("does nothing without the component or a pooler", func(t *testing.T) {
 		c, _ := proxyContextWithClient(t)
-		if err := syncPooler(c, false); err != nil {
+		if err := syncPooler(c, false, nil); err != nil {
 			t.Fatal(err)
+		}
+	})
+
+	t.Run("wires OpenTelemetry onto the pooler", func(t *testing.T) {
+		c, cl := proxyContextWithClient(t, proxyComponent(`{"poolMode":"session"}`, ptr.To(int32(1)), nil))
+		otel := &definition.OpenTelemetryParameters{
+			Endpoint: "https://otel:4317",
+			Protocol: definition.OpenTelemetryProtocolGRPC,
+			HeadersSecretRef: &definition.OpenTelemetrySecretKeyRef{
+				Name: "otel-auth", Key: cnpg.DefaultOpenTelemetryHeadersKey,
+			},
+		}
+		if err := syncPooler(c, false, otel); err != nil {
+			t.Fatal(err)
+		}
+		got := &cnpgv1.Pooler{}
+		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "pg-pooler"}, got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Spec.Template.Spec.Containers) != 1 {
+			t.Fatalf("containers = %+v", got.Spec.Template.Spec.Containers)
+		}
+		env := map[string]corev1.EnvVar{}
+		for _, e := range got.Spec.Template.Spec.Containers[0].Env {
+			env[e.Name] = e
+		}
+		if env["OTEL_EXPORTER_OTLP_ENDPOINT"].Value != "https://otel:4317" {
+			t.Fatalf("endpoint = %q", env["OTEL_EXPORTER_OTLP_ENDPOINT"].Value)
+		}
+		if env["OTEL_EXPORTER_OTLP_PROTOCOL"].Value != "grpc" {
+			t.Fatalf("protocol = %q", env["OTEL_EXPORTER_OTLP_PROTOCOL"].Value)
+		}
+		ref := env["OTEL_EXPORTER_OTLP_HEADERS"].ValueFrom
+		if ref == nil || ref.SecretKeyRef == nil || ref.SecretKeyRef.Name != "otel-auth" {
+			t.Fatalf("headers = %+v", env["OTEL_EXPORTER_OTLP_HEADERS"])
+		}
+		if env["OTEL_EXPORTER_OTLP_HEADERS"].Value != "" {
+			t.Fatal("headers must stay in the Secret")
 		}
 	})
 }

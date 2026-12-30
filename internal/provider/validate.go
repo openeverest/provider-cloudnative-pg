@@ -46,6 +46,7 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 	_, proxy := instance.Spec.Components[common.ComponentProxy]
 	errs = append(errs, cnpg.ValidateTLS(instance, proxy)...)
 	errs = append(errs, cnpg.ValidateTLSTransition(instance, in.Old)...)
+	errs = append(errs, cnpg.ValidateOpenTelemetry(instance)...)
 
 	custom, err := engineCustomSpec(engine)
 	if err != nil {
@@ -77,6 +78,7 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 
 	warnings := append(monitoringWarnings(instance, &custom), serviceWarnings...)
 	warnings = append(warnings, userSecretWarnings(instance, in.Old, &custom)...)
+	warnings = append(warnings, cnpg.OpenTelemetryWarnings(instance, in.Old)...)
 	minimums := append(cnpg.ValidateEngineMinimums(enginePath, engine), cnpg.ValidateCustomSpecMinimums(engineParams, &custom)...)
 	switch {
 	case in.Old == nil && instance.Status.ObservedGeneration > 0:
@@ -121,9 +123,9 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 // for this Instance, and unchanged once the Cluster exists), bootstrap
 // initdb.import (unchanged once the Cluster exists), the certificate Secrets
 // CloudNativePG would otherwise get stuck on, and that the certificates the
-// Cluster uses don't change, and the Secret spec.userSecretRef refers to,
-// before the Cluster is created. At admission its errors are warnings; before
-// Sync they block it.
+// Cluster uses don't change, the Secret spec.userSecretRef refers to,
+// before the Cluster is created, and the Secrets OpenTelemetry log export
+// reads. At admission its errors are warnings; before Sync they block it.
 func (p *Provider) ValidateReferences(c *controller.Context) (field.ErrorList, error) {
 	engine := c.Instance().Spec.Components[common.ComponentEngine]
 	custom, err := engineCustomSpec(engine)
@@ -183,7 +185,17 @@ func (p *Provider) ValidateReferences(c *controller.Context) (field.ErrorList, e
 		}
 		errs = append(errs, tlsErrs...)
 	}
-	return errs, nil
+
+	otel, err := cnpg.OpenTelemetry(c.Instance())
+	if err != nil {
+		// Validate reports it.
+		return errs, nil
+	}
+	otelErrs, err := validateOpenTelemetrySecrets(c, otel)
+	if err != nil {
+		return nil, err
+	}
+	return append(errs, otelErrs...), nil
 }
 
 // engineCustomSpec decodes the engine component's parameters.

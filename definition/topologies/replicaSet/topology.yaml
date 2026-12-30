@@ -1370,6 +1370,98 @@ ui:
       componentsOrder:
         - mode
         - certificates
+    opentelemetry:
+      label: "OpenTelemetry logs"
+      description: "Export PostgreSQL, pgAudit and PgBouncer logs to an OpenTelemetry collector over OTLP. The same records stay on standard output. If the collector is unavailable, records that do not fit in the queue are dropped and PostgreSQL is not blocked."
+      components:
+        endpoint:
+          uiType: text
+          path: spec.parameters.opentelemetry.endpoint
+          fieldParams:
+            label: "Collector endpoint"
+            placeholder: "https://otel-collector.observability.svc:4318"
+            helperText: "OTLP endpoint (OTEL_EXPORTER_OTLP_ENDPOINT). Setting it enables export for PostgreSQL and, when the proxy is enabled, PgBouncer. Prefer https. Changing it restarts the instances."
+          validation:
+            regex:
+              pattern: "^(|\\S+)$"
+              message: "Must not contain whitespace"
+            celExpressions:
+              - celExpr: '!has(spec.parameters) || !has(spec.parameters.opentelemetry) || (has(spec.parameters.opentelemetry.endpoint) && spec.parameters.opentelemetry.endpoint != "") || ((!has(spec.parameters.opentelemetry.protocol) || spec.parameters.opentelemetry.protocol == "") && (!has(spec.parameters.opentelemetry.headersSecretRef) || !has(spec.parameters.opentelemetry.headersSecretRef.name) || spec.parameters.opentelemetry.headersSecretRef.name == "") && (!has(spec.parameters.opentelemetry.caSecretRef) || !has(spec.parameters.opentelemetry.caSecretRef.name) || spec.parameters.opentelemetry.caSecretRef.name == "") && (!has(spec.parameters.opentelemetry.clientCertificateSecretName) || spec.parameters.opentelemetry.clientCertificateSecretName == ""))'
+                message: "Set the collector endpoint to export logs over OTLP"
+        protocol:
+          uiType: select
+          path: spec.parameters.opentelemetry.protocol
+          fieldParams:
+            label: "Protocol"
+            helperText: "http/protobuf (CloudNativePG default, usually port 4318) or grpc (usually port 4317). Leave empty for the default. Other values are refused: CloudNativePG would keep logging to standard output and not export."
+            options:
+              - label: "HTTP/protobuf"
+                value: "http/protobuf"
+              - label: "gRPC"
+                value: "grpc"
+        headersSecretName:
+          uiType: text
+          path: spec.parameters.opentelemetry.headersSecretRef.name
+          fieldParams:
+            label: "Headers secret"
+            helperText: "Secret whose OTEL_EXPORTER_OTLP_HEADERS key holds the collector authentication headers (key=value, comma-separated, values percent-encoded). The headers stay in the Secret and are not written on the Instance."
+          validation:
+            regex:
+              pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+              message: "Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')"
+            celExpressions:
+              - celExpr: '!has(spec.parameters) || !has(spec.parameters.opentelemetry) || !has(spec.parameters.opentelemetry.headersSecretRef) || !has(spec.parameters.opentelemetry.headersSecretRef.name) || spec.parameters.opentelemetry.headersSecretRef.name == "" || (has(spec.parameters.opentelemetry.endpoint) && spec.parameters.opentelemetry.endpoint != "")'
+                message: "Set the collector endpoint to export logs over OTLP"
+        headersSecretKey:
+          uiType: text
+          path: spec.parameters.opentelemetry.headersSecretRef.key
+          fieldParams:
+            label: "Headers secret key"
+            placeholder: "OTEL_EXPORTER_OTLP_HEADERS"
+            helperText: "Key in the headers Secret. Empty uses OTEL_EXPORTER_OTLP_HEADERS."
+          validation:
+            regex:
+              pattern: "^[-._a-zA-Z0-9]+$"
+              message: "Must be a valid Secret key (alphanumeric characters, '-', '_' or '.')"
+        caSecretName:
+          uiType: text
+          path: spec.parameters.opentelemetry.caSecretRef.name
+          fieldParams:
+            label: "Collector CA secret"
+            helperText: "Secret with the PEM CA certificate of the collector, mounted for OTEL_EXPORTER_OTLP_CERTIFICATE. Use it when the collector is signed by a private CA."
+          validation:
+            regex:
+              pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+              message: "Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')"
+        caSecretKey:
+          uiType: text
+          path: spec.parameters.opentelemetry.caSecretRef.key
+          fieldParams:
+            label: "Collector CA secret key"
+            placeholder: "ca.crt"
+            helperText: "Key in the CA Secret. Empty uses ca.crt."
+          validation:
+            regex:
+              pattern: "^[-._a-zA-Z0-9]+$"
+              message: "Must be a valid Secret key (alphanumeric characters, '-', '_' or '.')"
+        clientCertificateSecretName:
+          uiType: text
+          path: spec.parameters.opentelemetry.clientCertificateSecretName
+          fieldParams:
+            label: "Client certificate secret"
+            helperText: "Optional Secret with the client certificate (tls.crt) and key (tls.key) the exporter presents to the collector."
+          validation:
+            regex:
+              pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+              message: "Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')"
+      componentsOrder:
+        - endpoint
+        - protocol
+        - headersSecretName
+        - headersSecretKey
+        - caSecretName
+        - caSecretKey
+        - clientCertificateSecretName
     advanced:
       label: "Advanced configuration"
       description: "Configure advanced settings for your database"
@@ -1471,4 +1563,5 @@ ui:
     - resources
     - pooler
     - tls
+    - opentelemetry
     - advanced

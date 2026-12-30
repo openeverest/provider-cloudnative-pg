@@ -20,6 +20,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/openeverest/provider-cloudnative-pg/definition"
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg"
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"
@@ -134,7 +135,7 @@ func validateProxy(instance *corev1alpha1.Instance) error {
 // both; turning readOnly off deletes only the ro Pooler. The operator does not
 // delete a Pooler with its Cluster. With requireTLS each pooler refuses
 // plaintext clients too, since clients reach PostgreSQL through them.
-func syncPooler(c *controller.Context, requireTLS bool) error {
+func syncPooler(c *controller.Context, requireTLS bool, otel *definition.OpenTelemetryParameters) error {
 	proxy, ok := c.Instance().Spec.Components[common.ComponentProxy]
 	if !ok {
 		if err := deletePooler(c, poolerName(c.Name())); err != nil {
@@ -146,13 +147,17 @@ func syncPooler(c *controller.Context, requireTLS bool) error {
 	if err != nil {
 		return err
 	}
-	if err := c.Apply(buildPooler(c, proxy, params, requireTLS, poolerName(c.Name()), cnpgv1.PoolerTypeRW)); err != nil {
+	rw := buildPooler(c, proxy, params, requireTLS, poolerName(c.Name()), cnpgv1.PoolerTypeRW)
+	cnpg.ApplyOpenTelemetryToPooler(rw, otel)
+	if err := c.Apply(rw); err != nil {
 		return err
 	}
 	if !params.ReadOnly {
 		return deletePooler(c, poolerROName(c.Name()))
 	}
-	return c.Apply(buildPooler(c, proxy, params, requireTLS, poolerROName(c.Name()), cnpgv1.PoolerTypeRO))
+	ro := buildPooler(c, proxy, params, requireTLS, poolerROName(c.Name()), cnpgv1.PoolerTypeRO)
+	cnpg.ApplyOpenTelemetryToPooler(ro, otel)
+	return c.Apply(ro)
 }
 
 func deletePooler(c *controller.Context, name string) error {

@@ -4266,6 +4266,74 @@ spec:
         Parameters defines instance-wide structured parameters that apply to the
         entire cluster (Instance.spec.parameters).
       properties:
+        opentelemetry:
+          description: |-
+            OpenTelemetry exports the CloudNativePG logs of the PostgreSQL
+            instances and of PgBouncer to an OpenTelemetry collector over OTLP.
+            The same records stay on standard output. Export runs in the
+            background: when the collector is unavailable the records that do
+            not fit in the queue are dropped and PostgreSQL is not blocked.
+            Changing this configuration rolls the instance pods.
+          properties:
+            caSecretRef:
+              description: |-
+                CASecretRef names a Secret whose key holds the PEM CA certificate
+                of the collector, mounted for OTEL_EXPORTER_OTLP_CERTIFICATE.
+                Empty key selects ca.crt. Use it when the collector is signed by
+                a private CA.
+              properties:
+                key:
+                  description: |-
+                    Key in the Secret. Empty selects the default documented on the
+                    field that holds this reference.
+                  type: string
+                name:
+                  description: Name of the Secret.
+                  type: string
+              required:
+                - name
+              type: object
+            clientCertificateSecretName:
+              description: |-
+                ClientCertificateSecretName names a Secret with the client
+                certificate (tls.crt) and key (tls.key) the exporter presents to
+                the collector. Empty means no client certificate.
+              type: string
+            endpoint:
+              description: |-
+                Endpoint is the collector the logs are sent to, as
+                OTEL_EXPORTER_OTLP_ENDPOINT: a URL, or host:port for gRPC. Setting
+                it enables the export. Prefer https, so the records and the
+                authentication headers are not sent in clear text.
+              type: string
+            headersSecretRef:
+              description: |-
+                HeadersSecretRef names a Secret whose key holds
+                OTEL_EXPORTER_OTLP_HEADERS (key=value pairs, comma-separated,
+                values percent-encoded). Empty key selects
+                OTEL_EXPORTER_OTLP_HEADERS. The header values stay in the Secret.
+              properties:
+                key:
+                  description: |-
+                    Key in the Secret. Empty selects the default documented on the
+                    field that holds this reference.
+                  type: string
+                name:
+                  description: Name of the Secret.
+                  type: string
+              required:
+                - name
+              type: object
+            protocol:
+              description: |-
+                Protocol is the OTLP transport: http/protobuf or grpc. Empty
+                selects http/protobuf, CloudNativePG's default. http/json is not
+                supported: CloudNativePG then keeps logging to standard output
+                and does not export.
+              type: string
+          required:
+            - endpoint
+          type: object
         tls:
           description: TLS configures encryption in transit between clients and the instance.
           properties:
@@ -5349,6 +5417,98 @@ spec:
             - graphMaterializedViews
           description: Optional PostgreSQL extensions to install and enable on this instance.
           label: Extensions
+        opentelemetry:
+          components:
+            caSecretKey:
+              fieldParams:
+                helperText: Key in the CA Secret. Empty uses ca.crt.
+                label: Collector CA secret key
+                placeholder: ca.crt
+              path: spec.parameters.opentelemetry.caSecretRef.key
+              uiType: text
+              validation:
+                regex:
+                  message: Must be a valid Secret key (alphanumeric characters, '-', '_' or '.')
+                  pattern: ^[-._a-zA-Z0-9]+$
+            caSecretName:
+              fieldParams:
+                helperText: Secret with the PEM CA certificate of the collector, mounted for OTEL_EXPORTER_OTLP_CERTIFICATE. Use it when the collector is signed by a private CA.
+                label: Collector CA secret
+              path: spec.parameters.opentelemetry.caSecretRef.name
+              uiType: text
+              validation:
+                regex:
+                  message: Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')
+                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+            clientCertificateSecretName:
+              fieldParams:
+                helperText: Optional Secret with the client certificate (tls.crt) and key (tls.key) the exporter presents to the collector.
+                label: Client certificate secret
+              path: spec.parameters.opentelemetry.clientCertificateSecretName
+              uiType: text
+              validation:
+                regex:
+                  message: Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')
+                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+            endpoint:
+              fieldParams:
+                helperText: OTLP endpoint (OTEL_EXPORTER_OTLP_ENDPOINT). Setting it enables export for PostgreSQL and, when the proxy is enabled, PgBouncer. Prefer https. Changing it restarts the instances.
+                label: Collector endpoint
+                placeholder: https://otel-collector.observability.svc:4318
+              path: spec.parameters.opentelemetry.endpoint
+              uiType: text
+              validation:
+                celExpressions:
+                  - celExpr: '!has(spec.parameters) || !has(spec.parameters.opentelemetry) || (has(spec.parameters.opentelemetry.endpoint) && spec.parameters.opentelemetry.endpoint != "") || ((!has(spec.parameters.opentelemetry.protocol) || spec.parameters.opentelemetry.protocol == "") && (!has(spec.parameters.opentelemetry.headersSecretRef) || !has(spec.parameters.opentelemetry.headersSecretRef.name) || spec.parameters.opentelemetry.headersSecretRef.name == "") && (!has(spec.parameters.opentelemetry.caSecretRef) || !has(spec.parameters.opentelemetry.caSecretRef.name) || spec.parameters.opentelemetry.caSecretRef.name == "") && (!has(spec.parameters.opentelemetry.clientCertificateSecretName) || spec.parameters.opentelemetry.clientCertificateSecretName == ""))'
+                    message: Set the collector endpoint to export logs over OTLP
+                regex:
+                  message: Must not contain whitespace
+                  pattern: ^(|\S+)$
+            headersSecretKey:
+              fieldParams:
+                helperText: Key in the headers Secret. Empty uses OTEL_EXPORTER_OTLP_HEADERS.
+                label: Headers secret key
+                placeholder: OTEL_EXPORTER_OTLP_HEADERS
+              path: spec.parameters.opentelemetry.headersSecretRef.key
+              uiType: text
+              validation:
+                regex:
+                  message: Must be a valid Secret key (alphanumeric characters, '-', '_' or '.')
+                  pattern: ^[-._a-zA-Z0-9]+$
+            headersSecretName:
+              fieldParams:
+                helperText: Secret whose OTEL_EXPORTER_OTLP_HEADERS key holds the collector authentication headers (key=value, comma-separated, values percent-encoded). The headers stay in the Secret and are not written on the Instance.
+                label: Headers secret
+              path: spec.parameters.opentelemetry.headersSecretRef.name
+              uiType: text
+              validation:
+                celExpressions:
+                  - celExpr: '!has(spec.parameters) || !has(spec.parameters.opentelemetry) || !has(spec.parameters.opentelemetry.headersSecretRef) || !has(spec.parameters.opentelemetry.headersSecretRef.name) || spec.parameters.opentelemetry.headersSecretRef.name == "" || (has(spec.parameters.opentelemetry.endpoint) && spec.parameters.opentelemetry.endpoint != "")'
+                    message: Set the collector endpoint to export logs over OTLP
+                regex:
+                  message: Must be a valid Kubernetes object name (lowercase letters, digits, '-' and '.')
+                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+            protocol:
+              fieldParams:
+                helperText: 'http/protobuf (CloudNativePG default, usually port 4318) or grpc (usually port 4317). Leave empty for the default. Other values are refused: CloudNativePG would keep logging to standard output and not export.'
+                label: Protocol
+                options:
+                  - label: HTTP/protobuf
+                    value: http/protobuf
+                  - label: gRPC
+                    value: grpc
+              path: spec.parameters.opentelemetry.protocol
+              uiType: select
+          componentsOrder:
+            - endpoint
+            - protocol
+            - headersSecretName
+            - headersSecretKey
+            - caSecretName
+            - caSecretKey
+            - clientCertificateSecretName
+          description: Export PostgreSQL, pgAudit and PgBouncer logs to an OpenTelemetry collector over OTLP. The same records stay on standard output. If the collector is unavailable, records that do not fit in the queue are dropped and PostgreSQL is not blocked.
+          label: OpenTelemetry logs
         pooler:
           components:
             pgbouncer:
@@ -5814,6 +5974,7 @@ spec:
         - resources
         - pooler
         - tls
+        - opentelemetry
         - advanced
   versions:
     - components:

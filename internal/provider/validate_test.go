@@ -163,17 +163,17 @@ func TestValidate(t *testing.T) {
 			want: []string{"spec.components[engine].parameters.bootstrap.volumeSnapshot"},
 		},
 		{
-			name: "bootstrap initdb import without the named external cluster",
+			name:   "bootstrap initdb import without the named external cluster",
 			mutate: engineParameters(`{"bootstrap":{"initdb":{"import":{"type":"microservice","databases":["angus"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"other","connectionParameters":{"host":"pg"}}]}`),
 			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import.source.externalCluster"},
 		},
 		{
-			name: "bootstrap initdb import microservice with two databases",
+			name:   "bootstrap initdb import microservice with two databases",
 			mutate: engineParameters(`{"bootstrap":{"initdb":{"import":{"type":"microservice","databases":["a","b"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"source-pg","connectionParameters":{"host":"pg"}}]}`),
 			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import.databases"},
 		},
 		{
-			name: "bootstrap initdb import with a volumeSnapshot",
+			name:   "bootstrap initdb import with a volumeSnapshot",
 			mutate: engineParameters(`{"bootstrap":{"volumeSnapshot":{"name":"snap-1"},"initdb":{"import":{"type":"microservice","databases":["angus"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"source-pg","connectionParameters":{"host":"pg"}}]}`),
 			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import"},
 		},
@@ -295,6 +295,33 @@ func TestValidate(t *testing.T) {
 				in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"tls":{"clientCASecretName":"client-ca","internalCertificateSecretName":"repl"}}`)}
 				in.Spec.Components[common.ComponentProxy] = corev1alpha1.ComponentSpec{Replicas: new(int32(1))}
 			},
+		},
+		{
+			name: "OpenTelemetry export",
+			mutate: func(in *corev1alpha1.Instance) {
+				in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"opentelemetry":{"endpoint":"https://otel:4317","protocol":"grpc","headersSecretRef":{"name":"otel-auth"}}}`)}
+			},
+		},
+		{
+			name: "OpenTelemetry http endpoint warns",
+			mutate: func(in *corev1alpha1.Instance) {
+				in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"opentelemetry":{"endpoint":"http://otel:4318"}}`)}
+			},
+			wantWarnings: []string{"spec.parameters.opentelemetry.endpoint"},
+		},
+		{
+			name: "OpenTelemetry unsupported protocol",
+			mutate: func(in *corev1alpha1.Instance) {
+				in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"opentelemetry":{"endpoint":"https://otel:4318","protocol":"http/json"}}`)}
+			},
+			want: []string{"spec.parameters.opentelemetry.protocol"},
+		},
+		{
+			name: "OpenTelemetry missing endpoint",
+			mutate: func(in *corev1alpha1.Instance) {
+				in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"opentelemetry":{"protocol":"grpc"}}`)}
+			},
+			want: []string{"spec.parameters.opentelemetry.endpoint"},
 		},
 	}
 	for _, tt := range tests {
