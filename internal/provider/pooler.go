@@ -10,7 +10,7 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	pgbouncerconfig "github.com/cloudnative-pg/cloudnative-pg/pkg/management/pgbouncer/config"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -55,7 +55,7 @@ func poolerROName(instance string) string {
 	return instance + poolerRONameSuffix
 }
 
-func proxyParameters(proxy corev1alpha1.ComponentSpec) (components.PgBouncerParameters, error) {
+func proxyParameters(proxy oecorev1.ComponentSpec) (components.PgBouncerParameters, error) {
 	var params components.PgBouncerParameters
 	if proxy.Parameters == nil || len(proxy.Parameters.Raw) == 0 {
 		return params, nil
@@ -68,7 +68,7 @@ func proxyParameters(proxy corev1alpha1.ComponentSpec) (components.PgBouncerPara
 
 // proxyInstances is the number of PgBouncer pods each Pooler of the proxy
 // component runs.
-func proxyInstances(proxy corev1alpha1.ComponentSpec) int32 {
+func proxyInstances(proxy oecorev1.ComponentSpec) int32 {
 	if proxy.Replicas != nil {
 		return *proxy.Replicas
 	}
@@ -77,7 +77,7 @@ func proxyInstances(proxy corev1alpha1.ComponentSpec) int32 {
 
 // proxyPods is the number of PgBouncer pods the proxy component runs: those
 // of the rw Pooler, and as many again for the ro Pooler of readOnly.
-func proxyPods(proxy corev1alpha1.ComponentSpec) int32 {
+func proxyPods(proxy oecorev1.ComponentSpec) int32 {
 	pods := proxyInstances(proxy)
 	if params, err := proxyParameters(proxy); err == nil && params.ReadOnly {
 		pods *= 2
@@ -85,7 +85,7 @@ func proxyPods(proxy corev1alpha1.ComponentSpec) int32 {
 	return pods
 }
 
-func validateProxy(instance *corev1alpha1.Instance) error {
+func validateProxy(instance *oecorev1.Instance) error {
 	proxy, ok := instance.Spec.Components[common.ComponentProxy]
 	if !ok {
 		return nil
@@ -178,7 +178,7 @@ func pgbouncerDeadPeerParameters() map[string]string {
 
 func buildPooler(
 	c *controller.Context,
-	proxy corev1alpha1.ComponentSpec,
+	proxy oecorev1.ComponentSpec,
 	params components.PgBouncerParameters,
 	requireTLS bool,
 	name string,

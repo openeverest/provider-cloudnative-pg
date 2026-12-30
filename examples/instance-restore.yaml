@@ -6,7 +6,7 @@
 #
 # The destination should usually keep using the same storage so WAL continues
 # after restore. dataSource is bootstrap-only; do not change it after create.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-database-restored

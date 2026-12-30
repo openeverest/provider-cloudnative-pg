@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg/barman"
 	batchv1 "k8s.io/api/batch/v1"
@@ -31,7 +31,7 @@ var _ controller.RestoreWatcher = (*Provider)(nil)
 // SyncBackup creates or updates the operator's backup resource, sets a controller
 // reference from the Backup CR to enable owner-based watches, and maps operator
 // status to OpenEverest states.
-func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Backup) (controller.BackupExecutionStatus, error) {
+func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1.Backup) (controller.BackupExecutionStatus, error) {
 	l := log.FromContext(c.Context())
 	l.Info("Syncing backup", "name", backup.Name)
 
@@ -39,7 +39,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 	if err := c.Get(cluster, c.Name()); err != nil {
 		if apierrors.IsNotFound(err) {
 			return controller.BackupExecutionStatus{
-				State:   backupv1alpha1.BackupStatePending,
+				State:   backupv1.BackupStatePending,
 				Message: "Waiting for CloudnativePG cluster to exist",
 			}, nil
 		}
@@ -53,14 +53,14 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 	if !exists {
 		if backup.Status.OperatorBackupRef != nil {
 			return controller.BackupExecutionStatus{
-				State:   backupv1alpha1.BackupStateFailed,
+				State:   backupv1.BackupStateFailed,
 				Message: "CloudNativePG backup is no longer available; it may have expired under Barman retention",
 			}, nil
 		}
 		if err := barman.EnsureObjectStoreAvailable(c); err != nil {
 			if bce := controller.AsBackupConfigError(err); bce != nil {
 				return controller.BackupExecutionStatus{
-					State:   backupv1alpha1.BackupStateFailed,
+					State:   backupv1.BackupStateFailed,
 					Message: bce.Message,
 				}, nil
 			}
@@ -98,30 +98,30 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 	}
 
 	exec := controller.BackupExecutionStatus{
-		OperatorBackupRef: &commonv1alpha1.TypedObjectRef{
+		OperatorBackupRef: &commonv1.TypedObjectRef{
 			Group: cnpgv1.SchemeGroupVersion.Group,
 			Kind:  barman.KindBackup,
 			Name:  cnpgBackup.Name,
 		},
-		State: backupv1alpha1.BackupStatePending,
+		State: backupv1.BackupStatePending,
 	}
 
 	switch cnpgBackup.Status.Phase {
 	case cnpgv1.BackupPhaseCompleted:
-		exec.State = backupv1alpha1.BackupStateSucceeded
+		exec.State = backupv1.BackupStateSucceeded
 		exec.CompletedAt = cnpgBackup.Status.StoppedAt
 		exec.StartedAt = cnpgBackup.Status.StartedAt
 		exec.Message = backupDetailsMessage(cnpgBackup.Status)
 	case cnpgv1.BackupPhaseRunning:
-		exec.State = backupv1alpha1.BackupStateRunning
+		exec.State = backupv1.BackupStateRunning
 		exec.StartedAt = cnpgBackup.Status.StartedAt
 		exec.CompletedAt = cnpgBackup.Status.StoppedAt
 	case cnpgv1.BackupPhaseStarted, cnpgv1.BackupPhasePending:
-		exec.State = backupv1alpha1.BackupStatePending
+		exec.State = backupv1.BackupStatePending
 		exec.StartedAt = cnpgBackup.Status.StartedAt
 		exec.CompletedAt = cnpgBackup.Status.StoppedAt
 	case cnpgv1.BackupPhaseFailed, cnpgv1.BackupPhaseWalArchivingFailing:
-		exec.State = backupv1alpha1.BackupStateFailed
+		exec.State = backupv1.BackupStateFailed
 		exec.CompletedAt = cnpgBackup.Status.StoppedAt
 		exec.StartedAt = cnpgBackup.Status.StartedAt
 		if cnpgBackup.Status.Error != "" {
@@ -130,7 +130,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 			exec.Message = backupDetailsMessage(cnpgBackup.Status)
 		}
 	default:
-		exec.State = backupv1alpha1.BackupStatePending
+		exec.State = backupv1.BackupStatePending
 	}
 
 	return exec, nil
@@ -154,10 +154,10 @@ func backupDetailsMessage(status cnpgv1.BackupStatus) string {
 
 // backupStorageBlocker returns the status to report instead of creating the CNPG
 // Backup, or nil when the backup can start.
-func backupStorageBlocker(instance *corev1alpha1.Instance, cluster *cnpgv1.Cluster, storageName string) *controller.BackupExecutionStatus {
+func backupStorageBlocker(instance *oecorev1.Instance, cluster *cnpgv1.Cluster, storageName string) *controller.BackupExecutionStatus {
 	if !instanceHasBackupStorage(instance, storageName) {
 		return &controller.BackupExecutionStatus{
-			State: backupv1alpha1.BackupStateFailed,
+			State: backupv1.BackupStateFailed,
 			Message: fmt.Sprintf("storage %q is not configured in spec.backup.storages of Instance %q",
 				storageName, instance.Name),
 		}
@@ -165,14 +165,14 @@ func backupStorageBlocker(instance *corev1alpha1.Instance, cluster *cnpgv1.Clust
 	// The plugin writes base backups to the Cluster's WAL archive whatever storage the Backup names.
 	if barman.ArchiveObjectStoreName(cluster) != barman.ObjectStoreName(instance.Name, storageName) {
 		return &controller.BackupExecutionStatus{
-			State:   backupv1alpha1.BackupStatePending,
+			State:   backupv1.BackupStatePending,
 			Message: fmt.Sprintf("waiting for CloudNativePG cluster to archive to storage %q", storageName),
 		}
 	}
 	return nil
 }
 
-func instanceHasBackupStorage(instance *corev1alpha1.Instance, storageName string) bool {
+func instanceHasBackupStorage(instance *oecorev1.Instance, storageName string) bool {
 	backup := instance.Spec.Backup
 	if backup == nil || !backup.Enabled {
 		return false
@@ -188,13 +188,13 @@ func instanceHasBackupStorage(instance *corev1alpha1.Instance, storageName strin
 // SyncRestore tracks CloudNativePG recovery bootstrap for Instance.spec.dataSource
 // seeding. In-place Restore CRs against an existing Instance are unsupported:
 // CNPG recovery only bootstraps a new Cluster (see CNPG recovery docs).
-func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Restore) (controller.RestoreExecutionStatus, error) {
+func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1.Restore) (controller.RestoreExecutionStatus, error) {
 	l := log.FromContext(c.Context())
 	l.Info("Syncing restore", "name", restore.Name)
 
 	if !isSeedingRestore(c, restore) {
 		return controller.RestoreExecutionStatus{
-			State: backupv1alpha1.RestoreStateFailed,
+			State: backupv1.RestoreStateFailed,
 			Message: "Unsupported: CloudNativePG does not support in-place restore; " +
 				"seed a new Instance from a Backup via spec.dataSource instead",
 		}, nil
@@ -205,19 +205,19 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 
 // isSeedingRestore reports whether the Restore is the one the runtime creates
 // to seed the Instance from its spec.dataSource.
-func isSeedingRestore(c *controller.Context, restore *backupv1alpha1.Restore) bool {
+func isSeedingRestore(c *controller.Context, restore *backupv1.Restore) bool {
 	return c.Instance().Spec.DataSource != nil &&
 		restore.Name == c.Name()+controller.DataSourceRestoreNameSuffix
 }
 
 // seedingRestoreStatus maps Cluster readiness onto the datasource Restore CR.
 // Sync() configures bootstrap.recovery; there is no separate CNPG Restore object.
-func seedingRestoreStatus(c *controller.Context, _ *backupv1alpha1.Restore) (controller.RestoreExecutionStatus, error) {
+func seedingRestoreStatus(c *controller.Context, _ *backupv1.Restore) (controller.RestoreExecutionStatus, error) {
 	cluster := &cnpgv1.Cluster{}
 	if err := c.Get(cluster, c.Name()); err != nil {
 		if apierrors.IsNotFound(err) {
 			return controller.RestoreExecutionStatus{
-				State:   backupv1alpha1.RestoreStatePending,
+				State:   backupv1.RestoreStatePending,
 				Message: "Waiting for recovery Cluster to be created",
 			}, nil
 		}
@@ -225,8 +225,8 @@ func seedingRestoreStatus(c *controller.Context, _ *backupv1alpha1.Restore) (con
 	}
 
 	exec := controller.RestoreExecutionStatus{
-		State: backupv1alpha1.RestoreStateRunning,
-		OperatorRestoreRef: &commonv1alpha1.TypedObjectRef{
+		State: backupv1.RestoreStateRunning,
+		OperatorRestoreRef: &commonv1.TypedObjectRef{
 			Group: cnpgv1.SchemeGroupVersion.Group,
 			Kind:  "Cluster",
 			Name:  cluster.Name,
@@ -244,7 +244,7 @@ func seedingRestoreStatus(c *controller.Context, _ *backupv1alpha1.Restore) (con
 		ready.Status == metav1.ConditionTrue &&
 		cluster.Status.CurrentPrimary != "" &&
 		cluster.Status.ReadyInstances == cluster.Status.Instances {
-		exec.State = backupv1alpha1.RestoreStateSucceeded
+		exec.State = backupv1.RestoreStateSucceeded
 		exec.CompletedAt = &ready.LastTransitionTime
 		exec.Message = "CloudNativePG recovery completed"
 		return exec, nil
@@ -255,7 +255,7 @@ func seedingRestoreStatus(c *controller.Context, _ *backupv1alpha1.Restore) (con
 		cnpgv1.PhaseFailurePlugin,
 		cnpgv1.PhaseCannotCreateClusterObjects,
 		cnpgv1.PhaseImageCatalogError:
-		exec.State = backupv1alpha1.RestoreStateFailed
+		exec.State = backupv1.RestoreStateFailed
 		exec.Message = cluster.Status.Phase
 		if cluster.Status.PhaseReason != "" {
 			exec.Message += ": " + cluster.Status.PhaseReason
@@ -267,14 +267,14 @@ func seedingRestoreStatus(c *controller.Context, _ *backupv1alpha1.Restore) (con
 // CleanupBackup removes Barman backup data first for DeletionPolicy: Delete, then
 // deletes the CNPG Backup resource. Retain only removes that resource.
 // Return true only when cleanup is complete, false to requeue.
-func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.Backup) (bool, error) {
+func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1.Backup) (bool, error) {
 	l := log.FromContext(c.Context())
 	l.Info("Cleaning up backup", "name", backup.Name)
 
 	cnpgBackup := &cnpgv1.Backup{}
 	if err := c.Get(cnpgBackup, backup.Name); err != nil {
 		if apierrors.IsNotFound(err) {
-			if backup.Spec.DeletionPolicy == backupv1alpha1.BackupDeletionPolicyRetain {
+			if backup.Spec.DeletionPolicy == backupv1.BackupDeletionPolicyRetain {
 				return true, nil
 			}
 			job := &batchv1.Job{}
@@ -293,7 +293,7 @@ func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.B
 		return false, fmt.Errorf("get CloudNativePG backup: %w", err)
 	}
 
-	if backup.Spec.DeletionPolicy != backupv1alpha1.BackupDeletionPolicyRetain {
+	if backup.Spec.DeletionPolicy != backupv1.BackupDeletionPolicyRetain {
 		done, err := p.deleteBackupData(c, backup, cnpgBackup)
 		if err != nil {
 			return false, err
@@ -314,7 +314,7 @@ func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.B
 // CleanupRestore has nothing to delete: CNPG has no Restore CR, and seeding
 // recovery lives on the Instance-owned Cluster. Return true so the Restore
 // finalizer can be removed.
-func (p *Provider) CleanupRestore(c *controller.Context, restore *backupv1alpha1.Restore) (bool, error) {
+func (p *Provider) CleanupRestore(c *controller.Context, restore *backupv1.Restore) (bool, error) {
 	l := log.FromContext(c.Context())
 	l.Info("Cleaning up restore", "name", restore.Name)
 	return true, nil

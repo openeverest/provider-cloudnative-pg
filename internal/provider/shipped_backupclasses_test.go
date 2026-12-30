@@ -3,7 +3,7 @@ package provider
 import (
 	"testing"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
 	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -43,9 +43,9 @@ func TestShippedBackupClasses(t *testing.T) {
 	if has("gcs") || !has("minio") {
 		t.Errorf("implementation enum = %s, want minio and no gcs (barman cannot use GCS through S3)", enumString(enum))
 	}
-	wantTLS := &backupv1alpha1.BackupStorageTLSSupport{
-		CustomCA:           backupv1alpha1.TLSOptionSupported,
-		InsecureSkipVerify: backupv1alpha1.TLSOptionNone,
+	wantTLS := &backupv1.BackupStorageTLSSupport{
+		CustomCA:           backupv1.TLSOptionSupported,
+		InsecureSkipVerify: backupv1.TLSOptionNone,
 	}
 	if *entry.TLS != *wantTLS {
 		t.Errorf("tls = %+v, want %+v", entry.TLS, wantTLS)

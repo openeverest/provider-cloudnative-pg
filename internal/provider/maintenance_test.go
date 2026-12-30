@@ -14,7 +14,7 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"
@@ -59,7 +59,7 @@ func TestGateDisruptiveClusterChanges(t *testing.T) {
 		assert.Equal(t, live.Spec.Resources, desired.Spec.Resources)
 		pending := c.GetPendingMaintenance()
 		require.Len(t, pending, 1)
-		assert.Equal(t, corev1alpha1.MaintenanceRollingRestart, pending[0].Severity)
+		assert.Equal(t, oecorev1.MaintenanceRollingRestart, pending[0].Severity)
 		assert.Contains(t, pending[0].ApprovalToken, "postgresql-rollout-")
 	})
 
@@ -72,7 +72,7 @@ func TestGateDisruptiveClusterChanges(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, allowed)
 		require.Len(t, c.GetPendingMaintenance(), 1)
-		assert.Equal(t, corev1alpha1.MaintenanceDowntime, c.GetPendingMaintenance()[0].Severity)
+		assert.Equal(t, oecorev1.MaintenanceDowntime, c.GetPendingMaintenance()[0].Severity)
 	})
 
 	t.Run("PostgreSQL major upgrade is downtime", func(t *testing.T) {
@@ -84,7 +84,7 @@ func TestGateDisruptiveClusterChanges(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, allowed)
 		require.Len(t, c.GetPendingMaintenance(), 1)
-		assert.Equal(t, corev1alpha1.MaintenanceDowntime, c.GetPendingMaintenance()[0].Severity)
+		assert.Equal(t, oecorev1.MaintenanceDowntime, c.GetPendingMaintenance()[0].Severity)
 	})
 
 	t.Run("approved extension rollout applies", func(t *testing.T) {
@@ -93,7 +93,7 @@ func TestGateDisruptiveClusterChanges(t *testing.T) {
 		desired.Spec.PostgresConfiguration.Extensions = []cnpgv1.ExtensionConfiguration{{Name: "postgis"}}
 		token := maintenanceToken("postgresql-rollout",
 			disruptiveSpec(defaultedCluster(live)), disruptiveSpec(defaultedCluster(desired)))
-		c := maintenanceContext(t, 3, &corev1alpha1.MaintenanceSpec{Approved: token}, live)
+		c := maintenanceContext(t, 3, &oecorev1.MaintenanceSpec{Approved: token}, live)
 
 		allowed, err := gateDisruptiveClusterChanges(c, desired)
 
@@ -107,18 +107,18 @@ func TestGateDisruptiveClusterChanges(t *testing.T) {
 func maintenanceContext(
 	t *testing.T,
 	replicas int32,
-	maintenance *corev1alpha1.MaintenanceSpec,
+	maintenance *oecorev1.MaintenanceSpec,
 	objects ...runtime.Object,
 ) *controller.Context {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	require.NoError(t, corev1alpha1.AddToScheme(scheme))
+	require.NoError(t, oecorev1.AddToScheme(scheme))
 	require.NoError(t, cnpgv1.SchemeBuilder.AddToScheme(scheme))
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: "db"},
-		Spec: corev1alpha1.InstanceSpec{
+		Spec: oecorev1.InstanceSpec{
 			Maintenance: maintenance,
-			Components: map[string]corev1alpha1.ComponentSpec{
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentEngine: {Replicas: ptr.To(replicas)},
 			},
 		},

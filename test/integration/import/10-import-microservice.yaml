@@ -7,7 +7,7 @@ stringData:
   password: Import-Source-Pass-1
 ---
 # Microservice import: dump source DB "angus" into the destination application DB "app".
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: import-ms

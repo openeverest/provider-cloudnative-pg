@@ -288,7 +288,7 @@ The provider ships the `cnpg-barman-plugin` BackupClass, which writes to
 BackupStorages of the `s3` BackupStorageClass:
 
 ```yaml
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: BackupStorage
 metadata:
   name: s3
@@ -909,7 +909,7 @@ stringData:
   username: app
   password: change-me
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: orders-db

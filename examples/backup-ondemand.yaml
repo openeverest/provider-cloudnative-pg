@@ -6,7 +6,7 @@
 #
 # deletionPolicy: Delete removes the Barman base backup when this CR is deleted.
 # Use Retain to drop only the Backup resource and leave objects in the store.
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: Backup
 metadata:
   name: my-database-ondemand

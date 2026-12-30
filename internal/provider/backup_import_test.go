@@ -20,8 +20,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg/barman"
 )
 
@@ -75,29 +75,29 @@ func useFakeImportS3(t *testing.T, f *fakeImportS3) {
 	t.Helper()
 	original := newImportS3Client
 	newImportS3Client = func(
-		context.Context, client.Client, *backupv1alpha1.BackupStorage,
+		context.Context, client.Client, *backupv1.BackupStorage,
 	) (importS3Client, error) {
 		return f, nil
 	}
 	t.Cleanup(func() { newImportS3Client = original })
 }
 
-func barmanImport() *backupv1alpha1.BackupImport {
-	return &backupv1alpha1.BackupImport{
+func barmanImport() *backupv1.BackupImport {
+	return &backupv1.BackupImport{
 		ObjectMeta: metav1.ObjectMeta{Name: "import", Namespace: "ns"},
-		Spec: backupv1alpha1.BackupImportSpec{
-			ClassRef:   commonv1alpha1.ObjectRef{Name: barman.BackupClassName},
-			StorageRef: commonv1alpha1.ObjectRef{Name: "s3"},
+		Spec: backupv1.BackupImportSpec{
+			ClassRef:   commonv1.ObjectRef{Name: barman.BackupClassName},
+			StorageRef: commonv1.ObjectRef{Name: "s3"},
 		},
 	}
 }
 
-func barmanStorage() *backupv1alpha1.BackupStorage {
-	return &backupv1alpha1.BackupStorage{
+func barmanStorage() *backupv1.BackupStorage {
+	return &backupv1.BackupStorage{
 		ObjectMeta: metav1.ObjectMeta{Name: "s3", Namespace: "ns"},
-		Spec: backupv1alpha1.BackupStorageSpec{
-			Location: backupv1alpha1.BackupStorageLocation{
-				ObjectStore: &backupv1alpha1.ObjectStoreLocation{
+		Spec: backupv1.BackupStorageSpec{
+			Location: backupv1.BackupStorageLocation{
+				ObjectStore: &backupv1.ObjectStoreLocation{
 					Bucket: "backups",
 					Prefix: "team",
 				},
@@ -176,7 +176,7 @@ func TestImportBackups(t *testing.T) {
 
 	out, err := p.ImportBackups(context.Background(), barmanImport(), barmanStorage())
 	require.NoError(t, err)
-	require.Equal(t, backupv1alpha1.BackupImportStateSucceeded, out.State)
+	require.Equal(t, backupv1.BackupImportStateSucceeded, out.State)
 	require.Len(t, out.Backups, 2)
 	assert.Greater(t, f.listed, 1, "listing should be paginated")
 
@@ -192,7 +192,7 @@ func TestImportBackups(t *testing.T) {
 	assert.Equal(t, importedBarmanBackupName("s3", paths[0]), out.Backups[0].Name)
 	assert.Equal(t, "17", out.Backups[0].Spec.Origin.External.SourceMetadata.EngineVersion)
 	assert.Equal(t, barmanPhysicalBackup, out.Backups[0].Spec.Origin.External.SourceMetadata.BackupType)
-	assert.Equal(t, backupv1alpha1.BackupDeletionPolicyRetain, out.Backups[0].Spec.DeletionPolicy)
+	assert.Equal(t, backupv1.BackupDeletionPolicyRetain, out.Backups[0].Spec.DeletionPolicy)
 	assert.True(t, time.Date(2026, 2, 20, 18, 0, 4, 123456000, time.UTC).
 		Equal(out.Backups[0].Spec.Origin.External.StartedAt.Time))
 
@@ -250,5 +250,5 @@ func TestImportBackupsRequiresObjectStore(t *testing.T) {
 	storage.Spec.Location.ObjectStore = nil
 	out, err := p.ImportBackups(context.Background(), barmanImport(), storage)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.BackupImportStateFailed, out.State)
+	assert.Equal(t, backupv1.BackupImportStateFailed, out.State)
 }

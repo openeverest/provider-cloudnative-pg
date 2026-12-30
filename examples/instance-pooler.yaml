@@ -1,6 +1,6 @@
 # Instance with PgBouncer in front of the primary (rw) and the replicas (ro).
 # host / uri → <instance>-pooler; host-ro → <instance>-pooler-ro.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-database

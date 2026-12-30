@@ -5,7 +5,7 @@ const isCI = !!process.env.CI;
 /**
  * E2E tests exercise provider-cloudnative-pg through the OpenEverest UI. The UI
  * is expected at EVEREST_URL (default http://localhost:8080), for example via
- * `kubectl -n everest-system port-forward svc/everest 8080:8080`.
+ * `kubectl -n everest-system port-forward svc/openeverest-server 8080:8080`.
  */
 export default defineConfig({
   testDir: "./tests",

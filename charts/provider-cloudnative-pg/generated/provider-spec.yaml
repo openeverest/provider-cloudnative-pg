@@ -4252,6 +4252,7 @@ spec:
               type: boolean
           type: object
       type: pgbouncer
+  defaultTopology: replicaSet
   defaultVersion: "18.7"
   lifecycle:
     stop: {}

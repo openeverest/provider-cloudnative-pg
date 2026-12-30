@@ -6,8 +6,8 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	cnpgutils "github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -18,22 +18,22 @@ import (
 
 func TestMirror(t *testing.T) {
 	scheme := runtime.NewScheme()
-	if err := corev1alpha1.AddToScheme(scheme); err != nil {
+	if err := oecorev1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
 
 	params := &runtime.RawExtension{Raw: []byte(`{"target":"primary"}`)}
-	instance := func(provider string) *corev1alpha1.Instance {
-		return &corev1alpha1.Instance{
+	instance := func(provider string) *oecorev1.Instance {
+		return &oecorev1.Instance{
 			ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: "ns"},
-			Spec: corev1alpha1.InstanceSpec{
-				ProviderRef: commonv1alpha1.ObjectRef{Name: provider},
-				Backup: &corev1alpha1.InstanceBackupSpec{
+			Spec: oecorev1.InstanceSpec{
+				ProviderRef: commonv1.ObjectRef{Name: provider},
+				Backup: &oecorev1.InstanceBackupSpec{
 					Enabled:  true,
-					ClassRef: commonv1alpha1.ObjectRef{Name: "cnpg-barman-plugin"},
-					Storages: []corev1alpha1.InstanceBackupStorage{{
-						StorageRef: commonv1alpha1.ObjectRef{Name: "s3"},
-						Schedules: []corev1alpha1.InstanceBackupSchedule{
+					ClassRef: commonv1.ObjectRef{Name: "cnpg-barman-plugin"},
+					Storages: []oecorev1.InstanceBackupStorage{{
+						StorageRef: commonv1.ObjectRef{Name: "s3"},
+						Schedules: []oecorev1.InstanceBackupSchedule{
 							{Name: "daily", Cron: "0 2 * * *", Enabled: true, Parameters: params},
 						},
 					}},
@@ -57,7 +57,7 @@ func TestMirror(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		instance *corev1alpha1.Instance
+		instance *oecorev1.Instance
 		backup   *cnpgv1.Backup
 		want     bool
 	}{

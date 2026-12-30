@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -18,9 +18,9 @@ import (
 
 func TestInstancesOfExtensionCatalog(t *testing.T) {
 	instance := func(name, provider, parameters string) client.Object {
-		in := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns"}}
+		in := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns"}}
 		in.Spec.ProviderRef.Name = provider
-		in.Spec.Components = map[string]corev1alpha1.ComponentSpec{
+		in.Spec.Components = map[string]oecorev1.ComponentSpec{
 			common.ComponentEngine: {Parameters: &runtime.RawExtension{Raw: []byte(parameters)}},
 		}
 		return in

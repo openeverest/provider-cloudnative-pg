@@ -18,8 +18,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/yaml"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"
@@ -28,11 +28,11 @@ import (
 func monitoringContext(t *testing.T, funcs interceptor.Funcs, objs ...client.Object) *controller.Context {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	for _, add := range []func(*runtime.Scheme) error{corev1alpha1.AddToScheme, cnpgv1.AddToScheme} {
+	for _, add := range []func(*runtime.Scheme) error{oecorev1.AddToScheme, cnpgv1.AddToScheme} {
 		require.NoError(t, add(scheme))
 	}
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).WithInterceptorFuncs(funcs).Build()
-	in := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace}}
+	in := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace}}
 	return controller.NewContext(context.Background(), cl, in, common.ProviderName)
 }
 
@@ -57,7 +57,7 @@ func monitoredCluster(initialized bool, ready, instances int, tls bool) *cnpgv1.
 // The instance manager's endpoint is published once CloudNativePG has
 // initialized the cluster, and kept while later changes roll the pods.
 func TestMonitoringSources(t *testing.T) {
-	engine := corev1alpha1.MetricsEndpoint{
+	engine := oecorev1.MetricsEndpoint{
 		Component: common.ComponentEngine,
 		PodSelector: map[string]string{
 			controller.InstanceLabel:  "pg",
@@ -69,9 +69,9 @@ func TestMonitoringSources(t *testing.T) {
 	}
 	withTLS := engine
 	withTLS.Scheme = "https"
-	withTLS.TLS = &corev1alpha1.MetricsEndpointTLS{
-		TLSConfig: commonv1alpha1.TLSConfig{
-			CA:                 &commonv1alpha1.CABundleSource{SecretKeyRef: &commonv1alpha1.SecretKeyRef{Name: "pg-ca", Key: "ca.crt"}},
+	withTLS.TLS = &oecorev1.MetricsEndpointTLS{
+		TLSConfig: commonv1.TLSConfig{
+			CA:                 &commonv1.CABundleSource{SecretKeyRef: &commonv1.SecretKeyRef{Name: "pg-ca", Key: "ca.crt"}},
 			InsecureSkipVerify: true,
 		},
 		ServerName: "pg-rw",
@@ -80,13 +80,13 @@ func TestMonitoringSources(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		objs []client.Object
-		want []corev1alpha1.MetricsEndpoint
+		want []oecorev1.MetricsEndpoint
 	}{
 		{name: "no cluster yet"},
 		{name: "cluster initializing", objs: []client.Object{monitoredCluster(false, 0, 3, false)}},
-		{name: "cluster ready", objs: []client.Object{monitoredCluster(true, 3, 3, false)}, want: []corev1alpha1.MetricsEndpoint{engine}},
-		{name: "rolling update", objs: []client.Object{monitoredCluster(true, 2, 3, false)}, want: []corev1alpha1.MetricsEndpoint{engine}},
-		{name: "metrics over TLS", objs: []client.Object{monitoredCluster(true, 3, 3, true)}, want: []corev1alpha1.MetricsEndpoint{withTLS}},
+		{name: "cluster ready", objs: []client.Object{monitoredCluster(true, 3, 3, false)}, want: []oecorev1.MetricsEndpoint{engine}},
+		{name: "rolling update", objs: []client.Object{monitoredCluster(true, 2, 3, false)}, want: []oecorev1.MetricsEndpoint{engine}},
+		{name: "metrics over TLS", objs: []client.Object{monitoredCluster(true, 3, 3, true)}, want: []oecorev1.MetricsEndpoint{withTLS}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := monitoringContext(t, interceptor.Funcs{}, tc.objs...)
@@ -121,14 +121,14 @@ func TestMonitoringSourcesReadError(t *testing.T) {
 func TestProviderDeclaresEngineMetrics(t *testing.T) {
 	data, err := os.ReadFile(providerSpecPath)
 	require.NoError(t, err)
-	var provider corev1alpha1.Provider
+	var provider oecorev1.Provider
 	require.NoError(t, yaml.Unmarshal(data, &provider))
 	spec := provider.Spec
 	engineType := spec.Components[common.ComponentEngine].Type
 
 	assert.Equal(t, "postgresql", spec.ComponentTypes[engineType].Kind)
 	require.NotNil(t, spec.Monitoring)
-	assert.Equal(t, corev1alpha1.MetricsSourceNative, spec.Monitoring.ComponentTypes[engineType].Metrics)
+	assert.Equal(t, oecorev1.MetricsSourceNative, spec.Monitoring.ComponentTypes[engineType].Metrics)
 	assert.NotContains(t, spec.Monitoring.ComponentTypes, spec.Components[common.ComponentProxy].Type,
 		"PgBouncer's endpoint is not published yet")
 	assert.Empty(t, spec.Monitoring.Integrations, "the provider renders no operator-native integration")

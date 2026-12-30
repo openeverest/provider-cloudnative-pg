@@ -1,7 +1,7 @@
 package provider
 
 import (
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"
@@ -9,7 +9,7 @@ import (
 
 // resolveEngineImage picks the Cluster image: an explicit engine.Image override,
 // else the catalog image for engine.Version, else the component default.
-func resolveEngineImage(engine corev1alpha1.ComponentSpec, spec *corev1alpha1.ProviderSpec) string {
+func resolveEngineImage(engine oecorev1.ComponentSpec, spec *oecorev1.ProviderSpec) string {
 	if engine.Image != "" {
 		return engine.Image
 	}

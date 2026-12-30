@@ -35,7 +35,7 @@ HELM_NAMESPACE ?= default
 # OpenEverest core used by the e2e tests: the release go.mod requires, an
 # exact version (a range would pick 2.0.0-dev.4, which SemVer ranks above
 # 2.0.0-alpha.2).
-OPENEVEREST_HELM_REPO ?= https://openeverest.github.io/helm-charts/
+OPENEVEREST_HELM_REPO ?= https://openeverest.io/openeverest
 OPENEVEREST_GO_VERSION := $(shell go list -m -f '{{.Version}}' github.com/openeverest/openeverest/api/v2 2>/dev/null | sed 's/^v//')
 # Set while go.mod requires a commit of core main (a pseudo-version).
 OPENEVEREST_GO_PSEUDO := $(shell echo '$(OPENEVEREST_GO_VERSION)' | grep -E '[0-9]{14}-[0-9a-f]{12}$$')
@@ -263,7 +263,7 @@ check-openeverest-restarts: ## Fail if any OpenEverest core container restarted 
 	@baseline="$$(cat $(OPENEVEREST_RESTARTS_BASELINE) 2>/dev/null)"; baseline="$${baseline:-0}"; \
 	restarts="$$($(openeverest-restarts))"; \
 	if [ "$$restarts" -gt "$$baseline" ]; then \
-	  kubectl logs -n $(EVEREST_NAMESPACE) deploy/everest-controller --previous --tail=50 || true; \
+	  kubectl logs -n $(EVEREST_NAMESPACE) deploy/openeverest-controller --previous --tail=50 || true; \
 	  echo "OpenEverest containers restarted $$((restarts - baseline)) time(s) since the platform settled"; \
 	  exit 1; \
 	fi
@@ -295,7 +295,6 @@ ifneq ($(OPENEVEREST_CHARTS_REF),)
 	  --namespace $(EVEREST_NAMESPACE) --create-namespace \
 	  --set server.initialAdminPassword=$(EVEREST_ADMIN_PASSWORD) \
 	  --set telemetry=false \
-	  --set upgrade.preflightChecks=false \
 	  --set server.image.repository=$(firstword $(subst :, ,$(OPENEVEREST_MAIN_IMAGE))) \
 	  --set server.image.tag=$(lastword $(subst :, ,$(OPENEVEREST_MAIN_IMAGE))) \
 	  --set server.image.pullPolicy=Always \
@@ -316,9 +315,6 @@ endif
 	  --namespace $(EVEREST_NAMESPACE) --create-namespace \
 	  --set server.initialAdminPassword=$(EVEREST_ADMIN_PASSWORD) \
 	  --set telemetry=false \
-	  --set upgrade.preflightChecks=false \
-	  --set kube-state-metrics.enabled=false \
-	  --set createMonitoringResources=false \
 	  --wait --timeout 10m
 endif
 

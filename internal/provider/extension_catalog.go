@@ -3,7 +3,7 @@ package provider
 import (
 	"context"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -26,7 +26,7 @@ func (p *Provider) extensionCatalogChanged() predicate.Predicate {
 // instancesOfExtensionCatalog maps the extensions catalog to the Instances
 // that take an extension image from it.
 func (p *Provider) instancesOfExtensionCatalog(ctx context.Context, _ client.Object) []reconcile.Request {
-	instances := &corev1alpha1.InstanceList{}
+	instances := &oecorev1.InstanceList{}
 	if err := p.client.List(ctx, instances); err != nil {
 		log.FromContext(ctx).Error(err, "Listing instances to enqueue for the extensions catalog failed")
 		return nil

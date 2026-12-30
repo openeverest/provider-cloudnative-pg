@@ -7,9 +7,9 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	barmancloudv1 "github.com/cloudnative-pg/plugin-barman-cloud/api/v1"
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	corev1 "k8s.io/api/core/v1"
@@ -22,12 +22,12 @@ import (
 )
 
 func TestNativeRetention(t *testing.T) {
-	timePolicy := func(duration string) *corev1alpha1.BackupScheduleRetention {
-		return &corev1alpha1.BackupScheduleRetention{
-			Type: corev1alpha1.BackupScheduleRetentionTypeTime, Duration: duration,
+	timePolicy := func(duration string) *oecorev1.BackupScheduleRetention {
+		return &oecorev1.BackupScheduleRetention{
+			Type: oecorev1.BackupScheduleRetentionTypeTime, Duration: duration,
 		}
 	}
-	withRetention := func(name string, policy *corev1alpha1.BackupScheduleRetention) corev1alpha1.InstanceBackupSchedule {
+	withRetention := func(name string, policy *oecorev1.BackupScheduleRetention) oecorev1.InstanceBackupSchedule {
 		s := schedule(name, "0 2 * * *", true)
 		s.Retention = policy
 		return s
@@ -36,38 +36,38 @@ func TestNativeRetention(t *testing.T) {
 	disabled.Enabled = false
 	tests := []struct {
 		name      string
-		schedules []corev1alpha1.InstanceBackupSchedule
+		schedules []oecorev1.InstanceBackupSchedule
 		want      string
 		wantErr   string
 	}{
 		{name: "no schedules"},
-		{name: "keep all", schedules: []corev1alpha1.InstanceBackupSchedule{withRetention("daily", nil)}},
-		{name: "days", schedules: []corev1alpha1.InstanceBackupSchedule{withRetention("daily", timePolicy("30d"))}, want: "30d"},
-		{name: "weeks", schedules: []corev1alpha1.InstanceBackupSchedule{withRetention("daily", timePolicy("4w"))}, want: "4w"},
-		{name: "months", schedules: []corev1alpha1.InstanceBackupSchedule{withRetention("daily", timePolicy("2m"))}, want: "2m"},
-		{name: "matching schedules", schedules: []corev1alpha1.InstanceBackupSchedule{
+		{name: "keep all", schedules: []oecorev1.InstanceBackupSchedule{withRetention("daily", nil)}},
+		{name: "days", schedules: []oecorev1.InstanceBackupSchedule{withRetention("daily", timePolicy("30d"))}, want: "30d"},
+		{name: "weeks", schedules: []oecorev1.InstanceBackupSchedule{withRetention("daily", timePolicy("4w"))}, want: "4w"},
+		{name: "months", schedules: []oecorev1.InstanceBackupSchedule{withRetention("daily", timePolicy("2m"))}, want: "2m"},
+		{name: "matching schedules", schedules: []oecorev1.InstanceBackupSchedule{
 			withRetention("daily", timePolicy("30d")), withRetention("weekly", timePolicy("30d")),
 		}, want: "30d"},
-		{name: "conflicting schedules", schedules: []corev1alpha1.InstanceBackupSchedule{
+		{name: "conflicting schedules", schedules: []oecorev1.InstanceBackupSchedule{
 			withRetention("daily", timePolicy("30d")), withRetention("weekly", timePolicy("7d")),
 		}, wantErr: "same time retention"},
-		{name: "keep all conflicts", schedules: []corev1alpha1.InstanceBackupSchedule{
+		{name: "keep all conflicts", schedules: []oecorev1.InstanceBackupSchedule{
 			withRetention("daily", nil), withRetention("weekly", timePolicy("7d")),
 		}, wantErr: "same time retention"},
-		{name: "disabled schedule conflicts", schedules: []corev1alpha1.InstanceBackupSchedule{
+		{name: "disabled schedule conflicts", schedules: []oecorev1.InstanceBackupSchedule{
 			withRetention("daily", timePolicy("30d")), disabled,
 		}, wantErr: "same time retention"},
-		{name: "count rejected", schedules: []corev1alpha1.InstanceBackupSchedule{
-			withRetention("daily", &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeCount}),
+		{name: "count rejected", schedules: []oecorev1.InstanceBackupSchedule{
+			withRetention("daily", &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeCount}),
 		}, wantErr: "only time retention"},
-		{name: "invalid duration", schedules: []corev1alpha1.InstanceBackupSchedule{withRetention("daily", timePolicy("0d"))}, wantErr: "invalid retention duration"},
-		{name: "empty duration", schedules: []corev1alpha1.InstanceBackupSchedule{withRetention("daily", timePolicy(""))}, wantErr: "invalid retention duration"},
+		{name: "invalid duration", schedules: []oecorev1.InstanceBackupSchedule{withRetention("daily", timePolicy("0d"))}, wantErr: "invalid retention duration"},
+		{name: "empty duration", schedules: []oecorev1.InstanceBackupSchedule{withRetention("daily", timePolicy(""))}, wantErr: "invalid retention duration"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			storage := storageWithSchedules("s3", tt.schedules...)
-			cfg := &corev1alpha1.InstanceBackupSpec{
-				Enabled: true, Storages: []corev1alpha1.InstanceBackupStorage{storage},
+			cfg := &oecorev1.InstanceBackupSpec{
+				Enabled: true, Storages: []oecorev1.InstanceBackupStorage{storage},
 			}
 			err := ValidateSchedules(cfg)
 			if tt.wantErr != "" {
@@ -79,9 +79,9 @@ func TestNativeRetention(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			instance := &corev1alpha1.Instance{
+			instance := &oecorev1.Instance{
 				ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: "uid-1"},
-				Spec:       corev1alpha1.InstanceSpec{Backup: cfg},
+				Spec:       oecorev1.InstanceSpec{Backup: cfg},
 			}
 			ctx, cl := storageTestContext(t, instance, testBackupStorage("s3", minioParameters, nil))
 			if _, err := SyncBackupInfrastructure(ctx); err != nil {
@@ -118,25 +118,25 @@ const (
 	gcsParameters          = `{"region":"auto","endpointURL":"https://storage.googleapis.com","implementation":"gcs"}`
 )
 
-func testBackupStorage(name, parameters string, tls *commonv1alpha1.TLSConfig) *backupv1alpha1.BackupStorage {
-	return &backupv1alpha1.BackupStorage{
+func testBackupStorage(name, parameters string, tls *commonv1.TLSConfig) *backupv1.BackupStorage {
+	return &backupv1.BackupStorage{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace, Generation: 1},
-		Spec: backupv1alpha1.BackupStorageSpec{
-			BackupStorageClassRef: commonv1alpha1.ObjectRef{Name: s3class.ClassName},
-			Location: backupv1alpha1.BackupStorageLocation{
-				ObjectStore: &backupv1alpha1.ObjectStoreLocation{Bucket: "backups", Prefix: "team"},
+		Spec: backupv1.BackupStorageSpec{
+			BackupStorageClassRef: commonv1.ObjectRef{Name: s3class.ClassName},
+			Location: backupv1.BackupStorageLocation{
+				ObjectStore: &backupv1.ObjectStoreLocation{Bucket: "backups", Prefix: "team"},
 			},
 			Parameters: &runtime.RawExtension{Raw: []byte(parameters)},
-			Authentication: commonv1alpha1.Authentication{
+			Authentication: commonv1.Authentication{
 				Mode:                 s3class.AuthModeAccessKey,
-				CredentialsSecretRef: &commonv1alpha1.SecretRef{Name: testStorageCredentials},
+				CredentialsSecretRef: &commonv1.SecretRef{Name: testStorageCredentials},
 			},
 			TLS: tls,
 		},
-		Status: backupv1alpha1.BackupStorageStatus{Conditions: []metav1.Condition{{
-			Type:               backupv1alpha1.BackupStorageConditionAccepted,
+		Status: backupv1.BackupStorageStatus{Conditions: []metav1.Condition{{
+			Type:               backupv1.BackupStorageConditionAccepted,
 			Status:             metav1.ConditionTrue,
-			Reason:             backupv1alpha1.ReasonAccepted,
+			Reason:             backupv1.ReasonAccepted,
 			ObservedGeneration: 1,
 		}}},
 	}
@@ -147,7 +147,7 @@ func storageTestScheme(t *testing.T) *runtime.Scheme {
 	scheme := runtime.NewScheme()
 	barmancloudv1.AddKnownTypes(scheme)
 	for _, add := range []func(*runtime.Scheme) error{
-		corev1.AddToScheme, corev1alpha1.AddToScheme, backupv1alpha1.AddToScheme, cnpgv1.AddToScheme,
+		corev1.AddToScheme, oecorev1.AddToScheme, backupv1.AddToScheme, cnpgv1.AddToScheme,
 	} {
 		if err := add(scheme); err != nil {
 			t.Fatal(err)
@@ -158,7 +158,7 @@ func storageTestScheme(t *testing.T) *runtime.Scheme {
 
 // storageTestContext returns a Context for instance over a fake client
 // holding objs and the storage credentials and CA Secrets.
-func storageTestContext(t *testing.T, instance *corev1alpha1.Instance, objs ...client.Object) (*controller.Context, client.Client) {
+func storageTestContext(t *testing.T, instance *oecorev1.Instance, objs ...client.Object) (*controller.Context, client.Client) {
 	t.Helper()
 	objs = append(objs, instance,
 		&corev1.Secret{
@@ -179,14 +179,14 @@ func storageTestContext(t *testing.T, instance *corev1alpha1.Instance, objs ...c
 
 // storageTestContextWithClient starts a new reconcile of instance: the
 // Context caches resolved storages, so a changed spec needs a new one.
-func storageTestContextWithClient(cl client.Client, instance *corev1alpha1.Instance) (*controller.Context, client.Client) {
+func storageTestContextWithClient(cl client.Client, instance *oecorev1.Instance) (*controller.Context, client.Client) {
 	return controller.NewContext(context.Background(), cl, instance, "cloudnative-pg"), cl
 }
 
-func backupInstance(name string, uid types.UID, storages ...string) *corev1alpha1.Instance {
-	instance := &corev1alpha1.Instance{
+func backupInstance(name string, uid types.UID, storages ...string) *oecorev1.Instance {
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace, UID: uid},
-		Spec:       corev1alpha1.InstanceSpec{Backup: &corev1alpha1.InstanceBackupSpec{Enabled: true}},
+		Spec:       oecorev1.InstanceSpec{Backup: &oecorev1.InstanceBackupSpec{Enabled: true}},
 	}
 	for _, s := range storages {
 		instance.Spec.Backup.Storages = append(instance.Spec.Backup.Storages, storageWithSchedules(s))
@@ -241,19 +241,19 @@ func TestObjectStorePerInstance(t *testing.T) {
 }
 
 func TestObjectStoreTLS(t *testing.T) {
-	ca := &commonv1alpha1.TLSConfig{CA: &commonv1alpha1.CABundleSource{
-		SecretKeyRef: &commonv1alpha1.SecretKeyRef{Name: "storage-ca", Key: "ca.crt"},
+	ca := &commonv1.TLSConfig{CA: &commonv1.CABundleSource{
+		SecretKeyRef: &commonv1.SecretKeyRef{Name: "storage-ca", Key: "ca.crt"},
 	}}
 	tests := map[string]struct {
 		parameters string
-		tls        *commonv1alpha1.TLSConfig
+		tls        *commonv1.TLSConfig
 		wantCA     bool
 		wantReason string
 	}{
 		"system trust store":       {parameters: minioParameters},
 		"custom CA":                {parameters: minioParameters, tls: ca, wantCA: true},
-		"insecureSkipVerify":       {parameters: minioParameters, tls: &commonv1alpha1.TLSConfig{InsecureSkipVerify: true}, wantReason: corev1alpha1.ReasonTLSOptionUnsupported},
-		"gcs through the S3 class": {parameters: gcsParameters, wantReason: corev1alpha1.ReasonImplementationUnsupported},
+		"insecureSkipVerify":       {parameters: minioParameters, tls: &commonv1.TLSConfig{InsecureSkipVerify: true}, wantReason: oecorev1.ReasonTLSOptionUnsupported},
+		"gcs through the S3 class": {parameters: gcsParameters, wantReason: oecorev1.ReasonImplementationUnsupported},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -307,7 +307,7 @@ func TestStaleObjectStoresDeleted(t *testing.T) {
 			Name:      RegionSecretName(ObjectStoreName("pg", RestoreSourceRole)),
 			Namespace: testNamespace,
 			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion: corev1alpha1.GroupVersion.String(),
+				APIVersion: oecorev1.GroupVersion.String(),
 				Kind:       "Instance",
 				Name:       instance.Name,
 				UID:        instance.UID,

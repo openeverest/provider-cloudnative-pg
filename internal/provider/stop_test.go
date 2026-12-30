@@ -7,7 +7,7 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/reconciler/hibernation"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	appsv1 "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -19,25 +19,25 @@ import (
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"
 )
 
-func stoppedInstance(stopped bool, proxy bool) *corev1alpha1.Instance {
-	in := &corev1alpha1.Instance{
+func stoppedInstance(stopped bool, proxy bool) *oecorev1.Instance {
+	in := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
-		Spec: corev1alpha1.InstanceSpec{
-			Lifecycle: &corev1alpha1.InstanceLifecycleSpec{
-				RunPolicy: corev1alpha1.InstanceLifecycleRunPolicyRunning,
+		Spec: oecorev1.InstanceSpec{
+			Lifecycle: &oecorev1.InstanceLifecycleSpec{
+				RunPolicy: oecorev1.InstanceLifecycleRunPolicyRunning,
 			},
 		},
 	}
 	if stopped {
-		in.Spec.Lifecycle.RunPolicy = corev1alpha1.InstanceLifecycleRunPolicyStopped
+		in.Spec.Lifecycle.RunPolicy = oecorev1.InstanceLifecycleRunPolicyStopped
 	}
 	if proxy {
-		in.Spec.Components = map[string]corev1alpha1.ComponentSpec{common.ComponentProxy: {Replicas: ptr.To(int32(2))}}
+		in.Spec.Components = map[string]oecorev1.ComponentSpec{common.ComponentProxy: {Replicas: ptr.To(int32(2))}}
 	}
 	return in
 }
 
-func stopContext(t *testing.T, in *corev1alpha1.Instance, objs ...client.Object) *controller.Context {
+func stopContext(t *testing.T, in *oecorev1.Instance, objs ...client.Object) *controller.Context {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	for _, add := range []func(*runtime.Scheme) error{cnpgv1.AddToScheme, appsv1.AddToScheme} {
@@ -52,12 +52,12 @@ func stopContext(t *testing.T, in *corev1alpha1.Instance, objs ...client.Object)
 func TestApplyStop(t *testing.T) {
 	for _, tt := range []struct {
 		name string
-		in   *corev1alpha1.Instance
+		in   *oecorev1.Instance
 		want string
 	}{
 		{name: "stopped", in: stoppedInstance(true, false), want: "on"},
 		{name: "running", in: stoppedInstance(false, false)},
-		{name: "never configured", in: &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace}}},
+		{name: "never configured", in: &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace}}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			pg := &cnpgv1.Cluster{}

@@ -24,4 +24,4 @@ dependencies:
     repository: https://cloudnative-pg.github.io/charts
     condition: plugin-barman-cloud.enabled
 annotations:
-  openeverest.io/contract-version: "2.0.0-alpha.2.next"
+  openeverest.io/contract-version: "2.0.0-rc.1"

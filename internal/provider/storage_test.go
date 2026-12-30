@@ -6,7 +6,7 @@ import (
 
 	"github.com/AlekSi/pointer"
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg"
 	corev1 "k8s.io/api/core/v1"
@@ -14,9 +14,9 @@ import (
 )
 
 func TestWALStorage(t *testing.T) {
-	engine := corev1alpha1.ComponentSpec{
+	engine := oecorev1.ComponentSpec{
 		Replicas: pointer.To(int32(1)),
-		Storage:  &corev1alpha1.Storage{Size: resource.MustParse("5Gi"), StorageClass: pointer.To("data")},
+		Storage:  &oecorev1.Storage{Size: resource.MustParse("5Gi"), StorageClass: pointer.To("data")},
 		Resources: &corev1.ResourceRequirements{
 			Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("1"), corev1.ResourceMemory: resource.MustParse("1Gi")},
 			Limits:   corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("1"), corev1.ResourceMemory: resource.MustParse("1Gi")},

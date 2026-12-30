@@ -10,7 +10,7 @@
 #
 # instanceRef names the source Instance whose Barman serverName to read.
 # Omit it only when recovering into the same Instance name as the stream.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-database-pitr

@@ -10,21 +10,21 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition"
 )
 
 // tlsInstance is an Instance named pg with spec.parameters set to params and
 // the engine parameters to engine, either "" for none.
-func tlsInstance(params, engine string) *corev1alpha1.Instance {
-	in := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg"}}
-	in.Spec.Components = map[string]corev1alpha1.ComponentSpec{"engine": {}}
+func tlsInstance(params, engine string) *oecorev1.Instance {
+	in := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg"}}
+	in.Spec.Components = map[string]oecorev1.ComponentSpec{"engine": {}}
 	if params != "" {
 		in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(params)}
 	}
 	if engine != "" {
-		in.Spec.Components["engine"] = corev1alpha1.ComponentSpec{Parameters: &runtime.RawExtension{Raw: []byte(engine)}}
+		in.Spec.Components["engine"] = oecorev1.ComponentSpec{Parameters: &runtime.RawExtension{Raw: []byte(engine)}}
 	}
 	return in
 }
@@ -136,13 +136,13 @@ func TestValidateTLS(t *testing.T) {
 }
 
 func TestValidateTLSTransition(t *testing.T) {
-	reconciled := func(in *corev1alpha1.Instance) *corev1alpha1.Instance {
+	reconciled := func(in *oecorev1.Instance) *oecorev1.Instance {
 		in.Status.Version = "18.7"
 		return in
 	}
 	tests := []struct {
 		name     string
-		old, new *corev1alpha1.Instance
+		old, new *oecorev1.Instance
 		wantErr  string
 	}{
 		{name: "create", new: tlsInstance(`{"tls":{"certificateSecretName":"mine"}}`, "")},

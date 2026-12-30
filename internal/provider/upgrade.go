@@ -10,7 +10,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
@@ -30,7 +30,7 @@ var _ controller.UpgradeProvider = (*Provider)(nil)
 // or skip an operator minor. CNPG supports sequential minor upgrades; both
 // directions use the live Deployment image, not a Provider annotation, so an
 // externally changed operator is detected as well.
-func (p *Provider) CheckUpgrade(h *controller.HookContext, _ *corev1alpha1.ProviderSpec, _ []corev1alpha1.Instance) []controller.UpgradeIssue {
+func (p *Provider) CheckUpgrade(h *controller.HookContext, _ *oecorev1.ProviderSpec, _ []oecorev1.Instance) []controller.UpgradeIssue {
 	targetRaw := strings.TrimSpace(os.Getenv(targetOperatorVersionEnv))
 	if targetRaw == "" {
 		return []controller.UpgradeIssue{unverifiedOperatorIssue(

@@ -6,7 +6,7 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -97,7 +97,7 @@ func TestObserveCluster(t *testing.T) {
 			}),
 			wantMessage:   "Waiting for CloudNativePG to roll out image " + imageNew,
 			wantAvailable: controller.Available,
-			wantOperation: operation{corev1alpha1.ConditionUpgrading, reasonRollingOutImage},
+			wantOperation: operation{oecorev1.ConditionUpgrading, reasonRollingOutImage},
 		},
 		{
 			name: "instances restarted for a new image",
@@ -106,7 +106,7 @@ func TestObserveCluster(t *testing.T) {
 			wantMessage: "Waiting for CloudNativePG: Upgrading cluster: Restarting instance pg-2, because: " +
 				"the instance is using a different image: " + imageOld + " -> " + imageNew,
 			wantAvailable: controller.Available,
-			wantOperation: operation{corev1alpha1.ConditionUpgrading, reasonRollingOutImage},
+			wantOperation: operation{oecorev1.ConditionUpgrading, reasonRollingOutImage},
 		},
 		{
 			// CloudNativePG uses the same phase for every rolling restart.
@@ -122,7 +122,7 @@ func TestObserveCluster(t *testing.T) {
 			}),
 			wantMessage:   "Waiting for CloudNativePG: " + cnpgv1.PhaseMajorUpgrade,
 			wantAvailable: controller.Available,
-			wantOperation: operation{corev1alpha1.ConditionUpgrading, reasonUpgradingMajorVersion},
+			wantOperation: operation{oecorev1.ConditionUpgrading, reasonUpgradingMajorVersion},
 		},
 		{
 			name:          "scaling out",
@@ -162,7 +162,7 @@ func TestObserveCluster(t *testing.T) {
 			cluster:       healthyCluster(func(pg *cnpgv1.Cluster) { pg.Status.ResizingPVC = []string{"pg-1", "pg-2"} }),
 			wantMessage:   "Waiting for volumes to be resized: pg-1, pg-2",
 			wantAvailable: controller.Available,
-			wantOperation: operation{corev1alpha1.ConditionStorageResizing, reasonResizingVolumes},
+			wantOperation: operation{oecorev1.ConditionStorageResizing, reasonResizingVolumes},
 		},
 		{
 			name: "hibernated outside OpenEverest",
@@ -208,7 +208,7 @@ func TestObserveCluster(t *testing.T) {
 			cluster:       healthyCluster(phase(cnpgv1.PhaseArchitectureBinaryMissing, "")),
 			wantMessage:   "CloudNativePG reports: " + cnpgv1.PhaseArchitectureBinaryMissing,
 			wantAvailable: controller.Available,
-			wantProblem:   corev1alpha1.ReasonEngineError,
+			wantProblem:   oecorev1.ReasonEngineError,
 		},
 	}
 	for _, tt := range tests {
@@ -434,7 +434,7 @@ func TestStatusReportsManagedRoleFailure(t *testing.T) {
 func TestWithDesiredReplicas(t *testing.T) {
 	t.Parallel()
 	instance := engineInstance(3)
-	instance.Spec.Components[common.ComponentProxy] = corev1alpha1.ComponentSpec{
+	instance.Spec.Components[common.ComponentProxy] = oecorev1.ComponentSpec{
 		Replicas:   ptr.To(int32(2)),
 		Parameters: &runtime.RawExtension{Raw: []byte(`{"readOnly":true}`)},
 	}
@@ -449,16 +449,16 @@ func TestWithDesiredReplicas(t *testing.T) {
 	}, got.DesiredReplicas)
 }
 
-func engineInstance(replicas int32) *corev1alpha1.Instance {
-	return &corev1alpha1.Instance{
+func engineInstance(replicas int32) *oecorev1.Instance {
+	return &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
-		Spec: corev1alpha1.InstanceSpec{Components: map[string]corev1alpha1.ComponentSpec{
+		Spec: oecorev1.InstanceSpec{Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentEngine: {Replicas: ptr.To(replicas)},
 		}},
 	}
 }
 
-func statusOf(t *testing.T, instance *corev1alpha1.Instance, objects ...client.Object) (controller.Status, error) {
+func statusOf(t *testing.T, instance *oecorev1.Instance, objects ...client.Object) (controller.Status, error) {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	for _, add := range []func(*runtime.Scheme) error{cnpgv1.AddToScheme, corev1.AddToScheme} {

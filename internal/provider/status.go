@@ -14,8 +14,8 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
@@ -97,7 +97,7 @@ var clusterFailures = map[string]clusterFailure{
 	cnpgv1.PhaseFailurePlugin:              {reason: reasonPluginFailed},
 	cnpgv1.PhaseUnknownPlugin:              {reason: reasonPluginFailed},
 	cnpgv1.PhaseCannotCreateClusterObjects: {reason: reasonClusterObjectsNotCreated},
-	cnpgv1.PhaseArchitectureBinaryMissing:  {reason: corev1alpha1.ReasonEngineError},
+	cnpgv1.PhaseArchitectureBinaryMissing:  {reason: oecorev1.ReasonEngineError},
 }
 
 // Status reports what the provider observes about the cluster: whether it
@@ -222,9 +222,9 @@ func seedingMessage(c *controller.Context) string {
 		return ""
 	}
 	switch ds.Type {
-	case backupv1alpha1.DataSourceTypePointInTime:
+	case backupv1.DataSourceTypePointInTime:
 		return "Recovering the data source to a point in time"
-	case backupv1alpha1.DataSourceTypeBackup:
+	case backupv1.DataSourceTypeBackup:
 		return "Restoring the backup of the data source"
 	default:
 		return "Restoring the data source"
@@ -279,10 +279,10 @@ func observeCluster(pg *cnpgv1.Cluster, seeding string) controller.Status {
 	}
 
 	if reason, message, upgrading := upgrade(pg); upgrading {
-		status = status.WithOperation(corev1alpha1.ConditionUpgrading, reason, message)
+		status = status.WithOperation(oecorev1.ConditionUpgrading, reason, message)
 	}
 	if volumes := pg.Status.ResizingPVC; len(volumes) > 0 {
-		status = status.WithOperation(corev1alpha1.ConditionStorageResizing, reasonResizingVolumes,
+		status = status.WithOperation(oecorev1.ConditionStorageResizing, reasonResizingVolumes,
 			"Resizing volumes "+strings.Join(volumes, ", "))
 	}
 	return status

@@ -12,8 +12,8 @@ import (
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 )
 
 // Matches the topology.yaml bootstrap database/owner regex.
@@ -110,7 +110,7 @@ func ValidateName(name string) field.ErrorList {
 
 // ValidateEngine checks the engine component's replicas, storage and
 // resources, reporting every problem at its field under path, the engine.
-func ValidateEngine(path *field.Path, engine corev1alpha1.ComponentSpec) field.ErrorList {
+func ValidateEngine(path *field.Path, engine oecorev1.ComponentSpec) field.ErrorList {
 	var errs field.ErrorList
 	switch {
 	case engine.Replicas == nil:
@@ -143,7 +143,7 @@ func ValidateCustomSpecMinimums(path *field.Path, custom *components.CNPGCustomS
 // ValidateEngineMinimums reports the engine's storage size, CPU and memory
 // set below what PostgreSQL needs to run, at their fields under path, the
 // engine. ValidateEngine reports missing ones.
-func ValidateEngineMinimums(path *field.Path, engine corev1alpha1.ComponentSpec) field.ErrorList {
+func ValidateEngineMinimums(path *field.Path, engine oecorev1.ComponentSpec) field.ErrorList {
 	var errs field.ErrorList
 	if engine.Storage != nil && engine.Storage.Size.Sign() > 0 && engine.Storage.Size.Cmp(MinStorage) < 0 {
 		errs = append(errs, field.Invalid(path.Child("storage", "size"), engine.Storage.Size.String(), minStorageDetail))
@@ -232,7 +232,7 @@ func cpuProblem(cpu resource.Quantity) string {
 
 // ValidateScheduling rejects placing pods through both parameters.affinity and
 // schedulingPolicy, as both write the Cluster's spec.affinity.
-func ValidateScheduling(policy *commonv1alpha1.SchedulingPolicy, custom *components.CNPGCustomSpec) error {
+func ValidateScheduling(policy *commonv1.SchedulingPolicy, custom *components.CNPGCustomSpec) error {
 	if policy == nil || custom.Affinity == nil {
 		return nil
 	}
@@ -244,7 +244,7 @@ func ValidateScheduling(policy *commonv1alpha1.SchedulingPolicy, custom *compone
 
 // ValidateSynchronous mirrors the CloudNativePG webhook so an invalid
 // synchronous replication setting is reported before the Cluster is applied.
-func ValidateSynchronous(engine corev1alpha1.ComponentSpec, custom *components.CNPGCustomSpec) error {
+func ValidateSynchronous(engine oecorev1.ComponentSpec, custom *components.CNPGCustomSpec) error {
 	if custom.PostgresConfiguration == nil || custom.PostgresConfiguration.Synchronous == nil || engine.Replicas == nil {
 		return nil
 	}

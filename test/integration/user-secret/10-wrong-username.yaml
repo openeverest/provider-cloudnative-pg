@@ -7,7 +7,7 @@ stringData:
   username: alice
   password: Seeded-By-User-2
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: user-secret-wrong

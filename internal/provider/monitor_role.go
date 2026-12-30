@@ -10,8 +10,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
@@ -98,7 +98,7 @@ func syncMonitorRole(c *controller.Context, pg *cnpgv1.Cluster) error {
 func applyMonitorSecret(c *controller.Context, live *corev1.Secret, exists bool) error {
 	password := ""
 	if exists {
-		password = string(live.Data[corev1alpha1.CredentialSecretKeyPassword])
+		password = string(live.Data[oecorev1.CredentialSecretKeyPassword])
 	}
 	if password == "" {
 		password = rand.Text() + rand.Text()
@@ -108,8 +108,8 @@ func applyMonitorSecret(c *controller.Context, live *corev1.Secret, exists bool)
 		ObjectMeta: c.ObjectMeta(monitorSecretName(c.Name())),
 		Type:       corev1.SecretTypeBasicAuth,
 		StringData: map[string]string{
-			corev1alpha1.CredentialSecretKeyUsername: monitorRoleName,
-			corev1alpha1.CredentialSecretKeyPassword: password,
+			oecorev1.CredentialSecretKeyUsername: monitorRoleName,
+			oecorev1.CredentialSecretKeyPassword: password,
 		},
 	}
 	// CloudNativePG reloads a managed role's password when its Secret changes.
@@ -174,7 +174,7 @@ func roleReconciled(pg *cnpgv1.Cluster, name string) bool {
 
 // monitorConnectionSources returns the monitor credential and the engine's
 // connection endpoint once CloudNativePG has created the monitor role.
-func monitorConnectionSources(c *controller.Context, pg *cnpgv1.Cluster) ([]corev1alpha1.MonitoringCredential, []corev1alpha1.ConnectionEndpoint, error) {
+func monitorConnectionSources(c *controller.Context, pg *cnpgv1.Cluster) ([]oecorev1.MonitoringCredential, []oecorev1.ConnectionEndpoint, error) {
 	role := managedRole(pg, monitorRoleName)
 	if role == nil || role.Ensure == cnpgv1.EnsureAbsent || !roleCreated(pg, monitorRoleName) {
 		return nil, nil, nil
@@ -187,11 +187,11 @@ func monitorConnectionSources(c *controller.Context, pg *cnpgv1.Cluster) ([]core
 	if err != nil {
 		return nil, nil, err
 	}
-	credentials := []corev1alpha1.MonitoringCredential{{
-		Profile:   corev1alpha1.CredentialProfileMonitor,
-		SecretRef: commonv1alpha1.SecretRef{Name: monitorSecretName(c.Name())},
+	credentials := []oecorev1.MonitoringCredential{{
+		Profile:   oecorev1.CredentialProfileMonitor,
+		SecretRef: commonv1.SecretRef{Name: monitorSecretName(c.Name())},
 	}}
-	connections := []corev1alpha1.ConnectionEndpoint{{
+	connections := []oecorev1.ConnectionEndpoint{{
 		Component: common.ComponentEngine,
 		PodSelector: map[string]string{
 			controller.InstanceLabel:  c.Name(),
@@ -201,14 +201,14 @@ func monitorConnectionSources(c *controller.Context, pg *cnpgv1.Cluster) ([]core
 		Port:      intstr.FromString(postgresPortName),
 		// CloudNativePG always serves TLS; the server certificates name the
 		// Services, so agents verify the chain only.
-		TLS: &corev1alpha1.ConnectionTLS{
+		TLS: &oecorev1.ConnectionTLS{
 			Mode: connectionTLSMode(cnpg.RequireTLS(tls)),
-			CA: &commonv1alpha1.CABundleSource{SecretKeyRef: &commonv1alpha1.SecretKeyRef{
+			CA: &commonv1.CABundleSource{SecretKeyRef: &commonv1.SecretKeyRef{
 				Name: pg.GetServerCASecretName(),
 				Key:  certs.CACertKey,
 			}},
 		},
-		Auth: &corev1alpha1.MetricsEndpointAuth{CredentialProfile: corev1alpha1.CredentialProfileMonitor},
+		Auth: &oecorev1.MetricsEndpointAuth{CredentialProfile: oecorev1.CredentialProfileMonitor},
 	}}
 	return credentials, connections, nil
 }
@@ -223,9 +223,9 @@ func validateReservedRoles(custom *components.CNPGCustomSpec) error {
 
 // connectionTLSMode is the mode published for an endpoint: Required when it
 // refuses connections without TLS, omitted (Optional) otherwise.
-func connectionTLSMode(required bool) corev1alpha1.ConnectionTLSMode {
+func connectionTLSMode(required bool) oecorev1.ConnectionTLSMode {
 	if required {
-		return corev1alpha1.ConnectionTLSRequired
+		return oecorev1.ConnectionTLSRequired
 	}
 	return ""
 }

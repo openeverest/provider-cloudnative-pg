@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
@@ -35,7 +35,7 @@ func exposedServiceName(clusterName string) string {
 	return clusterName + "-rw-lb"
 }
 
-func serviceExposes(svc *corev1alpha1.Service) bool {
+func serviceExposes(svc *oecorev1.Service) bool {
 	if svc == nil {
 		return false
 	}
@@ -49,7 +49,7 @@ func serviceExposes(svc *corev1alpha1.Service) bool {
 
 // applyService maps engine.service onto CloudNativePG managed.services.additional
 // with selectorType rw. ClusterIP (the default) needs no additional Service.
-func applyService(pg *cnpgv1.Cluster, svc *corev1alpha1.Service) {
+func applyService(pg *cnpgv1.Cluster, svc *oecorev1.Service) {
 	if !serviceExposes(svc) {
 		return
 	}
@@ -82,7 +82,7 @@ func applyService(pg *cnpgv1.Cluster, svc *corev1alpha1.Service) {
 	}}
 }
 
-func validateService(instanceName string, svc *corev1alpha1.Service, custom *components.CNPGCustomSpec, hasProxy bool) (field.ErrorList, []string) {
+func validateService(instanceName string, svc *oecorev1.Service, custom *components.CNPGCustomSpec, hasProxy bool) (field.ErrorList, []string) {
 	path := enginePath.Child("service")
 	var errs field.ErrorList
 	var warnings []string
@@ -146,7 +146,7 @@ func validateService(instanceName string, svc *corev1alpha1.Service, custom *com
 	return errs, warnings
 }
 
-func applyServiceExposure(c *controller.Context, svc *corev1alpha1.Service, details *controller.ConnectionDetails) (pendingMsg string, err error) {
+func applyServiceExposure(c *controller.Context, svc *oecorev1.Service, details *controller.ConnectionDetails) (pendingMsg string, err error) {
 	if svc == nil {
 		return "", nil
 	}

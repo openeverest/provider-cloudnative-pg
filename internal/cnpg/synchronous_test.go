@@ -5,7 +5,7 @@ import (
 
 	"github.com/AlekSi/pointer"
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 )
@@ -33,7 +33,7 @@ func TestValidateSynchronous(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			engine := corev1alpha1.ComponentSpec{Replicas: pointer.To(tt.replicas)}
+			engine := oecorev1.ComponentSpec{Replicas: pointer.To(tt.replicas)}
 			if err := ValidateSynchronous(engine, tt.custom); (err != nil) != tt.wantErr {
 				t.Fatalf("err = %v, wantErr %t", err, tt.wantErr)
 			}

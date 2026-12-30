@@ -11,7 +11,7 @@ import (
 	barmancommand "github.com/cloudnative-pg/barman-cloud/pkg/command"
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	machineryapi "github.com/cloudnative-pg/machinery/pkg/api"
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg/barman"
 	"github.com/openeverest/provider-cloudnative-pg/internal/openeverestcompat"
@@ -33,7 +33,7 @@ const (
 
 func (p *Provider) deleteBackupData(
 	c *controller.Context,
-	backup *backupv1alpha1.Backup,
+	backup *backupv1.Backup,
 	cnpgBackup *cnpgv1.Backup,
 ) (bool, error) {
 	switch cnpgBackup.Status.Phase {
@@ -81,7 +81,7 @@ func (p *Provider) deleteBackupData(
 // data, and its region.
 func deletionStorage(
 	c *controller.Context,
-	backup *backupv1alpha1.Backup,
+	backup *backupv1.Backup,
 	cnpgBackup *cnpgv1.Backup,
 ) (barmanapi.BarmanObjectStoreConfiguration, string, error) {
 	backupStorage, err := c.BackupStorage(backup.Spec.StorageRef.Name)
@@ -113,7 +113,7 @@ func deletionJobDone(job *batchv1.Job) (bool, error) {
 // buildBackupDeletionJob builds the Job deleting cnpgBackup's data from the
 // storage config connects to.
 func buildBackupDeletionJob(
-	backup *backupv1alpha1.Backup,
+	backup *backupv1.Backup,
 	cnpgBackup *cnpgv1.Backup,
 	config barmanapi.BarmanObjectStoreConfiguration,
 	region string,

@@ -8,9 +8,9 @@ import (
 	"github.com/AlekSi/pointer"
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	barmancloudv1 "github.com/cloudnative-pg/plugin-barman-cloud/api/v1"
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	batchv1 "k8s.io/api/batch/v1"
@@ -31,7 +31,7 @@ func cleanupScheme(t *testing.T) *runtime.Scheme {
 	scheme := runtime.NewScheme()
 	barmancloudv1.AddKnownTypes(scheme)
 	for _, add := range []func(*runtime.Scheme) error{
-		corev1.AddToScheme, cnpgv1.AddToScheme, corev1alpha1.AddToScheme, backupv1alpha1.AddToScheme, batchv1.AddToScheme,
+		corev1.AddToScheme, cnpgv1.AddToScheme, oecorev1.AddToScheme, backupv1.AddToScheme, batchv1.AddToScheme,
 	} {
 		if err := add(scheme); err != nil {
 			t.Fatal(err)
@@ -65,12 +65,12 @@ func TestCleanupBackupWithoutCNPGBackup(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			instance := instanceWithStorage(true, "s3")
 			instance.Namespace = testNamespace
-			backup := &backupv1alpha1.Backup{
+			backup := &backupv1.Backup{
 				ObjectMeta: metav1.ObjectMeta{Name: "gone", Namespace: testNamespace},
-				Spec:       backupv1alpha1.BackupSpec{DeletionPolicy: backupv1alpha1.BackupDeletionPolicyDelete},
+				Spec:       backupv1.BackupSpec{DeletionPolicy: backupv1.BackupDeletionPolicyDelete},
 			}
 			if tt.observed {
-				backup.Status.OperatorBackupRef = &commonv1alpha1.TypedObjectRef{
+				backup.Status.OperatorBackupRef = &commonv1.TypedObjectRef{
 					Group: cnpgv1.SchemeGroupVersion.Group, Kind: "Backup", Name: backup.Name,
 				}
 			}
@@ -115,11 +115,11 @@ func TestCleanupBackupByCNPGPhase(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			instance := instanceWithStorage(true, "s3")
 			instance.Namespace = testNamespace
-			backup := &backupv1alpha1.Backup{
+			backup := &backupv1.Backup{
 				ObjectMeta: metav1.ObjectMeta{Name: "b", Namespace: testNamespace, UID: "backup-uid"},
-				Spec: backupv1alpha1.BackupSpec{
-					StorageRef:     commonv1alpha1.ObjectRef{Name: "s3"},
-					DeletionPolicy: backupv1alpha1.BackupDeletionPolicyDelete,
+				Spec: backupv1.BackupSpec{
+					StorageRef:     commonv1.ObjectRef{Name: "s3"},
+					DeletionPolicy: backupv1.BackupDeletionPolicyDelete,
 				},
 			}
 			cnpgBackup := &cnpgv1.Backup{
@@ -129,17 +129,17 @@ func TestCleanupBackupByCNPGPhase(t *testing.T) {
 					Phase: tt.phase, BackupID: tt.backupID, DestinationPath: "s3://backups/", ServerName: "pg",
 				},
 			}
-			storage := &backupv1alpha1.BackupStorage{
+			storage := &backupv1.BackupStorage{
 				ObjectMeta: metav1.ObjectMeta{Name: "s3", Namespace: testNamespace},
-				Spec: backupv1alpha1.BackupStorageSpec{
-					BackupStorageClassRef: commonv1alpha1.ObjectRef{Name: s3class.ClassName},
-					Location: backupv1alpha1.BackupStorageLocation{
-						ObjectStore: &backupv1alpha1.ObjectStoreLocation{Bucket: "backups"},
+				Spec: backupv1.BackupStorageSpec{
+					BackupStorageClassRef: commonv1.ObjectRef{Name: s3class.ClassName},
+					Location: backupv1.BackupStorageLocation{
+						ObjectStore: &backupv1.ObjectStoreLocation{Bucket: "backups"},
 					},
 					Parameters: &runtime.RawExtension{Raw: []byte(`{"region":"us-east-1","endpointURL":"http://minio:9000"}`)},
-					Authentication: commonv1alpha1.Authentication{
+					Authentication: commonv1.Authentication{
 						Mode:                 s3class.AuthModeAccessKey,
-						CredentialsSecretRef: &commonv1alpha1.SecretRef{Name: "creds"},
+						CredentialsSecretRef: &commonv1.SecretRef{Name: "creds"},
 					},
 				},
 			}
@@ -169,16 +169,16 @@ func TestCleanupBackupByCNPGPhase(t *testing.T) {
 	}
 }
 
-func instanceWithStorage(enabled bool, storages ...string) *corev1alpha1.Instance {
-	backup := &corev1alpha1.InstanceBackupSpec{Enabled: enabled}
+func instanceWithStorage(enabled bool, storages ...string) *oecorev1.Instance {
+	backup := &oecorev1.InstanceBackupSpec{Enabled: enabled}
 	for _, name := range storages {
-		backup.Storages = append(backup.Storages, corev1alpha1.InstanceBackupStorage{
-			StorageRef: commonv1alpha1.ObjectRef{Name: name},
+		backup.Storages = append(backup.Storages, oecorev1.InstanceBackupStorage{
+			StorageRef: commonv1.ObjectRef{Name: name},
 		})
 	}
-	return &corev1alpha1.Instance{
+	return &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg"},
-		Spec:       corev1alpha1.InstanceSpec{Backup: backup},
+		Spec:       oecorev1.InstanceSpec{Backup: backup},
 	}
 }
 
@@ -193,10 +193,10 @@ func clusterArchivingTo(storage string, enabled bool) *cnpgv1.Cluster {
 func TestBackupStorageBlocker(t *testing.T) {
 	tests := []struct {
 		name      string
-		instance  *corev1alpha1.Instance
+		instance  *oecorev1.Instance
 		cluster   *cnpgv1.Cluster
 		storage   string
-		wantState backupv1alpha1.BackupState
+		wantState backupv1.BackupState
 	}{
 		{
 			name:     "configured storage that the cluster archives to",
@@ -209,28 +209,28 @@ func TestBackupStorageBlocker(t *testing.T) {
 			instance:  instanceWithStorage(true, "s3"),
 			cluster:   clusterArchivingTo("s3", true),
 			storage:   "other",
-			wantState: backupv1alpha1.BackupStateFailed,
+			wantState: backupv1.BackupStateFailed,
 		},
 		{
 			name:      "backups disabled on the instance",
 			instance:  instanceWithStorage(false, "s3"),
 			cluster:   clusterArchivingTo("s3", true),
 			storage:   "s3",
-			wantState: backupv1alpha1.BackupStateFailed,
+			wantState: backupv1.BackupStateFailed,
 		},
 		{
 			name:      "cluster not yet archiving to the configured storage",
 			instance:  instanceWithStorage(true, "new"),
 			cluster:   clusterArchivingTo("old", true),
 			storage:   "new",
-			wantState: backupv1alpha1.BackupStatePending,
+			wantState: backupv1.BackupStatePending,
 		},
 		{
 			name:      "archiver plugin disabled on the cluster",
 			instance:  instanceWithStorage(true, "s3"),
 			cluster:   clusterArchivingTo("s3", false),
 			storage:   "s3",
-			wantState: backupv1alpha1.BackupStatePending,
+			wantState: backupv1.BackupStatePending,
 		},
 	}
 	for _, tt := range tests {
@@ -255,7 +255,7 @@ func TestBackupStorageBlocker(t *testing.T) {
 func TestSyncBackupStorageChecks(t *testing.T) {
 	scheme := runtime.NewScheme()
 	for _, add := range []func(*runtime.Scheme) error{
-		cnpgv1.AddToScheme, corev1alpha1.AddToScheme, backupv1alpha1.AddToScheme,
+		cnpgv1.AddToScheme, oecorev1.AddToScheme, backupv1.AddToScheme,
 	} {
 		if err := add(scheme); err != nil {
 			t.Fatal(err)
@@ -269,7 +269,7 @@ func TestSyncBackupStorageChecks(t *testing.T) {
 		backupStorage      string
 		cnpgBackupExists   bool
 		previouslyObserved bool
-		wantState          backupv1alpha1.BackupState
+		wantState          backupv1.BackupState
 		wantCNPGBackup     bool
 	}{
 		{
@@ -278,28 +278,28 @@ func TestSyncBackupStorageChecks(t *testing.T) {
 			clusterArchiveTo:   "s3",
 			backupStorage:      "s3",
 			previouslyObserved: true,
-			wantState:          backupv1alpha1.BackupStateFailed,
+			wantState:          backupv1.BackupStateFailed,
 		},
 		{
 			name:             "storage not configured on the instance",
 			instanceStorage:  "s3",
 			clusterArchiveTo: "s3",
 			backupStorage:    "other",
-			wantState:        backupv1alpha1.BackupStateFailed,
+			wantState:        backupv1.BackupStateFailed,
 		},
 		{
 			name:             "cluster not yet archiving to the storage",
 			instanceStorage:  "new",
 			clusterArchiveTo: "old",
 			backupStorage:    "new",
-			wantState:        backupv1alpha1.BackupStatePending,
+			wantState:        backupv1.BackupStatePending,
 		},
 		{
 			name:             "storage matches",
 			instanceStorage:  "s3",
 			clusterArchiveTo: "s3",
 			backupStorage:    "s3",
-			wantState:        backupv1alpha1.BackupStatePending,
+			wantState:        backupv1.BackupStatePending,
 			wantCNPGBackup:   true,
 		},
 		{
@@ -308,7 +308,7 @@ func TestSyncBackupStorageChecks(t *testing.T) {
 			clusterArchiveTo: "new",
 			backupStorage:    "old",
 			cnpgBackupExists: true,
-			wantState:        backupv1alpha1.BackupStateSucceeded,
+			wantState:        backupv1.BackupStateSucceeded,
 			wantCNPGBackup:   true,
 		},
 	}
@@ -321,14 +321,14 @@ func TestSyncBackupStorageChecks(t *testing.T) {
 			cluster.Name = instance.Name
 			cluster.Namespace = testNamespace
 
-			backup := &backupv1alpha1.Backup{
+			backup := &backupv1.Backup{
 				ObjectMeta: metav1.ObjectMeta{Name: "backup-1", Namespace: testNamespace},
-				Spec: backupv1alpha1.BackupSpec{
-					StorageRef: commonv1alpha1.ObjectRef{Name: tt.backupStorage},
+				Spec: backupv1.BackupSpec{
+					StorageRef: commonv1.ObjectRef{Name: tt.backupStorage},
 				},
 			}
 			if tt.previouslyObserved {
-				backup.Status.OperatorBackupRef = &commonv1alpha1.TypedObjectRef{
+				backup.Status.OperatorBackupRef = &commonv1.TypedObjectRef{
 					Group: cnpgv1.SchemeGroupVersion.Group, Kind: "Backup", Name: backup.Name,
 				}
 			}
@@ -367,7 +367,7 @@ func TestSyncBackupStorageChecks(t *testing.T) {
 }
 
 func TestSyncRestoreInPlaceUnsupported(t *testing.T) {
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
 	}
 	// Ready Cluster would previously make SyncRestore report Succeeded without restoring.
@@ -383,13 +383,13 @@ func TestSyncRestoreInPlaceUnsupported(t *testing.T) {
 			}},
 		},
 	}
-	restore := &backupv1alpha1.Restore{
+	restore := &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: "inplace", Namespace: testNamespace},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: "pg"},
-			DataSource: backupv1alpha1.DataSource{
-				Type:   backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "b"}},
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: "pg"},
+			DataSource: backupv1.DataSource{
+				Type:   backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "b"}},
 			},
 		},
 	}
@@ -400,7 +400,7 @@ func TestSyncRestoreInPlaceUnsupported(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SyncRestore: %v", err)
 	}
-	if got.State != backupv1alpha1.RestoreStateFailed {
+	if got.State != backupv1.RestoreStateFailed {
 		t.Fatalf("state = %q, want Failed", got.State)
 	}
 	if !strings.Contains(got.Message, "Unsupported") {
@@ -413,12 +413,12 @@ func TestSyncRestoreSeedingTracksCluster(t *testing.T) {
 	tests := []struct {
 		name      string
 		cluster   *cnpgv1.Cluster
-		wantState backupv1alpha1.RestoreState
+		wantState backupv1.RestoreState
 		wantMsg   string
 	}{
 		{
 			name:      "cluster missing",
-			wantState: backupv1alpha1.RestoreStatePending,
+			wantState: backupv1.RestoreStatePending,
 			wantMsg:   "Waiting for recovery Cluster",
 		},
 		{
@@ -427,7 +427,7 @@ func TestSyncRestoreSeedingTracksCluster(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
 				Status:     cnpgv1.ClusterStatus{Phase: cnpgv1.PhaseWaitingForUser, PhaseReason: "recovering"},
 			},
-			wantState: backupv1alpha1.RestoreStateRunning,
+			wantState: backupv1.RestoreStateRunning,
 			wantMsg:   "recovering",
 		},
 		{
@@ -445,7 +445,7 @@ func TestSyncRestoreSeedingTracksCluster(t *testing.T) {
 					}},
 				},
 			},
-			wantState: backupv1alpha1.RestoreStateSucceeded,
+			wantState: backupv1.RestoreStateSucceeded,
 			wantMsg:   "CloudNativePG recovery completed",
 		},
 		{
@@ -457,28 +457,28 @@ func TestSyncRestoreSeedingTracksCluster(t *testing.T) {
 					PhaseReason: "backup missing",
 				},
 			},
-			wantState: backupv1alpha1.RestoreStateFailed,
+			wantState: backupv1.RestoreStateFailed,
 			wantMsg:   "backup missing",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			instance := &corev1alpha1.Instance{
+			instance := &oecorev1.Instance{
 				ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
-				Spec: corev1alpha1.InstanceSpec{
-					DataSource: &backupv1alpha1.DataSource{
-						Type:   backupv1alpha1.DataSourceTypeBackup,
-						Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "b"}},
+				Spec: oecorev1.InstanceSpec{
+					DataSource: &backupv1.DataSource{
+						Type:   backupv1.DataSourceTypeBackup,
+						Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "b"}},
 					},
 				},
 			}
-			restore := &backupv1alpha1.Restore{
+			restore := &backupv1.Restore{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "pg" + controller.DataSourceRestoreNameSuffix,
 					Namespace: testNamespace,
 				},
-				Spec: backupv1alpha1.RestoreSpec{
-					InstanceRef: commonv1alpha1.ObjectRef{Name: "pg"},
+				Spec: backupv1.RestoreSpec{
+					InstanceRef: commonv1.ObjectRef{Name: "pg"},
 					DataSource:  *instance.Spec.DataSource,
 				},
 			}
@@ -504,10 +504,10 @@ func TestSyncRestoreSeedingTracksCluster(t *testing.T) {
 }
 
 func TestCleanupRestoreNoOp(t *testing.T) {
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
 	}
-	restore := &backupv1alpha1.Restore{
+	restore := &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: "inplace", Namespace: testNamespace},
 	}
 	cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(instance).Build()

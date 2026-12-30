@@ -13,7 +13,7 @@
 # are omitted. Do not combine with a proxy (PgBouncer); that combination is
 # rejected. TLS: the published host is the LB address; CNPG cert SANs are the
 # in-cluster Service DNS names — see README "Service exposure".
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-database

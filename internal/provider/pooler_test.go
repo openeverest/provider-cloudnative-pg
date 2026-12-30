@@ -9,7 +9,7 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	pgbouncerconfig "github.com/cloudnative-pg/cloudnative-pg/pkg/management/pgbouncer/config"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -79,7 +79,7 @@ func TestBuildPoolerReadOnly(t *testing.T) {
 }
 
 func TestBuildPoolerDefaults(t *testing.T) {
-	c := proxyContext(t, corev1alpha1.ComponentSpec{})
+	c := proxyContext(t, oecorev1.ComponentSpec{})
 
 	pooler := buildPooler(c, c.Instance().Spec.Components[common.ComponentProxy], mustProxyParams(t, c), false, poolerName(c.Name()), cnpgv1.PoolerTypeRW)
 
@@ -98,7 +98,7 @@ func TestBuildPoolerDefaults(t *testing.T) {
 }
 
 func TestBuildPoolerRequireTLS(t *testing.T) {
-	c := proxyContext(t, corev1alpha1.ComponentSpec{})
+	c := proxyContext(t, oecorev1.ComponentSpec{})
 
 	pooler := buildPooler(c, c.Instance().Spec.Components[common.ComponentProxy], mustProxyParams(t, c), true, poolerName(c.Name()), cnpgv1.PoolerTypeRW)
 
@@ -113,25 +113,25 @@ func TestBuildPoolerRequireTLS(t *testing.T) {
 func TestValidateProxy(t *testing.T) {
 	tests := []struct {
 		name    string
-		engine  corev1alpha1.ComponentSpec
-		proxy   corev1alpha1.ComponentSpec
+		engine  oecorev1.ComponentSpec
+		proxy   oecorev1.ComponentSpec
 		wantErr string
 	}{
 		{name: "transaction", proxy: proxyComponent(`{"poolMode":"transaction"}`, ptr.To(int32(1)), nil)},
 		{name: "session", proxy: proxyComponent(`{"poolMode":"session"}`, nil, nil)},
-		{name: "omitted mode", proxy: corev1alpha1.ComponentSpec{}},
+		{name: "omitted mode", proxy: oecorev1.ComponentSpec{}},
 		{name: "statement is not a CloudNativePG mode", proxy: proxyComponent(`{"poolMode":"statement"}`, nil, nil), wantErr: "statement"},
 		{name: "zero replicas", proxy: proxyComponent("", ptr.To(int32(0)), nil), wantErr: "at least 1"},
-		{name: "pgbouncer type", proxy: corev1alpha1.ComponentSpec{Type: common.ComponentTypePgbouncer}},
-		{name: "unknown type", proxy: corev1alpha1.ComponentSpec{Type: "pgpool"}, wantErr: "pgpool"},
+		{name: "pgbouncer type", proxy: oecorev1.ComponentSpec{Type: common.ComponentTypePgbouncer}},
+		{name: "unknown type", proxy: oecorev1.ComponentSpec{Type: "pgpool"}, wantErr: "pgpool"},
 		{
 			name:   "readOnly with two engine replicas",
-			engine: corev1alpha1.ComponentSpec{Replicas: ptr.To(int32(2))},
+			engine: oecorev1.ComponentSpec{Replicas: ptr.To(int32(2))},
 			proxy:  proxyComponent(`{"readOnly":true}`, ptr.To(int32(1)), nil),
 		},
 		{
 			name:    "readOnly with one engine replica",
-			engine:  corev1alpha1.ComponentSpec{Replicas: ptr.To(int32(1))},
+			engine:  oecorev1.ComponentSpec{Replicas: ptr.To(int32(1))},
 			proxy:   proxyComponent(`{"readOnly":true}`, ptr.To(int32(1)), nil),
 			wantErr: "at least 2 engine replicas",
 		},
@@ -185,7 +185,7 @@ func TestValidateProxy(t *testing.T) {
 }
 
 func TestValidateProxyRejectsANameTheServiceCannotUse(t *testing.T) {
-	c := proxyContext(t, corev1alpha1.ComponentSpec{})
+	c := proxyContext(t, oecorev1.ComponentSpec{})
 	c.Instance().Name = strings.Repeat("a", 60)
 	if err := validateProxy(c.Instance()); err == nil {
 		t.Fatal("expected the pooler Service name to be rejected")
@@ -194,7 +194,7 @@ func TestValidateProxyRejectsANameTheServiceCannotUse(t *testing.T) {
 
 func TestValidateProxyRejectsAReadOnlyNameTheServiceCannotUse(t *testing.T) {
 	c := proxyContext(t, proxyComponent(`{"readOnly":true}`, ptr.To(int32(1)), nil))
-	c.Instance().Spec.Components[common.ComponentEngine] = corev1alpha1.ComponentSpec{Replicas: ptr.To(int32(2))}
+	c.Instance().Spec.Components[common.ComponentEngine] = oecorev1.ComponentSpec{Replicas: ptr.To(int32(2))}
 	// "-pooler" fits in 63 chars at length 56; "-pooler-ro" does not.
 	c.Instance().Name = strings.Repeat("a", 56)
 	if err := validateProxy(c.Instance()); err == nil {
@@ -435,7 +435,7 @@ func TestPoolerConnectionDetails(t *testing.T) {
 		// Pending LB address must not keep the Instance from Ready when a proxy is set.
 		lb := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "pg-rw-lb", Namespace: testNamespace}}
 		got := proxyStatusWithService(t, cluster, secret, nil,
-			&corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer},
+			&oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			pooler, poolerDeployment("pg-pooler", 1), lb)
 		if !got.Converged {
 			t.Fatalf("converged = false (%s)", got.Message)
@@ -451,7 +451,7 @@ func proxyStatus(t *testing.T, cluster *cnpgv1.Cluster, secret *corev1.Secret, p
 	return proxyStatusWithService(t, cluster, secret, proxyParams, nil, objs...)
 }
 
-func proxyStatusWithService(t *testing.T, cluster *cnpgv1.Cluster, secret *corev1.Secret, proxyParams *runtime.RawExtension, service *corev1alpha1.Service, objs ...client.Object) controller.Status {
+func proxyStatusWithService(t *testing.T, cluster *cnpgv1.Cluster, secret *corev1.Secret, proxyParams *runtime.RawExtension, service *oecorev1.Service, objs ...client.Object) controller.Status {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	for _, add := range []func(*runtime.Scheme) error{cnpgv1.AddToScheme, corev1.AddToScheme, appsv1.AddToScheme} {
@@ -459,10 +459,10 @@ func proxyStatusWithService(t *testing.T, cluster *cnpgv1.Cluster, secret *corev
 			t.Fatal(err)
 		}
 	}
-	proxy := corev1alpha1.ComponentSpec{Parameters: proxyParams}
-	instance := &corev1alpha1.Instance{
+	proxy := oecorev1.ComponentSpec{Parameters: proxyParams}
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
-		Spec: corev1alpha1.InstanceSpec{Components: map[string]corev1alpha1.ComponentSpec{
+		Spec: oecorev1.InstanceSpec{Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentEngine: {Service: service},
 			common.ComponentProxy:  proxy,
 		}},
@@ -514,8 +514,8 @@ func TestInstanceOfPoolerDeployment(t *testing.T) {
 	}
 }
 
-func proxyComponent(parameters string, replicas *int32, resources *corev1.ResourceRequirements) corev1alpha1.ComponentSpec {
-	spec := corev1alpha1.ComponentSpec{Replicas: replicas, Resources: resources}
+func proxyComponent(parameters string, replicas *int32, resources *corev1.ResourceRequirements) oecorev1.ComponentSpec {
+	spec := oecorev1.ComponentSpec{Replicas: replicas, Resources: resources}
 	if parameters != "" {
 		spec.Parameters = &runtime.RawExtension{Raw: []byte(parameters)}
 	}
@@ -529,23 +529,23 @@ func proxyResources() *corev1.ResourceRequirements {
 	}
 }
 
-func proxyContext(t *testing.T, proxy ...corev1alpha1.ComponentSpec) *controller.Context {
+func proxyContext(t *testing.T, proxy ...oecorev1.ComponentSpec) *controller.Context {
 	t.Helper()
 	c, _ := proxyContextWithClient(t, proxy...)
 	return c
 }
 
-func proxyContextWithClient(t *testing.T, proxy ...corev1alpha1.ComponentSpec) (*controller.Context, client.Client) {
+func proxyContextWithClient(t *testing.T, proxy ...oecorev1.ComponentSpec) (*controller.Context, client.Client) {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	for _, add := range []func(*runtime.Scheme) error{cnpgv1.AddToScheme, corev1.AddToScheme, corev1alpha1.AddToScheme} {
+	for _, add := range []func(*runtime.Scheme) error{cnpgv1.AddToScheme, corev1.AddToScheme, oecorev1.AddToScheme} {
 		if err := add(scheme); err != nil {
 			t.Fatal(err)
 		}
 	}
-	instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: "uid"}}
+	instance := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: "uid"}}
 	if len(proxy) > 0 {
-		instance.Spec.Components = map[string]corev1alpha1.ComponentSpec{common.ComponentProxy: proxy[0]}
+		instance.Spec.Components = map[string]oecorev1.ComponentSpec{common.ComponentProxy: proxy[0]}
 	}
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(instance).Build()
 	return controller.NewContext(context.Background(), cl, instance, common.ProviderName), cl

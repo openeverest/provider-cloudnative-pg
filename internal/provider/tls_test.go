@@ -16,7 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition"
@@ -27,7 +27,7 @@ func tlsScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	for _, add := range []func(*runtime.Scheme) error{
-		corev1.AddToScheme, cnpgv1.AddToScheme, corev1alpha1.AddToScheme, cmv1.AddToScheme,
+		corev1.AddToScheme, cnpgv1.AddToScheme, oecorev1.AddToScheme, cmv1.AddToScheme,
 	} {
 		if err := add(scheme); err != nil {
 			t.Fatal(err)
@@ -38,7 +38,7 @@ func tlsScheme(t *testing.T) *runtime.Scheme {
 
 func tlsContext(t *testing.T, objects ...client.Object) (*controller.Context, client.Client) {
 	t.Helper()
-	instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: "instance-uid"}}
+	instance := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: "instance-uid"}}
 	cl := fake.NewClientBuilder().WithScheme(tlsScheme(t)).WithObjects(append([]client.Object{instance}, objects...)...).Build()
 	return controller.NewContext(context.Background(), cl, instance, "cloudnative-pg"), cl
 }

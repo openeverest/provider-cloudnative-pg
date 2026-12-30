@@ -137,7 +137,7 @@ spec:
         - script:
             content: kubectl -n $NAMESPACE delete instance/test-cnpg-admission --wait=false --ignore-not-found
         - wait:
-            apiVersion: core.openeverest.io/v1alpha1
+            apiVersion: core.openeverest.io/v1
             kind: Instance
             name: test-cnpg-admission
             timeout: 2m
