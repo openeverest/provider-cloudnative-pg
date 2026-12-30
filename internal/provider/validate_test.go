@@ -111,21 +111,21 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name:   "configuration",
-			mutate: engineParameters(`{"configuration":"max_connections = 200\nwork_mem = '8MB'","postgresql":{"parameters":{"shared_buffers":"256MB"}}}`),
+			mutate: engineParameters(`{"configuration":{"max_connections":"200","work_mem":"8MB"},"postgresql":{"parameters":{"shared_buffers":"256MB"}}}`),
 		},
 		{
-			name:   "configuration that does not parse",
-			mutate: engineParameters(`{"configuration":"max_connections"}`),
+			name:   "invalid configuration parameter name",
+			mutate: engineParameters(`{"configuration":{"max connections":"200"}}`),
 			want:   []string{"spec.components[engine].parameters.configuration"},
 		},
 		{
 			name:   "configuration repeating postgresql.parameters",
-			mutate: engineParameters(`{"configuration":"max_connections = 200","postgresql":{"parameters":{"max_connections":"100"}}}`),
+			mutate: engineParameters(`{"configuration":{"max_connections":"200"},"postgresql":{"parameters":{"max_connections":"100"}}}`),
 			want:   []string{"spec.components[engine].parameters.configuration"},
 		},
 		{
 			name:   "parameter CloudNativePG manages in configuration",
-			mutate: engineParameters(`{"configuration":"port = 6432"}`),
+			mutate: engineParameters(`{"configuration":{"port":"6432"}}`),
 			want:   []string{"spec.components[engine].parameters.configuration"},
 		},
 		{
@@ -135,7 +135,7 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name:   "pg_stat_statements parameters in configuration with the extension off",
-			mutate: engineParameters(`{"extensions":{"pgStatStatements":{"enabled":false}},"configuration":"pg_stat_statements.max = 1000"}`),
+			mutate: engineParameters(`{"extensions":{"pgStatStatements":{"enabled":false}},"configuration":{"pg_stat_statements.max":"1000"}}`),
 			want:   []string{"spec.components[engine].parameters.extensions.pgStatStatements"},
 		},
 		{

@@ -34,9 +34,9 @@ spec:
         extensions:
           pgvector:
             enabled: true
-        configuration: |
+        configuration:
           # set from the UI's PostgreSQL configuration field
-          work_mem = '8MB'
+          work_mem: "8MB"
         postgresql:
           parameters:
             max_connections: "100"

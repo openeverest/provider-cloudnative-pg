@@ -44,19 +44,16 @@ type CNPGCustomSpec struct {
 	// Applied by CNPG with a configuration reload, no restart.
 	PgHBA string `json:"pgHBA,omitempty"`
 
-	// Configuration sets PostgreSQL parameters in postgresql.conf syntax, one
-	// per line, such as
+	// Configuration sets PostgreSQL parameters as a map of name to value, such as
 	//
-	//   max_connections = 200
-	//   shared_buffers = '512MB'
+	//   max_connections: "200"
+	//   shared_buffers: "512MB"
 	//
-	// The "=" is optional, blank lines and # comments are ignored, and values
-	// with blanks are single-quoted. The parameters are added to
-	// postgresql.parameters; a parameter cannot be set in both, nor twice.
-	// Parameters CloudNativePG manages itself (port, archive_mode, ssl, ...)
-	// are refused. CNPG reloads PostgreSQL, or restarts the instances for
-	// parameters that need it.
-	Configuration string `json:"configuration,omitempty"`
+	// The parameters are added to postgresql.parameters; a parameter cannot be
+	// set in both. Parameters CloudNativePG manages itself (port, archive_mode,
+	// ssl, ...) are refused. CNPG reloads PostgreSQL, or restarts the instances
+	// for parameters that need it.
+	Configuration map[string]string `json:"configuration,omitempty"`
 
 	// WALStorage provisions a separate WAL PVC per PostgreSQL instance using
 	// CNPG's native storage configuration. Once enabled it cannot be removed.

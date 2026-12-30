@@ -19,6 +19,6 @@ spec:
       storage:
         size: 1Gi
       parameters:
-        configuration: |
-          max_connections = 50
-          port = 6432
+        configuration:
+          max_connections: "50"
+          port: "6432"
