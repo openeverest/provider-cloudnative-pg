@@ -234,6 +234,7 @@ func buildVolumeSnapshotScheduledBackups(c *controller.Context) ([]cnpgv1.Schedu
 				// Produced Backups stay unowned so mirrored OpenEverest Backups can take controller ownership.
 				BackupOwnerReference: "none",
 				Method:               cnpgv1.BackupMethodVolumeSnapshot,
+				Target: cnpgv1.BackupTargetPrimary,
 			},
 		})
 	}

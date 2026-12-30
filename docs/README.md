@@ -336,6 +336,13 @@ Instance has [`walStorage`](#separate-wal-volume), CloudNativePG snapshots
 PGDATA and the tablespaces; it skips the WAL volume. Recovery of that backup
 still needs the WAL archive.
 
+The provider sets `target: primary` on every on-demand and scheduled volume
+snapshot backup, overriding CloudNativePG's `prefer-standby` default.
+Recovery stops at the backup's `status.endLSN`. On a standby of an idle
+source, `endLSN` can be the very end of the WAL, so recovery finds no
+record to stop at and fails with
+`recovery ended before configured recovery target was reached`.
+
 When backups are enabled and the BackupClass supports volume snapshots, the
 provider writes an empty `volumeSnapshot` stanza even if the Instance omits
 `spec.backup.volumeSnapshot`. An on-demand Backup with `spec.volumeSnapshot`
@@ -410,8 +417,8 @@ reads that archive through a dedicated `<instance>-restore-source-<hash>`
 ObjectStore. A source Instance with no WAL archive cannot restore an online
 snapshot Backup (`WALArchiveRequired`). OpenEverest admits `spec.dataSource`
 only when the restored Instance has `spec.backup.enabled=true`. Recovery
-stops at the CloudNativePG Backup `status.stoppedAt`
-(`recoveryTarget.targetTime`). CloudNativePG admission requires
+stops at the CloudNativePG Backup `status.endLSN`
+(`recoveryTarget.targetLSN`). CloudNativePG admission requires
 `recoveryTarget.backupID` for `targetImmediate` unless
 `recovery.volumeSnapshots` is set; this provider recovers through
 `recovery.backup`, and volume snapshot Backups have no Barman `backupId`.
@@ -1534,7 +1541,8 @@ Quick start commands: [Development](../README.md#development).
   that deleting a `Delete` Backup removes them.
   `backup-volume-snapshot` (`make test-e2e-cluster-backup-volume-snapshot`) takes an
   on-demand Backup with `spec.volumeSnapshot` on CSI hostpath storage, restores it into a
-  new Instance through `spec.dataSource`, mirrors a scheduled snapshot Backup, then deletes
+  new Instance through `spec.dataSource`, repeats that with 2 replicas on an idle source
+  and checks the snapshot comes from the primary, mirrors a scheduled snapshot Backup, then deletes
   the Backups with `deletionPolicy: Delete` and checks the VolumeSnapshots are gone.
   k3d `local-path` cannot snapshot; the suite and e2e platform run `make install-csi-snapshots`.
   CloudNativePG enables this backup method only when the VolumeSnapshot CRDs exist at

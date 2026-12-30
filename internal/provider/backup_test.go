@@ -676,6 +676,9 @@ func TestSyncBackupVolumeSnapshot(t *testing.T) {
 			if tt.wantCNPGBackup && cnpgBackup.Spec.Method != tt.wantMethod {
 				t.Fatalf("method = %q, want %q", cnpgBackup.Spec.Method, tt.wantMethod)
 			}
+			if tt.wantCNPGBackup && cnpgBackup.Spec.Target != cnpgv1.BackupTargetPrimary {
+				t.Fatalf("target = %q, want %q", cnpgBackup.Spec.Target, cnpgv1.BackupTargetPrimary)
+			}
 			if tt.wantCNPGBackup && cnpgBackup.Spec.PluginConfiguration != nil {
 				t.Fatalf("volume snapshot backup must not set PluginConfiguration")
 			}

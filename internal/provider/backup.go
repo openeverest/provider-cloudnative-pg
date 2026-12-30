@@ -90,6 +90,7 @@ func syncVolumeSnapshotBackup(
 			cnpgBackup.Spec = cnpgv1.BackupSpec{
 				Cluster: cnpgv1.LocalObjectReference{Name: c.Name()},
 				Method:  cnpgv1.BackupMethodVolumeSnapshot,
+				Target: cnpgv1.BackupTargetPrimary,
 			}
 		}
 		return controllerutil.SetControllerReference(backup, cnpgBackup, c.Client().Scheme())

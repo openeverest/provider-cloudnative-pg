@@ -303,6 +303,9 @@ func TestSyncVolumeSnapshotScheduledBackups(t *testing.T) {
 	if got.Spec.Method != cnpgv1.BackupMethodVolumeSnapshot {
 		t.Errorf("method = %q, want volumeSnapshot", got.Spec.Method)
 	}
+	if got.Spec.Target != cnpgv1.BackupTargetPrimary {
+		t.Errorf("target = %q, want primary", got.Spec.Target)
+	}
 	if got.Spec.Schedule != "0 0 2 * * *" {
 		t.Errorf("schedule = %q, want seconds-prefixed cron", got.Spec.Schedule)
 	}

@@ -8,8 +8,9 @@ spec:
     CSI volumeSnapshot backups on the full OpenEverest platform: the provider
     writes Cluster.spec.backup.volumeSnapshot, takes an on-demand Backup,
     restores it into a new Instance through spec.dataSource with no writes
-    on the source after the Backup, mirrors a scheduled snapshot Backup,
-    and deletes VolumeSnapshots with the Backup.
+    on the source after the Backup, repeats that with 2 replicas on the
+    source (the snapshot must come from the primary), mirrors a scheduled
+    snapshot Backup, and deletes VolumeSnapshots with the Backup.
     After that, a missing className is rejected and then dropped: the Cluster
     keeps applying (scale is not ignored). Needs csi-hostpath-sc and a WAL
     archive (online snapshot recovery); install via make install-csi-snapshots.
@@ -19,7 +20,7 @@ spec:
     - script:
         content: kubectl get backup.backup.openeverest.io,backup.postgresql.cnpg.io,volumesnapshot,restore.backup.openeverest.io -n "$NAMESPACE" -o yaml
     - script:
-        content: kubectl describe cluster/vs-backup-test cluster/vs-restore-test -n "$NAMESPACE"
+        content: kubectl describe cluster/vs-backup-test cluster/vs-restore-test cluster/vs-ha-restore-test -n "$NAMESPACE"
     - podLogs:
         namespace: provider-system
         selector: app.kubernetes.io/name=provider-cloudnative-pg
@@ -124,6 +125,77 @@ spec:
               target_time="$(kubectl get cluster/vs-restore-test -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.recovery.recoveryTarget.targetTime}')"
               test -z "$target_time"
 
+    - name: scale-source-to-two-replicas
+      try:
+        - script:
+            timeout: 600s
+            content: |
+              set -eu
+              # Free the first restored Instance before adding a standby.
+              kubectl delete instance/vs-restore-test -n "$NAMESPACE" --wait=true --timeout=120s
+              kubectl patch instance/vs-backup-test -n "$NAMESPACE" --type=json \
+                -p '[{"op":"replace","path":"/spec/components/engine/replicas","value":2}]'
+              kubectl wait --for=jsonpath='{.status.readyInstances}'=2 \
+                cluster/vs-backup-test -n "$NAMESPACE" --timeout=400s
+              kubectl wait --for=condition=Ready cluster/vs-backup-test -n "$NAMESPACE" --timeout=60s
+              primary="$(kubectl get cluster/vs-backup-test -n "$NAMESPACE" -o jsonpath='{.status.currentPrimary}')"
+              test -n "$primary"
+              # A streaming standby must exist, or CloudNativePG's default
+              # prefer-standby would fall back to the primary and hide a
+              # missing target: primary.
+              streaming=""
+              for i in $(seq 1 30); do
+                streaming="$(kubectl exec -n "$NAMESPACE" "$primary" -c postgres -- psql -tAc \
+                  "SELECT count(*) FROM pg_stat_replication WHERE usename = 'streaming_replica' AND state = 'streaming'" || true)"
+                if [ "$streaming" = 1 ]; then
+                  break
+                fi
+                sleep 2
+              done
+              test "$streaming" = 1
+
+    - name: ha-volume-snapshot-backup-on-primary
+      try:
+        - apply:
+            file: 35-create-ha-backup.yaml
+        - script:
+            timeout: 360s
+            content: |
+              set -eu
+              kubectl wait --for=jsonpath='{.status.state}'=Succeeded backup.backup.openeverest.io/ha-vs-backup -n "$NAMESPACE" --timeout=330s
+              kubectl get backup.postgresql.cnpg.io/ha-vs-backup -n "$NAMESPACE" -o jsonpath='{.spec.target}' | grep -qx primary
+              primary="$(kubectl get cluster/vs-backup-test -n "$NAMESPACE" -o jsonpath='{.status.currentPrimary}')"
+              test -n "$primary"
+              taken_on="$(kubectl get backup.postgresql.cnpg.io/ha-vs-backup -n "$NAMESPACE" -o jsonpath='{.status.instanceID.podName}')"
+              echo "snapshot taken on $taken_on (primary: $primary)"
+              test "$taken_on" = "$primary"
+
+    - name: restore-from-idle-ha-source
+      try:
+        - apply:
+            file: 36-ha-restore.yaml
+        - script:
+            timeout: 720s
+            content: |
+              set -eu
+              # No writes on the source after the Backup. A snapshot of a
+              # standby can record the very end of the WAL as endLSN, and
+              # recovery then fails before reaching targetLSN.
+              kubectl wait --for=create restore.backup.openeverest.io/vs-ha-restore-test-datasource -n "$NAMESPACE" --timeout=120s
+              kubectl wait --for=create cluster/vs-ha-restore-test -n "$NAMESPACE" --timeout=120s
+              kubectl wait --for=condition=Ready cluster/vs-ha-restore-test -n "$NAMESPACE" --timeout=480s
+              kubectl wait --for=condition=DataSourceReady instance/vs-ha-restore-test -n "$NAMESPACE" --timeout=120s
+              kubectl wait --for=jsonpath='{.status.state}'=Succeeded restore.backup.openeverest.io/vs-ha-restore-test-datasource -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=condition=Ready instance/vs-ha-restore-test -n "$NAMESPACE" --timeout=120s
+              got="$(kubectl exec -n "$NAMESPACE" vs-ha-restore-test-1 -c postgres -- psql -v ON_ERROR_STOP=1 -d app -tAc 'SELECT note FROM e2e_vs_restore WHERE id = 1')"
+              echo "restored row: $got"
+              test "$got" = snapshot
+              kubectl get cluster/vs-ha-restore-test -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.recovery.backup.name}' | grep -qx ha-vs-backup
+              end_lsn="$(kubectl get backup.postgresql.cnpg.io/ha-vs-backup -n "$NAMESPACE" -o jsonpath='{.status.endLSN}')"
+              test -n "$end_lsn"
+              target_lsn="$(kubectl get cluster/vs-ha-restore-test -n "$NAMESPACE" -o jsonpath='{.spec.bootstrap.recovery.recoveryTarget.targetLSN}')"
+              test "$target_lsn" = "$end_lsn"
+
     - name: scheduled-snapshot-backup-is-mirrored
       try:
         - apply:
@@ -134,6 +206,7 @@ spec:
               set -e
               kubectl wait --for=create scheduledbackup/vs-backup-test-every-minute -n "$NAMESPACE" --timeout=60s
               kubectl get scheduledbackup/vs-backup-test-every-minute -n "$NAMESPACE" -o jsonpath='{.spec.method}' | grep -qx volumeSnapshot
+              kubectl get scheduledbackup/vs-backup-test-every-minute -n "$NAMESPACE" -o jsonpath='{.spec.target}' | grep -qx primary
               # Wait for one produced Backup, then for the provider to mirror it.
               name=""
               for i in $(seq 1 36); do
@@ -158,10 +231,31 @@ spec:
                 backup.backup.openeverest.io/"$name" -n "$NAMESPACE" --timeout=330s
               kubectl wait --for=jsonpath='{.status.readyToUse}'=true \
                 volumesnapshot/"$name" -n "$NAMESPACE" --timeout=30s
+              kubectl get backup.postgresql.cnpg.io/"$name" -n "$NAMESPACE" -o jsonpath='{.spec.target}' | grep -qx primary
+              primary="$(kubectl get cluster/vs-backup-test -n "$NAMESPACE" -o jsonpath='{.status.currentPrimary}')"
+              test -n "$primary"
+              taken_on="$(kubectl get backup.postgresql.cnpg.io/"$name" -n "$NAMESPACE" -o jsonpath='{.status.instanceID.podName}')"
+              echo "scheduled snapshot taken on $taken_on (primary: $primary)"
+              test "$taken_on" = "$primary"
               kubectl patch instance/vs-backup-test -n "$NAMESPACE" --type=json \
                 -p '[{"op":"replace","path":"/spec/backup/volumeSnapshot/schedules","value":[]}]'
               kubectl wait --for=delete scheduledbackup/vs-backup-test-every-minute \
                 -n "$NAMESPACE" --timeout=60s
+
+    - name: scale-source-back-to-one-replica
+      try:
+        - script:
+            timeout: 360s
+            content: |
+              set -eu
+              kubectl delete instance/vs-ha-restore-test -n "$NAMESPACE" --wait=true --timeout=120s
+              # The next step checks that scaling to 2 still applies.
+              kubectl patch instance/vs-backup-test -n "$NAMESPACE" --type=json \
+                -p '[{"op":"replace","path":"/spec/components/engine/replicas","value":1}]'
+              kubectl wait --for=jsonpath='{.spec.instances}'=1 \
+                cluster/vs-backup-test -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=delete pod/vs-backup-test-2 -n "$NAMESPACE" --timeout=120s
+              kubectl wait --for=condition=Ready cluster/vs-backup-test -n "$NAMESPACE" --timeout=60s
 
     - name: rejected-class-then-drop
       try:
@@ -223,7 +317,7 @@ spec:
             timeout: 420s
             content: |
               set -eu
-              kubectl delete instance/vs-restore-test -n "$NAMESPACE" --ignore-not-found --wait=true --timeout=120s
+              kubectl delete instance/vs-restore-test instance/vs-ha-restore-test -n "$NAMESPACE" --ignore-not-found --wait=true --timeout=120s
               kubectl delete backups.backup.openeverest.io --all -n "$NAMESPACE" --wait=true --timeout=120s
               for i in $(seq 1 12); do
                 if [ -z "$(kubectl get volumesnapshot -n "$NAMESPACE" -o name)" ]; then
@@ -233,5 +327,5 @@ spec:
               done
               test -z "$(kubectl get volumesnapshot -n "$NAMESPACE" -o name)"
               kubectl delete instance/vs-backup-test -n "$NAMESPACE" --wait=true --timeout=110s
-              kubectl wait --for=delete cluster/vs-backup-test cluster/vs-restore-test -n "$NAMESPACE" --timeout=60s
-              kubectl wait --for=delete pod -l 'cnpg.io/cluster in (vs-backup-test,vs-restore-test)' -n "$NAMESPACE" --timeout=180s
+              kubectl wait --for=delete cluster/vs-backup-test cluster/vs-restore-test cluster/vs-ha-restore-test -n "$NAMESPACE" --timeout=60s
+              kubectl wait --for=delete pod -l 'cnpg.io/cluster in (vs-backup-test,vs-restore-test,vs-ha-restore-test)' -n "$NAMESPACE" --timeout=180s
