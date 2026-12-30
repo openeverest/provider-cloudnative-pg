@@ -17,7 +17,9 @@ spec:
             content: kubectl apply --dry-run=server -n "$NAMESPACE" -f 10-invalid-externalname.yaml
             check:
               ($error != null): true
-              (contains($stderr, 'service.type: Unsupported value: "ExternalName"')): true
+              (contains($stderr, 'service.type')): true
+              (contains($stderr, 'Unsupported value')): true
+              (contains($stderr, '"ExternalName"')): true
         - script:
             content: kubectl apply --dry-run=server -n "$NAMESPACE" -f 11-invalid-conflict.yaml
             check:

@@ -80,7 +80,7 @@ spec:
             timeout: 60s
             content: |
               set -eu
-              store="objectstore -l cloudnative-pg.providers.openeverest.io/storage=s3mock-s3,app.kubernetes.io/instance=backup-test"
+              store="objectstore -l cloudnative-pg.providers.openeverest.io/storage=s3mock-s3,core.openeverest.io/instance=backup-test"
               kubectl wait --for=jsonpath='{.spec.retentionPolicy}'=30d $store -n "$NAMESPACE" --timeout=30s
               # The Instance archives under its own path in the storage.
               uid="$(kubectl get instance/backup-test -n "$NAMESPACE" -o jsonpath='{.metadata.uid}')"
