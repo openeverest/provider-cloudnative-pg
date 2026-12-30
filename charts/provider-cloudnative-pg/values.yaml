@@ -174,7 +174,7 @@ extensionCatalog:
           maxVersion: "18.8"
           sqlVersion: "2.32.3"
           image:
-            reference: ghcr.io/solanicaio/timescaledb-oss-testing:2.32.3-202612301211-18.7-trixie@sha256:1ba7a134adf8f8310b2c5119ef062698f5fa58a867ea98f0289d2be6eca30e21
+            reference: ghcr.io/solanicaio/timescaledb-oss:2.32.3-202612301428-18.7-trixie@sha256:af8b8936a492bd16864f987fec54301168b5dc348623e2f3314fd844c495d75d
         - name: timescaledb-oss-pre-18-7
           source: solanicaio/postgresql-extensions
           supportLevel: managed
@@ -183,7 +183,7 @@ extensionCatalog:
           maxVersion: "18.7"
           sqlVersion: "2.32.3"
           image:
-            reference: ghcr.io/solanicaio/timescaledb-oss-testing:2.32.3-202612301211-18.6-trixie@sha256:402f323b9d6ce24b55563be07b22d1c66e0c845c4ab271e0d70c53bd24627f9f
+            reference: ghcr.io/solanicaio/timescaledb-oss:2.32.3-202612301428-18.6-trixie@sha256:1bac12236ac9f1091205940878f06a3acf3c4fbbb33be668f46ced601d6d06ed
         # Timescale License (TSL) components: internal use only, or with a
         # license from Timescale. Built for PostgreSQL 18.6 and 18.7.
         - name: timescaledb
@@ -193,7 +193,7 @@ extensionCatalog:
           maxVersion: "18.8"
           sqlVersion: "2.32.3"
           image:
-            reference: ghcr.io/solanicaio/timescaledb-testing:2.32.3-202612301211-18.7-trixie@sha256:7a323d68aa0bfa3d280d4bec439a51401f6b5f1f5a853f7026cb420c2f76f62e
+            reference: ghcr.io/solanicaio/timescaledb:2.32.3-202612301428-18.7-trixie@sha256:d64a3dcfc889affba2cf17310409b42c9a2a59cd1bd5a31c6967d85a18205994
         - name: timescaledb-pre-18-7
           source: solanicaio/postgresql-extensions
           supportLevel: managed
