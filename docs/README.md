@@ -412,7 +412,8 @@ Restore a succeeded volume snapshot Backup into a new Instance with
 `spec.dataSource`. The provider points CloudNativePG at that Backup
 (`bootstrap.recovery.backup`). This provider takes CloudNativePG's default
 online/hot snapshots, so recovery also needs the source Instance WAL
-archive: keep a BackupStorage on the source Instance. The restored Cluster
+archive: keep a BackupStorage on the source Instance until the restore has
+succeeded. The restored Cluster
 reads that archive through a dedicated `<instance>-restore-source-<hash>`
 ObjectStore. A source Instance with no WAL archive cannot restore an online
 snapshot Backup (`WALArchiveRequired`). OpenEverest admits `spec.dataSource`
@@ -1589,4 +1590,3 @@ kubectl logs -n everest-system deploy/provider-cloudnative-pg -f
 | `BackupConfigured=False` / reason `VolumeSnapshotRejected` | The named VolumeSnapshotClass is missing. Create it; the provider requeues Instances that named it when VolumeSnapshotClass is watched |
 | `BackupConfigured=False` / reason `VolumeSnapshotCRDMissing` | Install the VolumeSnapshot CRDs and snapshot-controller, then restart CloudNativePG and this provider |
 | Backup / restore stuck | Check Barman plugin pods, `ObjectStore` / Backup CRs, and BackupStorage credentials. Restoring an online volume snapshot Backup needs the source Instance WAL archive |
-

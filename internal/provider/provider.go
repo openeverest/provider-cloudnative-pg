@@ -193,7 +193,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 	}
 
 	if c.Instance().Spec.DataSource != nil {
-		recovery, externalClusters, err := barman.BuildRecoveryConfig(c, custom)
+		recovery, externalClusters, err := barman.SyncRecoveryConfig(c, custom, dataSource.State)
 		if err != nil {
 			return err
 		}
