@@ -596,6 +596,14 @@ func TestSyncBackupVolumeSnapshot(t *testing.T) {
 			wantMsg:   "waiting for CloudNativePG cluster volume snapshot configuration",
 		},
 		{
+			name:           "fails volumeSnapshot backup without a WAL archive storage",
+			instance:       instanceWithStorage(true),
+			cluster:        clusterWithSnapshot(),
+			wantState:      backupv1alpha1.BackupStateFailed,
+			wantCNPGBackup: false,
+			wantMsg:        "requires a BackupStorage",
+		},
+		{
 			name:           "maps completed snapshot backup",
 			instance:       instanceWithStorage(true, "s3"),
 			cluster:        clusterWithSnapshot(),
@@ -667,6 +675,9 @@ func TestSyncBackupVolumeSnapshot(t *testing.T) {
 			}
 			if tt.wantCNPGBackup && cnpgBackup.Spec.Method != tt.wantMethod {
 				t.Fatalf("method = %q, want %q", cnpgBackup.Spec.Method, tt.wantMethod)
+			}
+			if tt.wantCNPGBackup && cnpgBackup.Spec.Target != cnpgv1.BackupTargetPrimary {
+				t.Fatalf("target = %q, want %q", cnpgBackup.Spec.Target, cnpgv1.BackupTargetPrimary)
 			}
 			if tt.wantCNPGBackup && cnpgBackup.Spec.PluginConfiguration != nil {
 				t.Fatalf("volume snapshot backup must not set PluginConfiguration")

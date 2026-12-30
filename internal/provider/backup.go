@@ -90,6 +90,7 @@ func syncVolumeSnapshotBackup(
 			cnpgBackup.Spec = cnpgv1.BackupSpec{
 				Cluster: cnpgv1.LocalObjectReference{Name: c.Name()},
 				Method:  cnpgv1.BackupMethodVolumeSnapshot,
+				Target: cnpgv1.BackupTargetPrimary,
 			}
 		}
 		return controllerutil.SetControllerReference(backup, cnpgBackup, c.Client().Scheme())
@@ -246,6 +247,18 @@ func volumeSnapshotBackupBlocker(instance *corev1alpha1.Instance, cluster *cnpgv
 		return &controller.BackupExecutionStatus{
 			State:   backupv1alpha1.BackupStatePending,
 			Message: "waiting for CloudNativePG cluster volume snapshot configuration",
+		}
+	}
+	// This provider takes CloudNativePG's default online snapshots.
+	// pg_backup_stop does not wait for the archiver when archive_mode is
+	// off, so a Backup with no storage can report Succeeded and then be
+	// unrestorable (WALArchiveRequired).
+	if len(instance.Spec.Backup.Storages) == 0 {
+		return &controller.BackupExecutionStatus{
+			State: backupv1alpha1.BackupStateFailed,
+			Message: fmt.Sprintf(
+				"volume snapshot Backup requires a BackupStorage on Instance %q: online snapshot recovery needs the WAL archive",
+				instance.Name),
 		}
 	}
 	return nil

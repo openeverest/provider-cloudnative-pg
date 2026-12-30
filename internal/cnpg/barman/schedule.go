@@ -209,6 +209,10 @@ func buildVolumeSnapshotScheduledBackups(c *controller.Context) ([]cnpgv1.Schedu
 	if cluster.Spec.Backup == nil || cluster.Spec.Backup.VolumeSnapshot == nil {
 		return nil, nil
 	}
+	// Online snapshot Backups need the WAL archive to be restorable.
+	if len(backup.Storages) == 0 {
+		return nil, nil
+	}
 
 	var scheduledBackups []cnpgv1.ScheduledBackup
 	for _, schedule := range backup.VolumeSnapshot.Schedules {
@@ -230,6 +234,7 @@ func buildVolumeSnapshotScheduledBackups(c *controller.Context) ([]cnpgv1.Schedu
 				// Produced Backups stay unowned so mirrored OpenEverest Backups can take controller ownership.
 				BackupOwnerReference: "none",
 				Method:               cnpgv1.BackupMethodVolumeSnapshot,
+				Target: cnpgv1.BackupTargetPrimary,
 			},
 		})
 	}

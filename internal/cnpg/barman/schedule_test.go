@@ -273,7 +273,8 @@ func TestSyncVolumeSnapshotScheduledBackups(t *testing.T) {
 	instance := &corev1alpha1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: types.UID("instance-uid")},
 		Spec: corev1alpha1.InstanceSpec{Backup: &corev1alpha1.InstanceBackupSpec{
-			Enabled: true,
+			Enabled:  true,
+			Storages: []corev1alpha1.InstanceBackupStorage{storageWithSchedules("s3")},
 			VolumeSnapshot: &corev1alpha1.InstanceBackupVolumeSnapshot{
 				ClassName: "csi-snap",
 				Schedules: []corev1alpha1.InstanceVolumeSnapshotSchedule{
@@ -289,7 +290,7 @@ func TestSyncVolumeSnapshotScheduledBackups(t *testing.T) {
 			VolumeSnapshot: &cnpgv1.VolumeSnapshotConfiguration{ClassName: "csi-snap"},
 		}},
 	}
-	ctx, cl := storageTestContext(t, instance, cluster)
+	ctx, cl := storageTestContext(t, instance, cluster, testBackupStorage("s3", minioParameters, nil))
 
 	if err := SyncScheduledBackups(ctx); err != nil {
 		t.Fatalf("sync: %v", err)
@@ -301,6 +302,9 @@ func TestSyncVolumeSnapshotScheduledBackups(t *testing.T) {
 	}
 	if got.Spec.Method != cnpgv1.BackupMethodVolumeSnapshot {
 		t.Errorf("method = %q, want volumeSnapshot", got.Spec.Method)
+	}
+	if got.Spec.Target != cnpgv1.BackupTargetPrimary {
+		t.Errorf("target = %q, want primary", got.Spec.Target)
 	}
 	if got.Spec.Schedule != "0 0 2 * * *" {
 		t.Errorf("schedule = %q, want seconds-prefixed cron", got.Spec.Schedule)
@@ -325,5 +329,33 @@ func TestSyncVolumeSnapshotScheduledBackups(t *testing.T) {
 	}
 	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "pg-daily-snap"}, &cnpgv1.ScheduledBackup{}); err == nil {
 		t.Error("snapshot ScheduledBackup remained after the Cluster lost its volumeSnapshot stanza")
+	}
+}
+
+func TestSyncVolumeSnapshotScheduledBackupsRequireStorage(t *testing.T) {
+	instance := &corev1alpha1.Instance{
+		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: types.UID("instance-uid")},
+		Spec: corev1alpha1.InstanceSpec{Backup: &corev1alpha1.InstanceBackupSpec{
+			Enabled: true,
+			VolumeSnapshot: &corev1alpha1.InstanceBackupVolumeSnapshot{
+				ClassName: "csi-snap",
+				Schedules: []corev1alpha1.InstanceVolumeSnapshotSchedule{
+					{Name: "daily-snap", Cron: "0 2 * * *", Enabled: true},
+				},
+			},
+		}},
+	}
+	cluster := &cnpgv1.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
+		Spec: cnpgv1.ClusterSpec{Backup: &cnpgv1.BackupConfiguration{
+			VolumeSnapshot: &cnpgv1.VolumeSnapshotConfiguration{ClassName: "csi-snap"},
+		}},
+	}
+	ctx, cl := storageTestContext(t, instance, cluster)
+	if err := SyncScheduledBackups(ctx); err != nil {
+		t.Fatalf("sync: %v", err)
+	}
+	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "pg-daily-snap"}, &cnpgv1.ScheduledBackup{}); err == nil {
+		t.Fatal("snapshot ScheduledBackup created without a BackupStorage")
 	}
 }

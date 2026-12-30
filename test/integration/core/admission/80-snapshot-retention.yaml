@@ -1,0 +1,32 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: test-cnpg-snapshot-retention
+spec:
+  providerRef:
+    name: provider-cloudnative-pg
+  components:
+    engine:
+      type: postgresql
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: "500m"
+          memory: 512Mi
+      storage:
+        size: 1Gi
+  backup:
+    enabled: true
+    classRef:
+      name: cnpg-barman-plugin
+    volumeSnapshot:
+      schedules:
+        - name: daily-snap
+          enabled: true
+          cron: "0 2 * * *"
+          retention:
+            type: time
+            duration: 30d
