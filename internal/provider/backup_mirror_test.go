@@ -54,6 +54,23 @@ func TestMirror(t *testing.T) {
 		}
 		return b
 	}
+	snapshotInstance := instance(common.ProviderName)
+	snapshotInstance.Spec.Backup.VolumeSnapshot = &corev1alpha1.InstanceBackupVolumeSnapshot{
+		Schedules: []corev1alpha1.InstanceVolumeSnapshotSchedule{
+			{Name: "daily-snap", Cron: "0 2 * * *", Enabled: true},
+		},
+	}
+	snapshotBackup := &cnpgv1.Backup{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "pg-daily-snap-20261005",
+			Namespace: "ns",
+			Labels:    map[string]string{cnpgutils.ParentScheduledBackupLabelName: "pg-daily-snap"},
+		},
+		Spec: cnpgv1.BackupSpec{
+			Cluster: cnpgv1.LocalObjectReference{Name: "pg"},
+			Method:  cnpgv1.BackupMethodVolumeSnapshot,
+		},
+	}
 
 	tests := []struct {
 		name     string
@@ -66,6 +83,7 @@ func TestMirror(t *testing.T) {
 		{name: "ScheduledBackup not managed by the instance", instance: instance(common.ProviderName), backup: scheduledBackup("manual")},
 		{name: "instance of another provider", instance: instance("other"), backup: scheduledBackup("pg-daily")},
 		{name: "instance missing", backup: scheduledBackup("pg-daily")},
+		{name: "scheduled volume snapshot backup", instance: snapshotInstance, backup: snapshotBackup, want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -93,8 +111,20 @@ func TestMirror(t *testing.T) {
 			if got.Spec.Origin.InstanceRef == nil || got.Spec.Origin.InstanceRef.Name != "pg" {
 				t.Errorf("origin = %+v, want instance pg", got.Spec.Origin)
 			}
-			if got.Spec.ClassRef.Name != "cnpg-barman-plugin" || got.Spec.StorageRef.Name != "s3" {
-				t.Errorf("classRef/storageRef = %q/%q", got.Spec.ClassRef.Name, got.Spec.StorageRef.Name)
+			if got.Spec.ClassRef.Name != "cnpg-barman-plugin" {
+				t.Errorf("classRef = %q, want cnpg-barman-plugin", got.Spec.ClassRef.Name)
+			}
+			if tt.backup.Spec.Method == cnpgv1.BackupMethodVolumeSnapshot {
+				if got.Spec.VolumeSnapshot == nil || got.Spec.StorageRef.Name != "" {
+					t.Errorf("snapshot target = %+v storageRef = %q", got.Spec.VolumeSnapshot, got.Spec.StorageRef.Name)
+				}
+				if got.Spec.ScheduleName != "daily-snap" || got.Spec.Parameters != nil {
+					t.Errorf("schedule = %q, parameters = %v", got.Spec.ScheduleName, got.Spec.Parameters)
+				}
+				return
+			}
+			if got.Spec.StorageRef.Name != "s3" {
+				t.Errorf("storageRef = %q, want s3", got.Spec.StorageRef.Name)
 			}
 			if got.Spec.ScheduleName != "daily" || got.Spec.Parameters == nil || string(got.Spec.Parameters.Raw) != string(params.Raw) {
 				t.Errorf("schedule = %q, parameters = %v", got.Spec.ScheduleName, got.Spec.Parameters)

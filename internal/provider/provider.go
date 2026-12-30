@@ -77,6 +77,7 @@ func New() *Provider {
 				batchv1.AddToScheme,
 				appsv1.AddToScheme,
 				cmv1.AddToScheme,
+				cnpg.AddVolumeSnapshotToScheme,
 			},
 		},
 	}
@@ -210,6 +211,12 @@ func (p *Provider) Sync(c *controller.Context) error {
 	}
 	if len(plugins) > 0 {
 		pg.Spec.Plugins = plugins
+	}
+
+	// CNPG volume snapshot backups need Cluster.spec.backup.volumeSnapshot
+	// alongside the Barman plugin (see CNPG appendix A). Both may be set.
+	if err := cnpg.ApplyVolumeSnapshotBackup(c, pg); err != nil {
+		return err
 	}
 
 	if err := cnpg.ApplyQueryStatisticsConfigMap(c, &custom); err != nil {

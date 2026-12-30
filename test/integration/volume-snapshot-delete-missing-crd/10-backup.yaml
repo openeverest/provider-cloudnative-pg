@@ -1,0 +1,13 @@
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Backup
+metadata:
+  name: vs-del-nocrd
+spec:
+  origin:
+    type: Instance
+    instanceRef:
+      name: vs-del-nocrd
+  classRef:
+    name: cnpg-barman-plugin
+  volumeSnapshot: {}
+  deletionPolicy: Delete

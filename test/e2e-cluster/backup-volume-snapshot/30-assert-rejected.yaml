@@ -1,0 +1,8 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: vs-backup-test
+status:
+  backup:
+    volumeSnapshot:
+      reason: VolumeSnapshotRejected

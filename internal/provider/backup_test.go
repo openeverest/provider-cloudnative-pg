@@ -17,10 +17,13 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg"
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg/barman"
 )
 
@@ -37,6 +40,10 @@ func cleanupScheme(t *testing.T) *runtime.Scheme {
 			t.Fatal(err)
 		}
 	}
+	snapGVK := schema.GroupVersionKind{Group: "snapshot.storage.k8s.io", Version: "v1", Kind: "VolumeSnapshot"}
+	scheme.AddKnownTypeWithName(snapGVK, &unstructured.Unstructured{})
+	scheme.AddKnownTypeWithName(schema.GroupVersionKind{Group: snapGVK.Group, Version: snapGVK.Version, Kind: "VolumeSnapshotList"}, &unstructured.UnstructuredList{})
+	metav1.AddToGroupVersion(scheme, snapGVK.GroupVersion())
 	return scheme
 }
 
@@ -167,6 +174,172 @@ func TestCleanupBackupByCNPGPhase(t *testing.T) {
 			}
 		})
 	}
+}
+
+func volumeSnapshotObject(name, backupName string) *unstructured.Unstructured {
+	snap := &unstructured.Unstructured{}
+	snap.SetGroupVersionKind(schema.GroupVersionKind{Group: "snapshot.storage.k8s.io", Version: "v1", Kind: "VolumeSnapshot"})
+	snap.SetNamespace(testNamespace)
+	snap.SetName(name)
+	snap.SetLabels(map[string]string{cnpg.VolumeSnapshotBackupNameLabel: backupName})
+	return snap
+}
+
+func TestCleanupBackupVolumeSnapshot(t *testing.T) {
+	completedSnapshotBackup := func() *cnpgv1.Backup {
+		return &cnpgv1.Backup{
+			ObjectMeta: metav1.ObjectMeta{Name: "b", Namespace: testNamespace},
+			Spec: cnpgv1.BackupSpec{
+				Cluster: cnpgv1.LocalObjectReference{Name: "pg"},
+				Method:  cnpgv1.BackupMethodVolumeSnapshot,
+			},
+			Status: cnpgv1.BackupStatus{
+				Phase:    cnpgv1.BackupPhaseCompleted,
+				BackupID: "b",
+			},
+		}
+	}
+	snapshotBackup := func(policy backupv1alpha1.BackupDeletionPolicy) *backupv1alpha1.Backup {
+		return &backupv1alpha1.Backup{
+			ObjectMeta: metav1.ObjectMeta{Name: "b", Namespace: testNamespace, UID: "backup-uid"},
+			Spec: backupv1alpha1.BackupSpec{
+				VolumeSnapshot: &backupv1alpha1.BackupVolumeSnapshot{},
+				DeletionPolicy: policy,
+			},
+		}
+	}
+
+	t.Run("Delete removes snapshots then the CNPG Backup and never a Barman Job", func(t *testing.T) {
+		instance := instanceWithStorage(true)
+		instance.Namespace = testNamespace
+		backup := snapshotBackup(backupv1alpha1.BackupDeletionPolicyDelete)
+		cnpgBackup := completedSnapshotBackup()
+		cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(
+			instance, backup, cnpgBackup,
+			volumeSnapshotObject("b", "b"),
+			volumeSnapshotObject("b-wal", "b"),
+			volumeSnapshotObject("other", "other"),
+		).Build()
+		c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+
+		done, err := (&Provider{}).CleanupBackup(c, backup)
+		if err != nil || done {
+			t.Fatalf("first pass done=%t err=%v; snapshots are deleted first", done, err)
+		}
+		for _, name := range []string{"b", "b-wal"} {
+			got := &unstructured.Unstructured{}
+			got.SetGroupVersionKind(volumeSnapshotObject(name, "b").GroupVersionKind())
+			if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: name}, got); !apierrors.IsNotFound(err) {
+				t.Fatalf("VolumeSnapshot %q still present: %v", name, err)
+			}
+		}
+		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "b"}, &cnpgv1.Backup{}); err != nil {
+			t.Fatalf("CNPG Backup deleted before snapshots were gone: %v", err)
+		}
+		jobErr := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: backupDeletionJobName("b")}, &batchv1.Job{})
+		if jobErr == nil || !apierrors.IsNotFound(jobErr) {
+			t.Fatalf("snapshot Delete must not create a Barman deletion Job: %v", jobErr)
+		}
+
+		done, err = (&Provider{}).CleanupBackup(c, backup)
+		if err != nil || done {
+			t.Fatalf("second pass done=%t err=%v; CNPG Backup is deleted after snapshots", done, err)
+		}
+		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "b"}, &cnpgv1.Backup{}); !apierrors.IsNotFound(err) {
+			t.Fatalf("CNPG Backup still present: %v", err)
+		}
+
+		done, err = (&Provider{}).CleanupBackup(c, backup)
+		if err != nil || !done {
+			t.Fatalf("third pass done=%t err=%v, want done", done, err)
+		}
+		kept := &unstructured.Unstructured{}
+		kept.SetGroupVersionKind(volumeSnapshotObject("other", "other").GroupVersionKind())
+		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "other"}, kept); err != nil {
+			t.Fatalf("unrelated VolumeSnapshot was deleted: %v", err)
+		}
+	})
+
+	t.Run("Retain keeps snapshots and deletes the CNPG Backup", func(t *testing.T) {
+		instance := instanceWithStorage(true)
+		instance.Namespace = testNamespace
+		backup := snapshotBackup(backupv1alpha1.BackupDeletionPolicyRetain)
+		cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(
+			instance, backup, completedSnapshotBackup(), volumeSnapshotObject("b", "b"),
+		).Build()
+		c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+
+		done, err := (&Provider{}).CleanupBackup(c, backup)
+		if err != nil || done {
+			t.Fatalf("done=%t err=%v; cleanup must requeue until the CNPG Backup is gone", done, err)
+		}
+		got := &unstructured.Unstructured{}
+		got.SetGroupVersionKind(volumeSnapshotObject("b", "b").GroupVersionKind())
+		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "b"}, got); err != nil {
+			t.Fatalf("Retain deleted VolumeSnapshot: %v", err)
+		}
+		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "b"}, &cnpgv1.Backup{}); !apierrors.IsNotFound(err) {
+			t.Fatalf("CNPG Backup still present: %v", err)
+		}
+
+		done, err = (&Provider{}).CleanupBackup(c, backup)
+		if err != nil || !done {
+			t.Fatalf("done=%t err=%v, want done", done, err)
+		}
+		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "b"}, got); err != nil {
+			t.Fatalf("Retain lost VolumeSnapshot after CNPG Backup was gone: %v", err)
+		}
+	})
+
+	t.Run("Delete waits while the snapshot backup is finalizing", func(t *testing.T) {
+		instance := instanceWithStorage(true)
+		instance.Namespace = testNamespace
+		backup := snapshotBackup(backupv1alpha1.BackupDeletionPolicyDelete)
+		cnpgBackup := completedSnapshotBackup()
+		cnpgBackup.Status.Phase = cnpgv1.BackupPhaseFinalizing
+		cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(
+			instance, backup, cnpgBackup, volumeSnapshotObject("b", "b"),
+		).Build()
+		c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+
+		done, err := (&Provider{}).CleanupBackup(c, backup)
+		if err != nil || done {
+			t.Fatalf("done=%t err=%v; in-progress cleanup must requeue", done, err)
+		}
+		got := &unstructured.Unstructured{}
+		got.SetGroupVersionKind(volumeSnapshotObject("b", "b").GroupVersionKind())
+		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "b"}, got); err != nil {
+			t.Fatalf("in-progress backup lost VolumeSnapshot: %v", err)
+		}
+		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "b"}, &cnpgv1.Backup{}); err != nil {
+			t.Fatalf("in-progress CNPG Backup was deleted: %v", err)
+		}
+	})
+
+	t.Run("Delete removes leftover snapshots after the CNPG Backup is gone", func(t *testing.T) {
+		instance := instanceWithStorage(true)
+		instance.Namespace = testNamespace
+		backup := snapshotBackup(backupv1alpha1.BackupDeletionPolicyDelete)
+		cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(
+			instance, backup, volumeSnapshotObject("b", "b"),
+		).Build()
+		c := controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+
+		done, err := (&Provider{}).CleanupBackup(c, backup)
+		if err != nil || done {
+			t.Fatalf("done=%t err=%v; leftover snapshots must be deleted", done, err)
+		}
+		got := &unstructured.Unstructured{}
+		got.SetGroupVersionKind(volumeSnapshotObject("b", "b").GroupVersionKind())
+		if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "b"}, got); !apierrors.IsNotFound(err) {
+			t.Fatalf("leftover VolumeSnapshot still present: %v", err)
+		}
+
+		done, err = (&Provider{}).CleanupBackup(c, backup)
+		if err != nil || !done {
+			t.Fatalf("done=%t err=%v, want done", done, err)
+		}
+	})
 }
 
 func instanceWithStorage(enabled bool, storages ...string) *corev1alpha1.Instance {
@@ -363,6 +536,158 @@ func TestSyncBackupStorageChecks(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSyncBackupVolumeSnapshot(t *testing.T) {
+	scheme := runtime.NewScheme()
+	for _, add := range []func(*runtime.Scheme) error{
+		cnpgv1.AddToScheme, corev1alpha1.AddToScheme, backupv1alpha1.AddToScheme,
+	} {
+		if err := add(scheme); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	clusterWithSnapshot := func() *cnpgv1.Cluster {
+		return &cnpgv1.Cluster{
+			ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
+			Spec: cnpgv1.ClusterSpec{
+				Backup: &cnpgv1.BackupConfiguration{
+					VolumeSnapshot: &cnpgv1.VolumeSnapshotConfiguration{ClassName: "csi-snap"},
+				},
+			},
+		}
+	}
+
+	tests := []struct {
+		name           string
+		instance       *corev1alpha1.Instance
+		cluster        *cnpgv1.Cluster
+		cnpgPhase      cnpgv1.BackupPhase
+		cnpgExists     bool
+		wantState      backupv1alpha1.BackupState
+		wantCNPGBackup bool
+		wantMethod     cnpgv1.BackupMethod
+		wantMsg        string
+	}{
+		{
+			name:           "creates volumeSnapshot method backup",
+			instance:       instanceWithStorage(true, "s3"),
+			cluster:        clusterWithSnapshot(),
+			wantState:      backupv1alpha1.BackupStatePending,
+			wantCNPGBackup: true,
+			wantMethod:     cnpgv1.BackupMethodVolumeSnapshot,
+		},
+		{
+			name:      "backups disabled",
+			instance:  instanceWithStorage(false, "s3"),
+			cluster:   clusterWithSnapshot(),
+			wantState: backupv1alpha1.BackupStateFailed,
+			wantMsg:   "backups are not enabled",
+		},
+		{
+			name:     "waiting for cluster volumeSnapshot stanza",
+			instance: instanceWithStorage(true, "s3"),
+			cluster: &cnpgv1.Cluster{
+				ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
+			},
+			wantState: backupv1alpha1.BackupStatePending,
+			wantMsg:   "waiting for CloudNativePG cluster volume snapshot configuration",
+		},
+		{
+			name:           "maps completed snapshot backup",
+			instance:       instanceWithStorage(true, "s3"),
+			cluster:        clusterWithSnapshot(),
+			cnpgExists:     true,
+			cnpgPhase:      cnpgv1.BackupPhaseCompleted,
+			wantState:      backupv1alpha1.BackupStateSucceeded,
+			wantCNPGBackup: true,
+			wantMethod:     cnpgv1.BackupMethodVolumeSnapshot,
+			wantMsg:        "snapshots=PG_DATA=pg-backup-1",
+		},
+		{
+			name:           "maps finalizing snapshot backup as running",
+			instance:       instanceWithStorage(true, "s3"),
+			cluster:        clusterWithSnapshot(),
+			cnpgExists:     true,
+			cnpgPhase:      cnpgv1.BackupPhaseFinalizing,
+			wantState:      backupv1alpha1.BackupStateRunning,
+			wantCNPGBackup: true,
+			wantMethod:     cnpgv1.BackupMethodVolumeSnapshot,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.instance.Namespace = testNamespace
+			backup := &backupv1alpha1.Backup{
+				ObjectMeta: metav1.ObjectMeta{Name: "backup-1", Namespace: testNamespace},
+				Spec: backupv1alpha1.BackupSpec{
+					VolumeSnapshot: &backupv1alpha1.BackupVolumeSnapshot{},
+				},
+			}
+			objects := []client.Object{tt.instance, tt.cluster, backup}
+			if tt.cnpgExists {
+				objects = append(objects, &cnpgv1.Backup{
+					ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: testNamespace},
+					Spec: cnpgv1.BackupSpec{
+						Cluster: cnpgv1.LocalObjectReference{Name: "pg"},
+						Method:  cnpgv1.BackupMethodVolumeSnapshot,
+					},
+					Status: cnpgv1.BackupStatus{
+						Phase: tt.cnpgPhase,
+						BackupSnapshotStatus: cnpgv1.BackupSnapshotStatus{
+							Elements: []cnpgv1.BackupSnapshotElementStatus{{
+								Name: "pg-backup-1",
+								Type: "PG_DATA",
+							}},
+						},
+					},
+				})
+			}
+			cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
+			c := controller.NewContext(context.Background(), cl, tt.instance, "provider-cloudnative-pg")
+
+			got, err := (&Provider{}).SyncBackup(c, backup)
+			if err != nil {
+				t.Fatalf("SyncBackup: %v", err)
+			}
+			if got.State != tt.wantState {
+				t.Fatalf("state = %q, want %q (message: %s)", got.State, tt.wantState, got.Message)
+			}
+			if tt.wantMsg != "" && !strings.Contains(got.Message, tt.wantMsg) {
+				t.Fatalf("message = %q, want substring %q", got.Message, tt.wantMsg)
+			}
+
+			cnpgBackup := &cnpgv1.Backup{}
+			err = cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: backup.Name}, cnpgBackup)
+			if gotCNPG := err == nil; gotCNPG != tt.wantCNPGBackup {
+				t.Fatalf("CNPG Backup exists = %t, want %t (get err: %v)", gotCNPG, tt.wantCNPGBackup, err)
+			}
+			if tt.wantCNPGBackup && cnpgBackup.Spec.Method != tt.wantMethod {
+				t.Fatalf("method = %q, want %q", cnpgBackup.Spec.Method, tt.wantMethod)
+			}
+			if tt.wantCNPGBackup && cnpgBackup.Spec.PluginConfiguration != nil {
+				t.Fatalf("volume snapshot backup must not set PluginConfiguration")
+			}
+		})
+	}
+}
+
+func TestBackupDetailsMessageSnapshots(t *testing.T) {
+	got := backupDetailsMessage(cnpgv1.BackupStatus{
+		BackupSnapshotStatus: cnpgv1.BackupSnapshotStatus{
+			Elements: []cnpgv1.BackupSnapshotElementStatus{
+				{Name: "data-snap", Type: "PG_DATA"},
+				{Name: "wal-snap", Type: "PG_WAL"},
+			},
+		},
+		BeginWal: "0001",
+		EndWal:   "0001",
+	})
+	if want := "snapshots=PG_DATA=data-snap,PG_WAL=wal-snap wal=0001..0001"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }
 

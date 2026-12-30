@@ -40,7 +40,7 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 
 	errs := cnpg.ValidateName(instance.Name)
 	errs = append(errs, cnpg.ValidateEngine(enginePath, engine)...)
-	errs = append(errs, invalid(field.NewPath("spec", "backup", "storages"), barman.ValidateSchedules(instance.Spec.Backup))...)
+	errs = append(errs, invalid(field.NewPath("spec", "backup"), barman.ValidateSchedules(instance.Spec.Backup))...)
 	errs = append(errs, invalid(field.NewPath("spec", "dataSource"), barman.ValidateDataSource(instance.Spec.DataSource))...)
 	errs = append(errs, invalid(componentsPath.Key(common.ComponentProxy), validateProxy(instance))...)
 	_, proxy := instance.Spec.Components[common.ComponentProxy]

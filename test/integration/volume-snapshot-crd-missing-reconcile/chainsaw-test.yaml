@@ -1,0 +1,108 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: volume-snapshot-crd-missing-reconcile
+spec:
+  description: |
+    Missing CSI VolumeSnapshot CRDs must hold only Cluster.spec.backup.volumeSnapshot.
+    The rest of the Instance still reconciles (the Cluster is applied and scale
+    is not ignored). BackupConfigured reports VolumeSnapshotCRDMissing.
+  timeouts:
+    cleanup: 3m
+  catch:
+    - script:
+        content: kubectl get instance,cluster,pod -n "$NAMESPACE" -o wide
+    - script:
+        content: kubectl get instance/vs-nocrd-reconcile cluster/vs-nocrd-reconcile -n "$NAMESPACE" -o yaml
+    - podLogs:
+        namespace: provider-system
+        selector: app.kubernetes.io/name=provider-cloudnative-pg
+        tail: 200
+  steps:
+    - name: snapshot-crds-absent
+      try:
+        - script:
+            content: |
+              set -eu
+              if kubectl get crd volumesnapshots.snapshot.storage.k8s.io >/dev/null 2>&1; then
+                echo "VolumeSnapshot CRDs are installed; this suite needs them absent" >&2
+                exit 1
+              fi
+
+    - name: backup-class-compatible
+      try:
+        - script:
+            timeout: 60s
+            content: |
+              set -eu
+              # Integration tests install OpenEverest CRDs only. Core is what
+              # publishes BackupClass.status.providers; without that verdict the
+              # provider holds Instances with backups enabled (BackupClassPending)
+              # and never applies the Cluster.
+              kubectl wait --for=condition=Accepted backupclass/cnpg-barman-plugin --timeout=60s
+              gen="$(kubectl get backupclass/cnpg-barman-plugin -o jsonpath='{.metadata.generation}')"
+              kubectl patch backupclass/cnpg-barman-plugin --subresource=status --type=merge -p \
+                "{\"status\":{\"providers\":[{\"name\":\"provider-cloudnative-pg\",\"compatibility\":\"Compatible\",\"classGeneration\":${gen}}]}}"
+
+    - name: create-instance
+      try:
+        - apply:
+            file: 00-instance.yaml
+        - script:
+            timeout: 90s
+            content: |
+              set -eu
+              kubectl wait --for=create cluster/vs-nocrd-reconcile -n "$NAMESPACE" --timeout=60s
+        - assert:
+            timeout: 30s
+            file: 10-assert-cluster.yaml
+        - script:
+            timeout: 60s
+            content: |
+              set -eu
+              vs="$(kubectl get cluster/vs-nocrd-reconcile -n "$NAMESPACE" \
+                -o jsonpath='{.spec.backup.volumeSnapshot}')"
+              [ -z "$vs" ] || {
+                echo "volumeSnapshot was applied while the CRDs are missing: $vs" >&2
+                exit 1
+              }
+              saw=
+              for _ in $(seq 1 30); do
+                reason="$(kubectl get instance/vs-nocrd-reconcile -n "$NAMESPACE" \
+                  -o jsonpath='{.status.conditions[?(@.type=="BackupConfigured")].reason}')"
+                status_reason="$(kubectl get instance/vs-nocrd-reconcile -n "$NAMESPACE" \
+                  -o jsonpath='{.status.backup.volumeSnapshot.reason}')"
+                echo "BackupConfigured.reason=$reason status.backup.volumeSnapshot.reason=$status_reason"
+                if [ "$reason" = VolumeSnapshotCRDMissing ] || [ "$status_reason" = VolumeSnapshotCRDMissing ]; then
+                  saw=1
+                  break
+                fi
+                sleep 1
+              done
+              test -n "$saw"
+
+    - name: scale-while-crds-missing
+      try:
+        - script:
+            timeout: 90s
+            content: |
+              set -eu
+              kubectl patch instance/vs-nocrd-reconcile -n "$NAMESPACE" --type=json \
+                -p '[{"op":"replace","path":"/spec/components/engine/replicas","value":2}]'
+              kubectl wait --for=jsonpath='{.spec.instances}'=2 \
+                cluster/vs-nocrd-reconcile -n "$NAMESPACE" --timeout=45s
+        - assert:
+            timeout: 30s
+            file: 20-assert-scaled-cluster.yaml
+        - script:
+            timeout: 90s
+            content: |
+              set -eu
+              kubectl patch instance/vs-nocrd-reconcile -n "$NAMESPACE" --type=json \
+                -p '[{"op":"replace","path":"/spec/components/engine/replicas","value":1}]'
+              kubectl wait --for=jsonpath='{.spec.instances}'=1 \
+                cluster/vs-nocrd-reconcile -n "$NAMESPACE" --timeout=20s
+              if kubectl get pod/vs-nocrd-reconcile-2 -n "$NAMESPACE" >/dev/null 2>&1; then
+                kubectl wait --for=delete pod/vs-nocrd-reconcile-2 -n "$NAMESPACE" --timeout=60s
+              fi
