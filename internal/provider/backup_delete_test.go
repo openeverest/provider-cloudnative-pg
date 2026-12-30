@@ -75,7 +75,7 @@ func TestBuildBackupDeletionJob(t *testing.T) {
 		"--endpoint-url", "http://minio:9000",
 		"--cloud-provider", "aws-s3",
 		"--backup-id", "20260101T120000",
-		"s3://backups/", "pg",
+		"s3://backups", "pg",
 	} {
 		if !containsString(container.Args, arg) {
 			t.Errorf("arguments %v do not contain %q", container.Args, arg)
@@ -165,6 +165,9 @@ func TestDeletionStorage(t *testing.T) {
 		t.Fatalf("buildBackupDeletionJob: %v", err)
 	}
 	container := job.Spec.Template.Spec.Containers[0]
+	if n := len(container.Args); container.Args[n-2] != "s3://backups/pg" || container.Args[n-1] != "pg" {
+		t.Errorf("destination and server = %v, want s3://backups/pg without a trailing slash and pg", container.Args[n-2:])
+	}
 	seenRegionEnv := make(map[string]bool, 2)
 	for _, env := range container.Env {
 		if env.Name == "AWS_REGION" || env.Name == "AWS_DEFAULT_REGION" {

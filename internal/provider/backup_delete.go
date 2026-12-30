@@ -153,6 +153,9 @@ func buildBackupDeletionJob(
 	if err != nil {
 		return nil, fmt.Errorf("build Barman delete options for BackupStorage %q: %w", backup.Spec.StorageRef.Name, err)
 	}
+	// Barman joins the path of the keep annotation with a "/" of its own. With
+	// one at the end of the destination the key gets "//", which MinIO rejects.
+	destination = strings.TrimRight(destination, "/")
 	args = append(args, "--backup-id", cnpgBackup.Status.BackupID, destination, serverName)
 
 	env := []corev1.EnvVar{
