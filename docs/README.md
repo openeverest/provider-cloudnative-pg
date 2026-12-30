@@ -60,7 +60,7 @@ operand images are mounted as image volumes: these need PostgreSQL **18** and Ku
 The image-volume images come from a CloudNativePG
 [`ClusterImageCatalog`](https://cloudnative-pg.io/docs/current/image_catalog/) that the chart renders
 from `extensionCatalog` in its values. The provider-owned default catalog combines
-managed first-class extensions with the PostgreSQL 18 entries from the official CloudNativePG
+managed first-class extensions with the PostgreSQL 18 and 19 entries from the official CloudNativePG
 [`cnpg-extensions`](https://github.com/cloudnative-pg/artifacts/tree/main/image-catalogs-extensions)
 catalog and ABI-specific builds maintained in
 [`solanicaio/postgresql-extensions`](https://github.com/solanicaio/postgresql-extensions).
@@ -197,19 +197,34 @@ provider itself remains Apache-2.0. The catalog has a build for PostgreSQL 18.6 
 and later; the provider mounts the matching image, so Community needs 18.6 or later. The editions
 use different binaries, so an instance cannot switch between them.
 
-A new TimescaleDB Community release in the catalog updates the extension in place, but
-CloudNativePG cannot run that update yet
-([cloudnative-pg/cloudnative-pg#11987](https://github.com/cloudnative-pg/cloudnative-pg/issues/11987)):
-TimescaleDB only accepts `ALTER EXTENSION timescaledb UPDATE` as the first statement of a
-session. The instance keeps running the installed release, and its status reports `extension
-"timescaledb" cannot be updated after the old version has already been loaded` until you
-update it once on the primary, in the application database (`app` unless set in `bootstrap`):
+A new TimescaleDB release in the catalog (either edition) updates the extension in place once the
+instance restarts on the new image. This includes Community instances that move from PostgreSQL 18.6
+to 18.7, because Timescale publishes 2.32.1 as its last release for 18.6. TimescaleDB only accepts
+`ALTER EXTENSION timescaledb UPDATE` as the first statement of a session, so the update by
+CloudNativePG can fail
+([cloudnative-pg/cloudnative-pg#11987](https://github.com/cloudnative-pg/cloudnative-pg/issues/11987)).
+The instance then keeps running the installed release, and its status reports `extension
+"timescaledb" cannot be updated after the old version has already been loaded`. If that message
+stays, run the update once on the primary, in the application database (`app` unless set in
+`bootstrap`):
 
 ```sh
 primary="$(kubectl get cluster -n <namespace> <instance> -o jsonpath='{.status.currentPrimary}')"
 kubectl exec -n <namespace> "$primary" -c postgres -- \
   psql -X -d app -c "ALTER EXTENSION timescaledb UPDATE"
 ```
+
+From 2.32.2, TimescaleDB doesn't run background jobs owned by a superuser when the database owner
+isn't one. Jobs and policies created as `postgres` in the application database stop after the
+update with `permission denied to run background job as superuser`. List them with:
+
+```sql
+SELECT job_id, proc_name, hypertable_name, owner
+FROM timescaledb_information.jobs WHERE owner = 'postgres' AND job_id >= 1000;
+```
+
+For a policy, change the owner of its hypertable (`ALTER TABLE <hypertable> OWNER TO app`); the
+policy follows. For a custom job, delete it with `delete_job` and add it again as `app`.
 
 Update instances created with 2.31.0 (provider 0.4.1 and earlier) this way: 2.31.0 background
 jobs, including compression, retention and continuous aggregate policies, fail on PostgreSQL
