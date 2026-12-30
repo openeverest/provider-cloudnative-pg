@@ -80,6 +80,11 @@ func instanceOwned() *cnpgv1.Cluster {
 func TestCleanupStorageReclaimPolicy(t *testing.T) {
 	unowned := instanceOwned()
 	unowned.OwnerReferences = nil
+	unowned.Annotations = map[string]string{controller.InstanceUIDAnnotation: "instance-uid"}
+	foreign := instanceOwned()
+	foreign.OwnerReferences = nil
+	earlier := unowned.DeepCopy()
+	earlier.Annotations[controller.InstanceUIDAnnotation] = "earlier-uid"
 	for _, tt := range []struct {
 		name     string
 		params   string
@@ -95,6 +100,9 @@ func TestCleanupStorageReclaimPolicy(t *testing.T) {
 			name: "retain next to an invalid parameter", cluster: instanceOwned(), retained: true, deletes: true,
 			params: `{"storageReclaimPolicy":"Retain","walStorage":1}`,
 		},
+		{name: "foreign cluster", cluster: foreign},
+		{name: "foreign cluster with retain", params: retainParams, cluster: foreign},
+		{name: "cluster of an earlier instance", params: retainParams, cluster: earlier},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			c := retentionContext(t, tt.params, tt.cluster.DeepCopy(), retainedPVC("pg-1", true))
@@ -117,6 +125,8 @@ func TestCleanupStorageReclaimPolicy(t *testing.T) {
 				if err := deleteCluster(c); err != nil {
 					t.Fatalf("second pass = %v, want done", err)
 				}
+			} else if err := c.Get(&cnpgv1.Cluster{}, "pg"); err != nil {
+				t.Errorf("Cluster not left alone: %v", err)
 			}
 		})
 	}
