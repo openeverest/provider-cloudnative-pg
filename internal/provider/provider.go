@@ -80,6 +80,9 @@ func New() *Provider {
 			},
 		},
 	}
+	p.WatchConfigs = append(p.WatchConfigs, controller.WatchExternal(&cnpgv1.ClusterImageCatalog{},
+		handler.EnqueueRequestsFromMapFunc(p.instancesOfExtensionCatalog),
+		p.extensionCatalogChanged()))
 	p.SetShippedBackupClasses(backupclasses.Shipped())
 	return p
 }

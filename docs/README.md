@@ -71,7 +71,8 @@ paths, env) into the Cluster and passes the `sqlVersion` value to
 can bump or mirror images with `helm upgrade`, or set `extensionCatalog.create=false` and point
 `extensionCatalog.name` at a catalog they manage (the SQL versions go in
 `sql-version.extensions.openeverest.io/<major>.<name>` annotations), without upgrading the
-provider. A new image restarts the instances that use it.
+provider. The provider applies a changed catalog to the instances that use it. A new image restarts
+them, once the maintenance is approved.
 
 The rendered catalog also records the image `source` and `supportLevel` in
 `source.extensions.openeverest.io/<major>.<name>` and
@@ -113,6 +114,10 @@ Custom image-volume extensions require PostgreSQL 18 and ImageVolume support. Th
 API/GitOps primitives and are not rendered in the UI. A custom extension with
 `preloadLibraries` can only be added at instance
 creation, and an installed SQL extension cannot be removed.
+
+`sqlName` can be an extension that also has a toggle, such as `vector` or `postgis`, for example
+to use another image. Choose one way when the extension is first installed: once enabled, a
+toggle cannot be switched off in favour of a custom entry.
 
 PostgreSQL minor releases can break the extension ABI (18.7 did), so one extension can have
 several builds per major. Give each one a `minVersion` (inclusive) and/or `maxVersion` (exclusive)

@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+# A change of the extensions ClusterImageCatalog reaches the Instances that use
+# it without restarting the provider, and waits for maintenance approval. The
+# extension is a custom entry that shares its SQL name with a toggle (pgvector);
+# no other test mounts this catalog entry. Needs Kubernetes ImageVolume.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: extensions-catalog-change
+spec:
+  timeouts:
+    assert: 6m
+    cleanup: 3m
+  steps:
+    - name: create-instance
+      try:
+        - apply:
+            file: 00-instance.yaml
+        - assert:
+            file: 00-assert.yaml
+      catch:
+        - script:
+            content: kubectl get instance/ext-catalog database/ext-catalog-extensions -n $NAMESPACE -o yaml
+
+    - name: change-catalog
+      try:
+        - script:
+            timeout: 3m
+            content: |
+              set -eu
+              catalog=provider-cloudnative-pg-extensions
+              digest='s#\(/pgvector:[^@"]*\)@sha256:[0-9a-f]*#\1#g'
+              backup="$(mktemp)"
+              kubectl get clusterimagecatalog "$catalog" -o json | jq 'del(.metadata.resourceVersion)' > "$backup"
+              trap 'kubectl replace -f "$backup"; rm -f "$backup"' EXIT
+              pod="$(kubectl get pod ext-catalog-1 -n "$NAMESPACE" -o jsonpath='{.metadata.uid}')"
+              # Dropping the digest changes the reference, not the image.
+              sed "$digest" "$backup" | kubectl replace -f -
+              token=""
+              for _ in $(seq 1 30); do
+                token="$(kubectl get instance ext-catalog -n "$NAMESPACE" -o jsonpath='{.status.pendingMaintenance[0].approvalToken}')"
+                [ -n "$token" ] && break
+                sleep 2
+              done
+              [ -n "$token" ] || { echo "the catalog change is not pending"; exit 1; }
+              [ "$(kubectl get pod ext-catalog-1 -n "$NAMESPACE" -o jsonpath='{.metadata.uid}')" = "$pod" ]
+      catch:
+        - script:
+            content: kubectl get instance,cluster -n $NAMESPACE -o yaml

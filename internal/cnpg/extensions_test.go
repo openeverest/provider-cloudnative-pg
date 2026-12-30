@@ -870,6 +870,8 @@ func TestValidateExtensionsNotDisabled(t *testing.T) {
 		{name: "operator-managed pgaudit disabled", custom: withExtensions(components.ExtensionsSpec{PgVector: on}), created: []string{"vector"}},
 		{name: "documentdb keeps postgis dependency", custom: withExtensions(components.ExtensionsSpec{DocumentDB: on}), created: []string{"postgis", "rum", "documentdb"}},
 		{name: "custom kept", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "custom", SQLName: "custom"}}}), created: []string{"custom"}},
+		{name: "custom entry for a toggle's extension kept", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "pgvector", SQLName: "vector"}}}), created: []string{"vector"}},
+		{name: "custom entry for a toggle's extension removed", custom: withExtensions(components.ExtensionsSpec{Custom: []components.CustomExtension{{Name: "h3", SQLName: "h3"}}}), created: []string{"h3", "vector"}, wantReject: true},
 		{name: "custom removed", custom: withExtensions(components.ExtensionsSpec{}), created: []string{"custom"}, wantReject: true},
 	}
 	for _, tt := range tests {

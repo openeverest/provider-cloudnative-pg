@@ -615,6 +615,16 @@ type ExtensionImage struct {
 // ExtensionImages holds the resolved images of the enabled extensions by entry name.
 type ExtensionImages map[string]ExtensionImage
 
+// UsesExtensionCatalog reports whether an extension image comes from the
+// extensions ClusterImageCatalog.
+func UsesExtensionCatalog(custom *components.CNPGCustomSpec) bool {
+	if slices.ContainsFunc(enabledExtensions(custom), func(ext extension) bool { return len(ext.imageEntries()) > 0 }) {
+		return true
+	}
+	return custom != nil && custom.Extensions != nil &&
+		slices.ContainsFunc(custom.Extensions.Custom, func(ext components.CustomExtension) bool { return ext.Image == nil })
+}
+
 // ResolveExtensionImages looks up the enabled image-volume extensions in the
 // named ClusterImageCatalog, for the instance's PostgreSQL major and the entry
 // whose version range covers the instance's release. The selected entry is
@@ -1042,6 +1052,13 @@ func ValidateExtensionsNotDisabled(c *controller.Context, custom *components.CNP
 			enabledSQL[sql.name] = true
 		}
 	}
+	if custom != nil && custom.Extensions != nil {
+		for _, ext := range custom.Extensions.Custom {
+			if ext.SQLName != "" {
+				enabledSQL[ext.SQLName] = true
+			}
+		}
+	}
 	for _, ext := range firstClassExtensions {
 		if ext.sqlExtension == "" || enabledSQL[ext.sqlExtension] {
 			continue
@@ -1061,9 +1078,6 @@ func ValidateExtensionsNotDisabled(c *controller.Context, custom *components.CNP
 		return nil
 	}
 	for _, installed := range db.Spec.Extensions {
-		if slices.ContainsFunc(custom.Extensions.Custom, func(ext components.CustomExtension) bool { return ext.SQLName == installed.Name }) {
-			continue
-		}
 		if enabledSQL[installed.Name] {
 			continue
 		}
