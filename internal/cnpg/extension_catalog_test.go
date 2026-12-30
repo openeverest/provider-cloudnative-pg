@@ -96,7 +96,7 @@ func TestChartExtensionCatalogContract(t *testing.T) {
 		byMajor[image.Major] = byExtension
 	}
 
-	require.Len(t, byMajor[19], 86)
+	require.Len(t, byMajor[19], 87)
 	managed19 := map[string][]chartExtension{}
 	for name, entries := range byMajor[19] {
 		managed19[name] = entries

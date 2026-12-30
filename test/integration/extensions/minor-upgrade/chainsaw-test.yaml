@@ -73,15 +73,29 @@ spec:
               for i in $(seq 1 120); do
                 image="$(kubectl get pod ext-upgrade-1 -n "$NAMESPACE" -o jsonpath='{.spec.containers[?(@.name=="postgres")].image}' 2>/dev/null || true)"
                 version="$(q "SELECT extversion FROM pg_extension WHERE extname = 'postgis'" 2>/dev/null || true)"
-                case "$image" in *18.7-standard-trixie) [ "$version" = "3.7.0" ] && break ;; esac
+                case "$image" in *18.7-standard-trixie) [ "$version" = "3.7.1" ] && break ;; esac
                 sleep 5
               done
               echo "image: $image, postgis: $version"
               case "$image" in *18.7-standard-trixie) ;; *) exit 1 ;; esac
-              [ "$version" = "3.7.0" ]
+              [ "$version" = "3.7.1" ]
               refs="$(kubectl get cluster ext-upgrade -n "$NAMESPACE" -o jsonpath='{.spec.postgresql.extensions[*].image.reference}')"
-              echo "$refs" | grep -q 'postgis-extension:3.7.0-' || { echo "unexpected images: $refs"; exit 1; }
-              echo "$refs" | grep -q 'timescaledb:2.32.1-[0-9]*-18.7-' || { echo "unexpected images: $refs"; exit 1; }
+              echo "$refs" | grep -q 'postgis-extension:3.7.1-' || { echo "unexpected images: $refs"; exit 1; }
+              echo "$refs" | grep -q 'timescaledb[a-z-]*:2.32.3-[0-9]*-18.7-' || { echo "unexpected images: $refs"; exit 1; }
+        # CloudNativePG may fail to update TimescaleDB (cloudnative-pg#11987).
+        # Run the documented manual update if it does.
+        - script:
+            timeout: 3m
+            content: |
+              set -e
+              psql() { kubectl exec -n "$NAMESPACE" ext-upgrade-1 -c postgres -- psql -X -v ON_ERROR_STOP=1 -d app -tAc "$1"; }
+              version="SELECT extversion FROM pg_extension WHERE extname = 'timescaledb'"
+              for i in $(seq 1 30); do [ "$(psql "$version")" = "2.32.3" ] && break; sleep 2; done
+              if [ "$(psql "$version")" != "2.32.3" ]; then
+                echo "not updated by CloudNativePG, updating manually"
+                psql "ALTER EXTENSION timescaledb UPDATE"
+              fi
+              [ "$(psql "$version")" = "2.32.3" ]
         - assert:
             file: 00-assert.yaml
         - script:
@@ -105,8 +119,10 @@ spec:
               SELECT create_graph('upgraded');
               SELECT * FROM cypher('upgraded', $$ CREATE (:N {name: 'a'}) $$) AS (v agtype);
               SQL
-              # TimescaleDB jobs before 2.32.1 fail on 18.7 (cannot drop portal)
+              # TimescaleDB jobs before 2.32.1 fail on 18.7 (cannot drop portal).
+              # From 2.32.2 they can't be owned by a superuser.
               kubectl exec -i -n "$NAMESPACE" ext-upgrade-1 -c postgres -- psql -v ON_ERROR_STOP=1 -d app -tAq <<'SQL'
+              SET ROLE app;
               CREATE PROCEDURE noop_job(job_id int, config jsonb) LANGUAGE plpgsql AS $$ BEGIN PERFORM 1; END $$;
               SELECT add_job('noop_job', INTERVAL '1 second');
               SQL
