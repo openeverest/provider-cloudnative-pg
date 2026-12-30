@@ -1,0 +1,17 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: ext-catalog
+status:
+  phase: Provisioned
+  (conditions[?type == 'Ready'].status | [0]): "True"
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: ext-catalog-extensions
+spec:
+  extensions:
+    - name: vector
+status:
+  applied: true
