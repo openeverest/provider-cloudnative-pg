@@ -267,7 +267,7 @@ func TestSyncBackupStorageChecks(t *testing.T) {
 		instanceStorage    string
 		clusterArchiveTo   string
 		backupStorage      string
-		cnpgBackupExists   bool
+		existingPhase      cnpgv1.BackupPhase
 		previouslyObserved bool
 		wantState          backupv1alpha1.BackupState
 		wantCNPGBackup     bool
@@ -303,11 +303,20 @@ func TestSyncBackupStorageChecks(t *testing.T) {
 			wantCNPGBackup:   true,
 		},
 		{
+			name:             "started plugin backup is running",
+			instanceStorage:  "s3",
+			clusterArchiveTo: "s3",
+			backupStorage:    "s3",
+			existingPhase:    cnpgv1.BackupPhaseStarted,
+			wantState:        backupv1alpha1.BackupStateRunning,
+			wantCNPGBackup:   true,
+		},
+		{
 			name:             "existing backup is not re-checked after the storage changes",
 			instanceStorage:  "new",
 			clusterArchiveTo: "new",
 			backupStorage:    "old",
-			cnpgBackupExists: true,
+			existingPhase:    cnpgv1.BackupPhaseCompleted,
 			wantState:        backupv1alpha1.BackupStateSucceeded,
 			wantCNPGBackup:   true,
 		},
@@ -334,10 +343,10 @@ func TestSyncBackupStorageChecks(t *testing.T) {
 			}
 
 			objects := []client.Object{instance, cluster, backup}
-			if tt.cnpgBackupExists {
+			if tt.existingPhase != "" {
 				objects = append(objects, &cnpgv1.Backup{
 					ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: testNamespace},
-					Status:     cnpgv1.BackupStatus{Phase: cnpgv1.BackupPhaseCompleted},
+					Status:     cnpgv1.BackupStatus{Phase: tt.existingPhase},
 				})
 			}
 			cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
@@ -356,7 +365,7 @@ func TestSyncBackupStorageChecks(t *testing.T) {
 			if gotCNPGBackup := err == nil; gotCNPGBackup != tt.wantCNPGBackup {
 				t.Fatalf("CNPG Backup exists = %t, want %t (get err: %v)", gotCNPGBackup, tt.wantCNPGBackup, err)
 			}
-			if tt.wantCNPGBackup && !tt.cnpgBackupExists {
+			if tt.wantCNPGBackup && tt.existingPhase == "" {
 				store := cnpgBackup.Spec.PluginConfiguration.Parameters[barman.PluginParameterObjectStore]
 				if want := barman.ObjectStoreName("pg", tt.backupStorage); store != want {
 					t.Errorf("CNPG Backup object store = %q, want %q", store, want)
