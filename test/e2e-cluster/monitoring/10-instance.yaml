@@ -4,7 +4,7 @@ metadata:
   name: pg-mon
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   version: "17.10"
   topology:
     type: replicaSet

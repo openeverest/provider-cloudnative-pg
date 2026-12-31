@@ -77,7 +77,7 @@ spec:
       maxPITREnabledStorages: 1
       maxStorages: 1
     providerRef:
-      name: provider-cloudnative-pg
+      name: cloudnative-pg
     supportsPITR: true
   supportsImport: true
   uiSchema:

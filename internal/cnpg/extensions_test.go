@@ -80,7 +80,7 @@ func newExtensionsTestContext(t *testing.T, objects ...client.Object) (*controll
 	}
 	instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: "ns", UID: "uid"}}
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
-	return controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg"), cl
+	return controller.NewContext(context.Background(), cl, instance, "cloudnative-pg"), cl
 }
 
 // extensionsDatabase is the Database CR as left by a previous Sync, with the

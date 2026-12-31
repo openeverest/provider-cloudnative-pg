@@ -4,7 +4,7 @@ metadata:
   name: test-cnpg-cluster
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   components:
     engine:
       type: postgresql
@@ -40,7 +40,7 @@ spec:
     labels:
       core.openeverest.io/component: engine
       core.openeverest.io/instance: test-cnpg-cluster
-      core.openeverest.io/provider: provider-cloudnative-pg
+      core.openeverest.io/provider: cloudnative-pg
   storage:
     size: 5Gi
   resources:

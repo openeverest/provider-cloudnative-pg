@@ -23,7 +23,7 @@ const volumeSnapshotAPIGroup = "snapshot.storage.k8s.io"
 // sources, not engine parameters, and its users can't set annotations on
 // VolumeSnapshots: only cluster administrators and trusted controllers, such
 // as the Branching plugin, can authorize a snapshot.
-const BootstrapInstanceAnnotation = "provider-cloudnative-pg.openeverest.io/bootstrap-instance"
+const BootstrapInstanceAnnotation = "cloudnative-pg.providers.openeverest.io/bootstrap-instance"
 
 var volumeSnapshotGVK = schema.GroupVersionKind{Group: volumeSnapshotAPIGroup, Version: "v1", Kind: "VolumeSnapshot"}
 

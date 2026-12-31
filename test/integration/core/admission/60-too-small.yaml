@@ -5,7 +5,7 @@ metadata:
   name: test-cnpg-admission-name-too-long-for-cloudnativepg
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   components:
     engine:
       type: postgresql

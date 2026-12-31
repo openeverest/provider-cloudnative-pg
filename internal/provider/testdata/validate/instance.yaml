@@ -4,7 +4,7 @@ metadata:
   name: orders
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   topology:
     type: replicaSet
   components:

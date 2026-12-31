@@ -28,7 +28,7 @@ func userSecretContext(t *testing.T, ref string, objects ...client.Object) *cont
 		instance.Spec.UserSecretRef = &commonv1alpha1.SecretRef{Name: ref}
 	}
 	cl := fake.NewClientBuilder().WithScheme(tlsScheme(t)).WithObjects(append([]client.Object{instance}, objects...)...).Build()
-	return controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg")
+	return controller.NewContext(context.Background(), cl, instance, "cloudnative-pg")
 }
 
 func clusterWithInitDB(initDB *cnpgv1.BootstrapInitDB) *cnpgv1.Cluster {

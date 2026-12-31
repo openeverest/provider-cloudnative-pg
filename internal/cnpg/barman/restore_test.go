@@ -312,7 +312,7 @@ func TestBuildRecoveryConfigWrapsGetErrors(t *testing.T) {
 		},
 	}
 	base := fake.NewClientBuilder().WithScheme(scheme).WithObjects(instance).Build()
-	c := controller.NewContext(context.Background(), errClient{Client: base, err: errors.New("boom")}, instance, "provider-cloudnative-pg")
+	c := controller.NewContext(context.Background(), errClient{Client: base, err: errors.New("boom")}, instance, "cloudnative-pg")
 	_, _, err := BuildRecoveryConfig(c, components.CNPGCustomSpec{})
 	bce := controller.AsBackupConfigError(err)
 	if bce == nil || bce.Reason != "BackupResolutionFailed" {

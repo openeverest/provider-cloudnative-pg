@@ -3,7 +3,7 @@ package common
 
 const (
 	// ProviderName is the canonical name of this provider.
-	ProviderName = "provider-cloudnative-pg"
+	ProviderName = "cloudnative-pg"
 
 	ComponentEngine         = "engine"
 	ComponentProxy          = "proxy"

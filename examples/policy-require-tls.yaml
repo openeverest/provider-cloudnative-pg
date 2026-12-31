@@ -51,7 +51,7 @@ spec:
         resources: [instances]
   matchConditions:
     - name: cloudnative-pg
-      expression: object.spec.providerRef.name == 'provider-cloudnative-pg'
+      expression: object.spec.providerRef.name == 'cloudnative-pg'
   variables:
     - name: requiresTLS
       expression: object.spec.?parameters.?tls.?mode.orValue('preferTLS') == 'requireTLS'

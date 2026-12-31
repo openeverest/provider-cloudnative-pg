@@ -413,7 +413,7 @@ func TestValidateImportImmutable(t *testing.T) {
 			}
 			instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: "ns"}}
 			cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(tt.objects...).Build()
-			err := ValidateImportImmutable(controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg"), tt.custom)
+			err := ValidateImportImmutable(controller.NewContext(context.Background(), cl, instance, "cloudnative-pg"), tt.custom)
 			if tt.wantErr == "" {
 				require.NoError(t, err)
 				return

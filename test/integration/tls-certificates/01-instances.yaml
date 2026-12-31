@@ -6,7 +6,7 @@ metadata:
   name: tls-issuer
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   parameters:
     tls:
       mode: requireTLS
@@ -46,7 +46,7 @@ metadata:
   name: tls-own
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   parameters:
     tls:
       certificateSecretName: own-tls
@@ -72,7 +72,7 @@ metadata:
   name: tls-managed
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   parameters:
     tls:
       additionalNames:

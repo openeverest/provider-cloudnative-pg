@@ -111,7 +111,7 @@ func TestValidateVolumeSnapshot(t *testing.T) {
 			scheme.AddKnownTypeWithName(volumeSnapshotGVK, &unstructured.Unstructured{})
 			instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: "ns"}}
 			cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(tt.objects...).Build()
-			err := ValidateVolumeSnapshot(controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg"), tt.custom)
+			err := ValidateVolumeSnapshot(controller.NewContext(context.Background(), cl, instance, "cloudnative-pg"), tt.custom)
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)

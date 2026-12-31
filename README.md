@@ -34,7 +34,7 @@ flowchart LR
 ```
 
 The provider watches `Instance` resources whose `spec.providerRef.name` is
-`provider-cloudnative-pg`, and reports workload health back onto `Instance.status`. It never
+`cloudnative-pg`, and reports workload health back onto `Instance.status`. It never
 manages pods directly — all lifecycle work is delegated to the operator.
 
 ## Compatibility
@@ -182,7 +182,7 @@ as a rolling restart. PostgreSQL major upgrades are always classified as downtim
 Verify that the provider registered itself:
 
 ```bash
-kubectl get providers.core.openeverest.io provider-cloudnative-pg
+kubectl get providers.core.openeverest.io cloudnative-pg
 ```
 
 Create an instance:
@@ -194,7 +194,7 @@ metadata:
   name: my-instance
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   version: "18.7"
   components:
     engine:

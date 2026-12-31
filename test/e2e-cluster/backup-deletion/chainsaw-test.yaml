@@ -15,7 +15,7 @@ spec:
     - script:
         content: kubectl get backup.backup.openeverest.io,backup.postgresql.cnpg.io -n "$NAMESPACE" -o yaml
     - script:
-        content: kubectl logs -n "$NAMESPACE" -l backup.openeverest.io/data-deletion=true --tail=100
+        content: kubectl logs -n "$NAMESPACE" -l cloudnative-pg.providers.openeverest.io/data-deletion=true --tail=100
     - script:
         content: kubectl exec -n "$NAMESPACE" s3-client -- curl -s "http://s3mock:9090/backups?list-type=2"
     - podLogs:
@@ -61,7 +61,7 @@ spec:
     - name: retention-delegated-to-barman
       try:
         - script:
-            content: kubectl wait --for=jsonpath='{.spec.retentionPolicy}'=30d objectstore -l backup.openeverest.io/storage=s3mock-s3,app.kubernetes.io/instance=pg-del -n "$NAMESPACE" --timeout=60s
+            content: kubectl wait --for=jsonpath='{.spec.retentionPolicy}'=30d objectstore -l cloudnative-pg.providers.openeverest.io/storage=s3mock-s3,app.kubernetes.io/instance=pg-del -n "$NAMESPACE" --timeout=60s
 
     # CNPG runs one backup at a time per cluster, so take them one after the other.
     - name: take-backups

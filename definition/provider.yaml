@@ -13,7 +13,7 @@ components:
     proxy:
         type: pgbouncer
         parametersSchema: PgBouncerParameters
-name: provider-cloudnative-pg
+name: cloudnative-pg
 lifecycle:
   stop: {}
 

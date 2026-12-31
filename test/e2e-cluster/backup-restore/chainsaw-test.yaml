@@ -106,7 +106,7 @@ spec:
               echo "source row after deleting the restored Instance: $got"
               test "$got" = openeverest
               # Each Instance has its own ObjectStores: the source keeps archiving.
-              test -n "$(kubectl get objectstore -n "$NAMESPACE" -l backup.openeverest.io/storage=s3mock-s3,app.kubernetes.io/instance=pg-src -o name)"
+              test -n "$(kubectl get objectstore -n "$NAMESPACE" -l cloudnative-pg.providers.openeverest.io/storage=s3mock-s3,app.kubernetes.io/instance=pg-src -o name)"
 
     # Wait for PostgreSQL to stop while S3Mock still runs: chainsaw deletes
     # S3Mock right after this step, and a shutdown archiving WAL to a

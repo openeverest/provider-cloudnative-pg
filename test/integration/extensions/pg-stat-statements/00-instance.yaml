@@ -5,7 +5,7 @@ metadata:
   name: ext-pgss
 spec:
   providerRef:
-    name: provider-cloudnative-pg
+    name: cloudnative-pg
   version: "14.23"
   components:
     engine:

@@ -40,7 +40,7 @@ func tlsContext(t *testing.T, objects ...client.Object) (*controller.Context, cl
 	t.Helper()
 	instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: "instance-uid"}}
 	cl := fake.NewClientBuilder().WithScheme(tlsScheme(t)).WithObjects(append([]client.Object{instance}, objects...)...).Build()
-	return controller.NewContext(context.Background(), cl, instance, "provider-cloudnative-pg"), cl
+	return controller.NewContext(context.Background(), cl, instance, "cloudnative-pg"), cl
 }
 
 func testCluster() *cnpgv1.Cluster {

@@ -213,7 +213,7 @@
 - apiGroups:
     - core.openeverest.io
   resourceNames:
-    - provider-cloudnative-pg
+    - cloudnative-pg
   resources:
     - providers/status
   verbs:

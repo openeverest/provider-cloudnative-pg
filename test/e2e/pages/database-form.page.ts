@@ -28,7 +28,7 @@ export class DatabaseFormPage {
     return this.page.locator(`input[name="${path}"]`);
   }
 
-  async open(provider = "provider-cloudnative-pg"): Promise<void> {
+  async open(provider = "cloudnative-pg"): Promise<void> {
     await this.page.goto("/databases");
     // With no instances the list shows provider tiles; otherwise the table
     // toolbar has a create button that opens the form directly when only one

@@ -112,7 +112,7 @@ func upgradeHookContext(t *testing.T, objects ...client.Object) *controller.Hook
 	require.NoError(t, appsv1.AddToScheme(scheme))
 	return controller.NewHookContext(context.Background(),
 		fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build(),
-		"provider-cloudnative-pg",
+		"cloudnative-pg",
 	)
 }
 
