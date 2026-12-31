@@ -12,9 +12,9 @@ require (
 	github.com/cloudnative-pg/machinery v0.7.1
 	github.com/cloudnative-pg/plugin-barman-cloud v0.16.0
 	github.com/hashicorp/go-version v1.9.0
-	github.com/openeverest/openeverest/api/v2 v2.0.0-rc.1
-	github.com/openeverest/openeverest/backupstorageclasses/v2 v2.0.0-rc.1
-	github.com/openeverest/openeverest/provider-runtime/v2 v2.0.0-rc.1
+	github.com/openeverest/openeverest/api/v2 v2.0.0
+	github.com/openeverest/openeverest/backupstorageclasses/v2 v2.0.0
+	github.com/openeverest/openeverest/provider-runtime/v2 v2.0.0
 	github.com/stretchr/testify v1.12.1
 	k8s.io/api v0.37.4
 	k8s.io/apiextensions-apiserver v0.37.4
@@ -115,7 +115,7 @@ require (
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
-	github.com/openeverest/openeverest/provider-sdk/v2 v2.0.0-rc.1 // indirect
+	github.com/openeverest/openeverest/provider-sdk/v2 v2.0.0 // indirect
 	github.com/pandatix/go-abnf v0.6.0 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
