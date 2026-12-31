@@ -5,12 +5,12 @@
 #   2. At least one base backup and continuous WAL in that BackupStorage
 #
 # recoveryTarget:
-#   - date   — stop at the given RFC 3339 timestamp (offset required)
-#   - latest — recover as far forward as the stream allows
+#   - Date   — stop at the given RFC 3339 timestamp (offset required)
+#   - Latest — recover as far forward as the stream allows
 #
 # instanceRef names the source Instance whose Barman serverName to read.
 # Omit it only when recovering into the same Instance name as the stream.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-database-pitr
@@ -26,7 +26,7 @@ spec:
           name: my-database
         storageRef:
           name: my-s3-backups
-      recoveryTarget: date
+      recoveryTarget: Date
       date: "2026-10-27T12:00:00Z"
   components:
     engine:

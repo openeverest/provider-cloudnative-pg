@@ -47,7 +47,7 @@ jobs:
         # A NodePort on the k3d server container is steadier than kubectl
         # port-forward, which can drop connections mid-run.
         run: |
-          kubectl patch svc -n everest-system everest --type=merge \
+          kubectl patch svc -n everest-system openeverest-server --type=merge \
             -p '{"spec":{"type":"NodePort","ports":[{"name":"http","port":8080,"protocol":"TCP","targetPort":8080,"nodePort":30080}]}}'
           server="$(k3d node list --no-headers | awk '$2 == "server" {print $1; exit}')"
           node_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$server")"
@@ -95,8 +95,8 @@ jobs:
         if: failure()
         run: |
           kubectl get provider,instance,cluster,pod -A || true
-          kubectl logs -n everest-system deploy/everest-server --tail=100 || true
-          kubectl logs -n everest-system deploy/everest-controller --tail=100 || true
+          kubectl logs -n everest-system deploy/openeverest-server --tail=100 || true
+          kubectl logs -n everest-system deploy/openeverest-controller --tail=100 || true
           kubectl logs -n provider-system --all-containers --tail=300 -l app.kubernetes.io/name=provider-cloudnative-pg || true
 
       - name: Cleanup

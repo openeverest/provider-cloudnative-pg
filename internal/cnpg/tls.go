@@ -12,7 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition"
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"
@@ -32,7 +32,7 @@ var TLSPath = field.NewPath("spec", "parameters", "tls")
 
 // TLS decodes the TLS parameters of in, with the defaults applied: preferTLS,
 // and an Issuer of cert-manager.io.
-func TLS(in *corev1alpha1.Instance) (definition.TLSParameters, error) {
+func TLS(in *oecorev1.Instance) (definition.TLSParameters, error) {
 	var params definition.Parameters
 	if raw := in.Spec.Parameters; raw != nil && len(raw.Raw) > 0 {
 		if err := json.Unmarshal(raw.Raw, &params); err != nil {
@@ -126,7 +126,7 @@ var (
 
 // ValidateTLS checks the TLS parameters of in on their own. proxy says
 // whether the Instance has the proxy component.
-func ValidateTLS(in *corev1alpha1.Instance, proxy bool) field.ErrorList {
+func ValidateTLS(in *oecorev1.Instance, proxy bool) field.ErrorList {
 	tls, err := TLS(in)
 	if err != nil {
 		return field.ErrorList{field.Invalid(field.NewPath("spec", "parameters"), field.OmitValueType{}, err.Error())}
@@ -206,7 +206,7 @@ func ValidateTLS(in *corev1alpha1.Instance, proxy bool) field.ErrorList {
 // only be set at creation. The certificate fields an Instance of an earlier
 // release set in components.engine.parameters.certificates count as the
 // same source, so moving them to spec.parameters.tls is not a change.
-func ValidateTLSTransition(in, old *corev1alpha1.Instance) field.ErrorList {
+func ValidateTLSTransition(in, old *oecorev1.Instance) field.ErrorList {
 	if old == nil || old.Status.Version == "" {
 		return nil
 	}
@@ -244,7 +244,7 @@ func CertificateSource(tls definition.TLSParameters) string {
 
 // legacyCertificates are the CNPG certificates an Instance of an earlier
 // release set in its engine parameters, or nil.
-func legacyCertificates(in *corev1alpha1.Instance) *cnpgv1.CertificatesConfiguration {
+func legacyCertificates(in *oecorev1.Instance) *cnpgv1.CertificatesConfiguration {
 	engine, ok := in.Spec.Components[common.ComponentEngine]
 	if !ok || engine.Parameters == nil {
 		return nil

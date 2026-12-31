@@ -8,7 +8,7 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	pgconfig "github.com/cloudnative-pg/cloudnative-pg/pkg/postgres"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 )

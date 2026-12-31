@@ -12,9 +12,9 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 	replicaset "github.com/openeverest/provider-cloudnative-pg/definition/topologies/replicaSet"
@@ -37,17 +37,17 @@ var _ controller.MonitoringSourcesProvider = (*Provider)(nil)
 // has initialized the cluster, and stays published while later changes roll
 // the pods, like the connection details. Monitoring extensions turn it into
 // scrape objects; other scrapers can read it from the Instance status.
-func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.MonitoringSources, error) {
+func (p *Provider) MonitoringSources(c *controller.Context) (*oecorev1.MonitoringSources, error) {
 	pg := &cnpgv1.Cluster{}
 	found, err := c.Exists(pg, c.Name())
 	if err != nil {
 		return nil, fmt.Errorf("get CloudNativePG cluster: %w", err)
 	}
-	sources := &corev1alpha1.MonitoringSources{}
+	sources := &oecorev1.MonitoringSources{}
 	if !found || !pg.IsInitialized() {
 		return sources, nil
 	}
-	sources.Metrics = []corev1alpha1.MetricsEndpoint{engineMetricsEndpoint(c.Name(), pg)}
+	sources.Metrics = []oecorev1.MetricsEndpoint{engineMetricsEndpoint(c.Name(), pg)}
 	sources.Credentials, sources.Connections, err = monitorConnectionSources(c, pg)
 	if err != nil {
 		return nil, err
@@ -57,8 +57,8 @@ func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.Monit
 
 // engineMetricsEndpoint is the instance manager's endpoint on the PostgreSQL
 // pods, over https when the cluster serves metrics with TLS.
-func engineMetricsEndpoint(instance string, pg *cnpgv1.Cluster) corev1alpha1.MetricsEndpoint {
-	endpoint := corev1alpha1.MetricsEndpoint{
+func engineMetricsEndpoint(instance string, pg *cnpgv1.Cluster) oecorev1.MetricsEndpoint {
+	endpoint := oecorev1.MetricsEndpoint{
 		Component: common.ComponentEngine,
 		PodSelector: map[string]string{
 			controller.InstanceLabel:  instance,
@@ -72,9 +72,9 @@ func engineMetricsEndpoint(instance string, pg *cnpgv1.Cluster) corev1alpha1.Met
 		// The TLS settings of the PodMonitor CloudNativePG itself builds: the
 		// instance certificates are not issued for the pod addresses.
 		endpoint.Scheme = "https"
-		endpoint.TLS = &corev1alpha1.MetricsEndpointTLS{
-			TLSConfig: commonv1alpha1.TLSConfig{
-				CA: &commonv1alpha1.CABundleSource{SecretKeyRef: &commonv1alpha1.SecretKeyRef{
+		endpoint.TLS = &oecorev1.MetricsEndpointTLS{
+			TLSConfig: commonv1.TLSConfig{
+				CA: &commonv1.CABundleSource{SecretKeyRef: &commonv1.SecretKeyRef{
 					Name: pg.GetServerCASecretName(),
 					Key:  certs.CACertKey,
 				}},
@@ -128,7 +128,7 @@ func deleteLegacyPodMonitor(c *controller.Context) error {
 // monitoringWarnings reports the deprecated monitoring parameters an Instance
 // still sets: they have no effect, and metrics are collected through
 // spec.monitoring.destinations.
-func monitoringWarnings(instance *corev1alpha1.Instance, custom *components.CNPGCustomSpec) []string {
+func monitoringWarnings(instance *oecorev1.Instance, custom *components.CNPGCustomSpec) []string {
 	var warnings []string
 	if raw := instance.GetTopologyParameters(); raw != nil && raw.Raw != nil {
 		var params replicaset.ReplicaSetTopologyParameters

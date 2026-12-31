@@ -10,8 +10,8 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 )
@@ -22,13 +22,13 @@ func TestValidateScheduling(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		policy  *commonv1alpha1.SchedulingPolicy
+		policy  *commonv1.SchedulingPolicy
 		custom  *components.CNPGCustomSpec
 		wantErr bool
 	}{
 		{
 			name:   "policy without parameters.affinity",
-			policy: &commonv1alpha1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
+			policy: &commonv1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
 			custom: &components.CNPGCustomSpec{},
 		},
 		{
@@ -37,24 +37,24 @@ func TestValidateScheduling(t *testing.T) {
 		},
 		{
 			name:   "parameters.affinity with scheduler and spread constraints",
-			policy: &commonv1alpha1.SchedulingPolicy{SchedulerName: "custom", TopologySpreadConstraints: spread},
+			policy: &commonv1.SchedulingPolicy{SchedulerName: "custom", TopologySpreadConstraints: spread},
 			custom: withAffinity,
 		},
 		{
 			name:    "parameters.affinity with affinity",
-			policy:  &commonv1alpha1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
+			policy:  &commonv1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
 			custom:  withAffinity,
 			wantErr: true,
 		},
 		{
 			name:    "parameters.affinity with node selector",
-			policy:  &commonv1alpha1.SchedulingPolicy{NodeSelector: map[string]string{"pool": "db"}},
+			policy:  &commonv1.SchedulingPolicy{NodeSelector: map[string]string{"pool": "db"}},
 			custom:  withAffinity,
 			wantErr: true,
 		},
 		{
 			name:    "parameters.affinity with tolerations",
-			policy:  &commonv1alpha1.SchedulingPolicy{Tolerations: []corev1.Toleration{{Key: "db"}}},
+			policy:  &commonv1.SchedulingPolicy{Tolerations: []corev1.Toleration{{Key: "db"}}},
 			custom:  withAffinity,
 			wantErr: true,
 		},
@@ -71,11 +71,11 @@ func TestValidateScheduling(t *testing.T) {
 }
 
 func TestValidateEngineCPU(t *testing.T) {
-	engine := func(request, limit string) corev1alpha1.ComponentSpec {
+	engine := func(request, limit string) oecorev1.ComponentSpec {
 		replicas := int32(1)
-		return corev1alpha1.ComponentSpec{
+		return oecorev1.ComponentSpec{
 			Replicas: &replicas,
-			Storage:  &corev1alpha1.Storage{Size: resource.MustParse("1Gi")},
+			Storage:  &oecorev1.Storage{Size: resource.MustParse("1Gi")},
 			Resources: &corev1.ResourceRequirements{
 				Requests: corev1.ResourceList{
 					corev1.ResourceCPU: resource.MustParse(request), corev1.ResourceMemory: resource.MustParse("1Gi"),
@@ -175,7 +175,7 @@ func TestValidateName(t *testing.T) {
 
 func TestValidateEngineReportsEveryError(t *testing.T) {
 	replicas := int32(0)
-	engine := corev1alpha1.ComponentSpec{
+	engine := oecorev1.ComponentSpec{
 		Replicas: &replicas,
 		Resources: &corev1.ResourceRequirements{
 			Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("0.0001")},
@@ -199,10 +199,10 @@ func TestValidateEngineReportsEveryError(t *testing.T) {
 }
 
 func TestValidateEngineMinimums(t *testing.T) {
-	engine := func(storage, cpu, memory string) corev1alpha1.ComponentSpec {
+	engine := func(storage, cpu, memory string) oecorev1.ComponentSpec {
 		list := corev1.ResourceList{corev1.ResourceCPU: resource.MustParse(cpu), corev1.ResourceMemory: resource.MustParse(memory)}
-		return corev1alpha1.ComponentSpec{
-			Storage:   &corev1alpha1.Storage{Size: resource.MustParse(storage)},
+		return oecorev1.ComponentSpec{
+			Storage:   &oecorev1.Storage{Size: resource.MustParse(storage)},
 			Resources: &corev1.ResourceRequirements{Requests: list, Limits: list.DeepCopy()},
 		}
 	}

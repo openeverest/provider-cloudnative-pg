@@ -59,8 +59,8 @@ jobs:
               kubectl logs -n "$ns" "$pod" --all-containers --tail=50 || true
             done
           done
-          kubectl logs -n everest-system deploy/everest-controller --tail=200 || true
-          kubectl logs -n everest-system deploy/everest-controller --previous --tail=100 || true
+          kubectl logs -n everest-system deploy/openeverest-controller --tail=200 || true
+          kubectl logs -n everest-system deploy/openeverest-controller --previous --tail=100 || true
           kubectl logs -n provider-system --all-containers --tail=300 -l app.kubernetes.io/name=provider-cloudnative-pg || true
 
       - name: Upload chainsaw report

@@ -1,4 +1,4 @@
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: pg-del
@@ -32,5 +32,5 @@ spec:
             enabled: true
             cron: "0 0 1 1 *"
             retention:
-              type: time
+              type: Time
               duration: 30d

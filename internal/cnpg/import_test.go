@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -408,10 +408,10 @@ func TestValidateImportImmutable(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			scheme := runtime.NewScheme()
-			for _, add := range []func(*runtime.Scheme) error{cnpgv1.AddToScheme, corev1alpha1.AddToScheme} {
+			for _, add := range []func(*runtime.Scheme) error{cnpgv1.AddToScheme, oecorev1.AddToScheme} {
 				require.NoError(t, add(scheme))
 			}
-			instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: "ns"}}
+			instance := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: "ns"}}
 			cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(tt.objects...).Build()
 			err := ValidateImportImmutable(controller.NewContext(context.Background(), cl, instance, "cloudnative-pg"), tt.custom)
 			if tt.wantErr == "" {

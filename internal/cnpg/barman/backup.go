@@ -13,11 +13,12 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	machineryapi "github.com/cloudnative-pg/machinery/pkg/api"
 	barmancloudv1 "github.com/cloudnative-pg/plugin-barman-cloud/api/v1"
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	s3class "github.com/openeverest/openeverest/v2/backupstorageclasses/s3"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/openeverest/provider-cloudnative-pg/definition/backupclasses"
 	cnpgbarmanplugin "github.com/openeverest/provider-cloudnative-pg/definition/backupclasses/cnpg-barman-plugin"
+	"github.com/openeverest/provider-cloudnative-pg/internal/openeverestcompat"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -214,7 +215,7 @@ func ObjectStoreName(instance, role string) string {
 func BuildObjectStore(
 	c *controller.Context,
 	name string,
-	bs *backupv1alpha1.BackupStorage,
+	bs *backupv1.BackupStorage,
 	location string,
 ) (*barmancloudv1.ObjectStore, *corev1.Secret, error) {
 	config, s3, err := objectStoreConfiguration(c, bs, DestinationPath(bs, location))
@@ -248,7 +249,7 @@ func BuildObjectStore(
 
 // DestinationPath is the Barman destination path for location in bs's
 // bucket. Barman writes each server under it, in a folder named after it.
-func DestinationPath(bs *backupv1alpha1.BackupStorage, location string) string {
+func DestinationPath(bs *backupv1.BackupStorage, location string) string {
 	var bucket string
 	if store := bs.Spec.Location.ObjectStore; store != nil {
 		bucket = store.Bucket
@@ -267,7 +268,7 @@ func DestinationPath(bs *backupv1alpha1.BackupStorage, location string) string {
 // plain region from the BackupStorage instead of a provider-owned Secret.
 func ObjectStoreConfiguration(
 	c *controller.Context,
-	bs *backupv1alpha1.BackupStorage,
+	bs *backupv1.BackupStorage,
 	destination string,
 ) (barmanapi.BarmanObjectStoreConfiguration, error) {
 	config, _, err := objectStoreConfiguration(c, bs, destination)
@@ -278,10 +279,10 @@ func ObjectStoreConfiguration(
 // returns the decoded s3 parameters.
 func objectStoreConfiguration(
 	c *controller.Context,
-	bs *backupv1alpha1.BackupStorage,
+	bs *backupv1.BackupStorage,
 	destination string,
 ) (barmanapi.BarmanObjectStoreConfiguration, s3class.Parameters, error) {
-	s3, _, err := c.BackupStorageS3(bs)
+	s3, _, err := openeverestcompat.BackupStorageS3(c, bs)
 	if err != nil {
 		return barmanapi.BarmanObjectStoreConfiguration{}, s3class.Parameters{}, err
 	}
@@ -333,7 +334,7 @@ func apiStatus(err error) apierrors.APIStatus {
 	return nil
 }
 
-func DecodeBackupConfig(backup *backupv1alpha1.Backup) (cnpgbarmanplugin.CnpgBarmanPluginBackupConfig, error) {
+func DecodeBackupConfig(backup *backupv1.Backup) (cnpgbarmanplugin.CnpgBarmanPluginBackupConfig, error) {
 	return decodeBackupParameters(backup.Spec.Parameters)
 }
 

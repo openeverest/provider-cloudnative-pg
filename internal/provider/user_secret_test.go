@@ -13,19 +13,19 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller/validationtest"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller/validationtest"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 )
 
 func userSecretContext(t *testing.T, ref string, objects ...client.Object) *controller.Context {
 	t.Helper()
-	instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace}}
+	instance := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace}}
 	if ref != "" {
-		instance.Spec.UserSecretRef = &commonv1alpha1.SecretRef{Name: ref}
+		instance.Spec.UserSecretRef = &commonv1.SecretRef{Name: ref}
 	}
 	cl := fake.NewClientBuilder().WithScheme(tlsScheme(t)).WithObjects(append([]client.Object{instance}, objects...)...).Build()
 	return controller.NewContext(context.Background(), cl, instance, "cloudnative-pg")
@@ -188,34 +188,34 @@ func TestValidateUserSecret(t *testing.T) {
 func TestValidateUserSecretWarnings(t *testing.T) {
 	t.Parallel()
 	v := validationtest.New(t, New(), providerSpecPath)
-	withRef := func(in *corev1alpha1.Instance) {
-		in.Spec.UserSecretRef = &commonv1alpha1.SecretRef{Name: "creds"}
+	withRef := func(in *oecorev1.Instance) {
+		in.Spec.UserSecretRef = &commonv1.SecretRef{Name: "creds"}
 	}
 
 	tests := []struct {
 		name         string
-		old          func(*corev1alpha1.Instance)
-		mutate       []func(*corev1alpha1.Instance)
+		old          func(*oecorev1.Instance)
+		mutate       []func(*oecorev1.Instance)
 		wantWarnings []string
 	}{
-		{name: "create", mutate: []func(*corev1alpha1.Instance){withRef}},
+		{name: "create", mutate: []func(*oecorev1.Instance){withRef}},
 		{
 			name:         "initdb secret in the parameters",
-			mutate:       []func(*corev1alpha1.Instance){withRef, engineParameters(`{"bootstrap":{"initdb":{"secret":{"name":"param-creds"}}}}`)},
+			mutate:       []func(*oecorev1.Instance){withRef, engineParameters(`{"bootstrap":{"initdb":{"secret":{"name":"param-creds"}}}}`)},
 			wantWarnings: []string{"spec.userSecretRef"},
 		},
 		{
 			name:         "added to an existing instance",
-			old:          func(*corev1alpha1.Instance) {},
-			mutate:       []func(*corev1alpha1.Instance){withRef},
+			old:          func(*oecorev1.Instance) {},
+			mutate:       []func(*oecorev1.Instance){withRef},
 			wantWarnings: []string{"spec.userSecretRef"},
 		},
-		{name: "kept on update", old: withRef, mutate: []func(*corev1alpha1.Instance){withRef}},
+		{name: "kept on update", old: withRef, mutate: []func(*oecorev1.Instance){withRef}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			var old *corev1alpha1.Instance
+			var old *oecorev1.Instance
 			if tt.old != nil {
 				old = validationtest.Load(t, instanceFixture)
 				tt.old(old)

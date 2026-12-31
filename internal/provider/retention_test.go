@@ -7,8 +7,8 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -21,14 +21,14 @@ import (
 
 func retentionContext(t *testing.T, params string, objs ...client.Object) *controller.Context {
 	t.Helper()
-	engine := corev1alpha1.ComponentSpec{Version: "18.1"}
+	engine := oecorev1.ComponentSpec{Version: "18.1"}
 	if params != "" {
 		engine.Parameters = &runtime.RawExtension{Raw: []byte(params)}
 	}
-	in := &corev1alpha1.Instance{
+	in := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: "instance-uid"},
-		Spec: corev1alpha1.InstanceSpec{
-			Components: map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: engine},
+		Spec: oecorev1.InstanceSpec{
+			Components: map[string]oecorev1.ComponentSpec{common.ComponentEngine: engine},
 		},
 	}
 	cl := fake.NewClientBuilder().WithScheme(cleanupScheme(t)).WithObjects(objs...).Build()
@@ -69,7 +69,7 @@ func instanceOwned() *cnpgv1.Cluster {
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "pg", Namespace: testNamespace,
 			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion: "core.openeverest.io/v1alpha1", Kind: "Instance", Name: "pg", UID: "instance-uid",
+				APIVersion: "core.openeverest.io/v1", Kind: "Instance", Name: "pg", UID: "instance-uid",
 				Controller: ptr.To(true),
 			}},
 		},

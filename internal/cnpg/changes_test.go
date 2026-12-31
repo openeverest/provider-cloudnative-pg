@@ -9,18 +9,18 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 )
 
 func TestValidateStorageChanges(t *testing.T) {
-	engine := func(size, class string) corev1alpha1.ComponentSpec {
-		s := &corev1alpha1.Storage{Size: resource.MustParse(size)}
+	engine := func(size, class string) oecorev1.ComponentSpec {
+		s := &oecorev1.Storage{Size: resource.MustParse(size)}
 		if class != "" {
 			s.StorageClass = &class
 		}
-		return corev1alpha1.ComponentSpec{Storage: s}
+		return oecorev1.ComponentSpec{Storage: s}
 	}
 	wal := func(size, class string) *components.CNPGCustomSpec {
 		w := &cnpgv1.StorageConfiguration{Size: size}
@@ -33,7 +33,7 @@ func TestValidateStorageChanges(t *testing.T) {
 
 	for _, tt := range []struct {
 		name              string
-		old, updated      corev1alpha1.ComponentSpec
+		old, updated      oecorev1.ComponentSpec
 		oldCustom, custom *components.CNPGCustomSpec
 		want              []string
 		destructive       []bool
@@ -107,11 +107,11 @@ func TestValidateMajorVersionChange(t *testing.T) {
 }
 
 func TestBackupChangeWarnings(t *testing.T) {
-	on := &corev1alpha1.InstanceBackupSpec{Enabled: true}
-	off := &corev1alpha1.InstanceBackupSpec{}
+	on := &oecorev1.InstanceBackupSpec{Enabled: true}
+	off := &oecorev1.InstanceBackupSpec{}
 	for _, tt := range []struct {
 		name         string
-		old, updated *corev1alpha1.InstanceBackupSpec
+		old, updated *oecorev1.InstanceBackupSpec
 		want         bool
 	}{
 		{name: "kept on", old: on, updated: on},

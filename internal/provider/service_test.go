@@ -17,8 +17,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"
@@ -29,20 +29,18 @@ func TestApplyService(t *testing.T) {
 
 	tests := []struct {
 		name string
-		svc  *corev1alpha1.Service
+		svc  *oecorev1.Service
 		want *cnpgv1.ManagedService
 	}{
 		{name: "nil service"},
-		{name: "empty service", svc: &corev1alpha1.Service{}},
-		{name: "ClusterIP is a no-op", svc: &corev1alpha1.Service{ServiceType: corev1.ServiceTypeClusterIP}},
+		{name: "empty service", svc: &oecorev1.Service{}},
+		{name: "ClusterIP is a no-op", svc: &oecorev1.Service{Type: corev1.ServiceTypeClusterIP}},
 		{
 			name: "LoadBalancer with annotations and source ranges",
-			svc: &corev1alpha1.Service{
-				ServiceType: corev1.ServiceTypeLoadBalancer,
-				Annotations: map[string]string{"service.beta.kubernetes.io/aws-load-balancer-type": "nlb"},
-				LoadBalancerService: &corev1alpha1.LoadBalancerService{
-					SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8", "192.168.1.1"},
-				},
+			svc: &oecorev1.Service{
+				Type:                     corev1.ServiceTypeLoadBalancer,
+				Annotations:              map[string]string{"service.beta.kubernetes.io/aws-load-balancer-type": "nlb"},
+				LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8", "192.168.1.1"},
 			},
 			want: &cnpgv1.ManagedService{
 				SelectorType:   cnpgv1.ServiceSelectorTypeRW,
@@ -61,7 +59,7 @@ func TestApplyService(t *testing.T) {
 		},
 		{
 			name: "NodePort",
-			svc:  &corev1alpha1.Service{ServiceType: corev1.ServiceTypeNodePort},
+			svc:  &oecorev1.Service{Type: corev1.ServiceTypeNodePort},
 			want: &cnpgv1.ManagedService{
 				SelectorType:   cnpgv1.ServiceSelectorTypeRW,
 				UpdateStrategy: cnpgv1.ServiceUpdateStrategyPatch,
@@ -102,7 +100,7 @@ func TestApplyServicePreservesDisabledDefaultServices(t *testing.T) {
 			},
 		},
 	}
-	applyService(pg, &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer})
+	applyService(pg, &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer})
 	require.NotNil(t, pg.Spec.Managed.Services)
 	assert.Equal(t, []cnpgv1.ServiceSelectorType{cnpgv1.ServiceSelectorTypeRO},
 		pg.Spec.Managed.Services.DisabledDefaultServices)
@@ -116,64 +114,58 @@ func TestValidateService(t *testing.T) {
 	tests := []struct {
 		name        string
 		instance    string
-		svc         *corev1alpha1.Service
+		svc         *oecorev1.Service
 		custom      *components.CNPGCustomSpec
 		hasProxy    bool
 		wantErr     string
 		wantWarning string
 	}{
 		{name: "nil", instance: "pg"},
-		{name: "ClusterIP", instance: "pg", svc: &corev1alpha1.Service{ServiceType: corev1.ServiceTypeClusterIP}},
+		{name: "ClusterIP", instance: "pg", svc: &oecorev1.Service{Type: corev1.ServiceTypeClusterIP}},
 		{
 			name:        "LoadBalancer without sourceRanges warns",
 			instance:    "pg",
-			svc:         &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer},
+			svc:         &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			wantWarning: "0.0.0.0/0",
 		},
 		{
 			name:     "ExternalName unsupported",
 			instance: "pg",
-			svc:      &corev1alpha1.Service{ServiceType: corev1.ServiceTypeExternalName},
-			wantErr:  "serviceType",
+			svc:      &oecorev1.Service{Type: corev1.ServiceTypeExternalName},
+			wantErr:  "service.type",
 		},
 		{
 			name:     "source ranges without LoadBalancer",
 			instance: "pg",
-			svc: &corev1alpha1.Service{
-				ServiceType:         corev1.ServiceTypeNodePort,
-				LoadBalancerService: &corev1alpha1.LoadBalancerService{SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"}},
+			svc: &oecorev1.Service{
+				Type:                     corev1.ServiceTypeNodePort,
+				LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 			},
-			wantErr: "loadBalancerService",
+			wantErr: "loadBalancerSourceRanges",
 		},
 		{
 			name:     "invalid source range",
 			instance: "pg",
-			svc: &corev1alpha1.Service{
-				ServiceType: corev1.ServiceTypeLoadBalancer,
-				LoadBalancerService: &corev1alpha1.LoadBalancerService{
-					SourceRanges: corev1alpha1.SourceRanges{"not-a-cidr"},
-				},
+			svc: &oecorev1.Service{
+				Type:                     corev1.ServiceTypeLoadBalancer,
+				LoadBalancerSourceRanges: oecorev1.SourceRanges{"not-a-cidr"},
 			},
-			wantErr: "sourceRanges",
+			wantErr: "loadBalancerSourceRanges[0]",
 		},
 		{
 			name:     "bare IP source range is fine",
 			instance: "pg",
-			svc: &corev1alpha1.Service{
-				ServiceType: corev1.ServiceTypeLoadBalancer,
-				LoadBalancerService: &corev1alpha1.LoadBalancerService{
-					SourceRanges: corev1alpha1.SourceRanges{"192.168.1.1"},
-				},
+			svc: &oecorev1.Service{
+				Type:                     corev1.ServiceTypeLoadBalancer,
+				LoadBalancerSourceRanges: oecorev1.SourceRanges{"192.168.1.1"},
 			},
 		},
 		{
 			name:     "engine.service with managed.services.additional",
 			instance: "pg",
-			svc: &corev1alpha1.Service{
-				ServiceType: corev1.ServiceTypeLoadBalancer,
-				LoadBalancerService: &corev1alpha1.LoadBalancerService{
-					SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-				},
+			svc: &oecorev1.Service{
+				Type:                     corev1.ServiceTypeLoadBalancer,
+				LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 			},
 			custom: &components.CNPGCustomSpec{
 				Managed: &cnpgv1.ManagedConfiguration{
@@ -185,13 +177,11 @@ func TestValidateService(t *testing.T) {
 			wantErr: "managed.services.additional",
 		},
 		{
-			name: "disabledDefaultServices alone is fine",
+			name:     "disabledDefaultServices alone is fine",
 			instance: "pg",
-			svc: &corev1alpha1.Service{
-				ServiceType: corev1.ServiceTypeLoadBalancer,
-				LoadBalancerService: &corev1alpha1.LoadBalancerService{
-					SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-				},
+			svc: &oecorev1.Service{
+				Type:                     corev1.ServiceTypeLoadBalancer,
+				LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 			},
 			custom: &components.CNPGCustomSpec{
 				Managed: &cnpgv1.ManagedConfiguration{
@@ -204,22 +194,18 @@ func TestValidateService(t *testing.T) {
 		{
 			name:     "instance name too long for managed Service",
 			instance: strings.Repeat("a", 58),
-			svc: &corev1alpha1.Service{
-				ServiceType: corev1.ServiceTypeLoadBalancer,
-				LoadBalancerService: &corev1alpha1.LoadBalancerService{
-					SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-				},
+			svc: &oecorev1.Service{
+				Type:                     corev1.ServiceTypeLoadBalancer,
+				LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 			},
 			wantErr: "DNS label",
 		},
 		{
 			name:     "proxy with LoadBalancer is forbidden",
 			instance: "pg",
-			svc: &corev1alpha1.Service{
-				ServiceType: corev1.ServiceTypeLoadBalancer,
-				LoadBalancerService: &corev1alpha1.LoadBalancerService{
-					SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-				},
+			svc: &oecorev1.Service{
+				Type:                     corev1.ServiceTypeLoadBalancer,
+				LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 			},
 			hasProxy: true,
 			wantErr:  "proxy",
@@ -227,14 +213,14 @@ func TestValidateService(t *testing.T) {
 		{
 			name:     "proxy with NodePort is forbidden",
 			instance: "pg",
-			svc:      &corev1alpha1.Service{ServiceType: corev1.ServiceTypeNodePort},
+			svc:      &oecorev1.Service{Type: corev1.ServiceTypeNodePort},
 			hasProxy: true,
 			wantErr:  "proxy",
 		},
 		{
 			name:     "proxy with ClusterIP is fine",
 			instance: "pg",
-			svc:      &corev1alpha1.Service{ServiceType: corev1.ServiceTypeClusterIP},
+			svc:      &oecorev1.Service{Type: corev1.ServiceTypeClusterIP},
 			hasProxy: true,
 		},
 	}
@@ -264,7 +250,7 @@ func TestApplyServiceExposure(t *testing.T) {
 
 	scheme := runtime.NewScheme()
 	require.NoError(t, corev1.AddToScheme(scheme))
-	require.NoError(t, corev1alpha1.AddToScheme(scheme))
+	require.NoError(t, oecorev1.AddToScheme(scheme))
 
 	lb := &corev1.Service{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg-rw-lb", Namespace: "ns"},
@@ -302,7 +288,7 @@ func TestApplyServiceExposure(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		svc          *corev1alpha1.Service
+		svc          *oecorev1.Service
 		objects      []client.Object
 		wantHost     string
 		wantPending  string
@@ -310,50 +296,50 @@ func TestApplyServiceExposure(t *testing.T) {
 		wantNodePort string
 	}{
 		{name: "nil service", wantHost: "pg-rw.ns.svc"},
-		{name: "ClusterIP", svc: &corev1alpha1.Service{ServiceType: corev1.ServiceTypeClusterIP}, wantHost: "pg-rw.ns.svc"},
+		{name: "ClusterIP", svc: &oecorev1.Service{Type: corev1.ServiceTypeClusterIP}, wantHost: "pg-rw.ns.svc"},
 		{
 			name:        "LoadBalancer missing service",
-			svc:         &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer},
+			svc:         &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			wantHost:    "pg-rw.ns.svc",
 			wantPending: "waiting for the load balancer address",
 		},
 		{
 			name:        "LoadBalancer pending",
-			svc:         &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer},
+			svc:         &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			objects:     []client.Object{pendingLB},
 			wantHost:    "pg-rw.ns.svc",
 			wantPending: "waiting for the load balancer address",
 		},
 		{
 			name:       "LoadBalancer IP",
-			svc:        &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer},
+			svc:        &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			objects:    []client.Object{lb},
 			wantHost:   "203.0.113.10",
 			wantHostLB: "pg-rw-lb.ns.svc",
 		},
 		{
 			name:       "LoadBalancer hostname",
-			svc:        &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer},
+			svc:        &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			objects:    []client.Object{hostname},
 			wantHost:   "db.example.com",
 			wantHostLB: "pg-rw-lb.ns.svc",
 		},
 		{
 			name:        "NodePort missing service",
-			svc:         &corev1alpha1.Service{ServiceType: corev1.ServiceTypeNodePort},
+			svc:         &oecorev1.Service{Type: corev1.ServiceTypeNodePort},
 			wantHost:    "pg-rw.ns.svc",
 			wantPending: "waiting for the node port",
 		},
 		{
 			name:        "NodePort pending allocation",
-			svc:         &corev1alpha1.Service{ServiceType: corev1.ServiceTypeNodePort},
+			svc:         &oecorev1.Service{Type: corev1.ServiceTypeNodePort},
 			objects:     []client.Object{nodePortPending},
 			wantHost:    "pg-rw.ns.svc",
 			wantPending: "waiting for the node port",
 		},
 		{
 			name:         "NodePort publishes host-lb and nodePort",
-			svc:          &corev1alpha1.Service{ServiceType: corev1.ServiceTypeNodePort},
+			svc:          &oecorev1.Service{Type: corev1.ServiceTypeNodePort},
 			objects:      []client.Object{nodePortReady},
 			wantHost:     "pg-rw.ns.svc",
 			wantHostLB:   "pg-rw-lb.ns.svc",
@@ -365,10 +351,10 @@ func TestApplyServiceExposure(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(tt.objects...).Build()
-			instance := &corev1alpha1.Instance{
+			instance := &oecorev1.Instance{
 				ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: "ns"},
-				Spec: corev1alpha1.InstanceSpec{
-					Components: map[string]corev1alpha1.ComponentSpec{
+				Spec: oecorev1.InstanceSpec{
+					Components: map[string]oecorev1.ComponentSpec{
 						common.ComponentEngine: {Type: "postgresql"},
 					},
 				},

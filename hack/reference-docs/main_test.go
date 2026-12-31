@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	common "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	common "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 )
 
@@ -64,10 +64,10 @@ func TestTypeName(t *testing.T) {
 	}
 }
 
-func provider(engine *apiextensionsv1.JSONSchemaProps) *corev1alpha1.Provider {
-	p := &corev1alpha1.Provider{}
+func provider(engine *apiextensionsv1.JSONSchemaProps) *oecorev1.Provider {
+	p := &oecorev1.Provider{}
 	p.Name = "provider-test"
-	p.Spec.Components = map[string]corev1alpha1.Component{
+	p.Spec.Components = map[string]oecorev1.Component{
 		"engine": {Type: "postgresql", ParametersSchema: &common.ParametersSchema{OpenAPIV3Schema: engine}},
 	}
 	return p

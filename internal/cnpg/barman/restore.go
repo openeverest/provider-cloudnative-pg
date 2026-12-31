@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/AlekSi/pointer"
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
@@ -18,21 +18,21 @@ import (
 
 const recoveryExternalClusterName = "origin"
 
-func ValidateDataSource(ds *backupv1alpha1.DataSource) error {
+func ValidateDataSource(ds *backupv1.DataSource) error {
 	if ds == nil {
 		return nil
 	}
 
 	switch ds.Type {
-	case backupv1alpha1.DataSourceTypeBackup:
+	case backupv1.DataSourceTypeBackup:
 		if ds.Backup == nil || ds.Backup.BackupRef.Name == "" {
 			return fmt.Errorf("spec.dataSource.backup.backupRef.name is required")
 		}
-	case backupv1alpha1.DataSourceTypePointInTime:
+	case backupv1.DataSourceTypePointInTime:
 		if ds.PointInTime == nil || ds.PointInTime.Source.StorageRef.Name == "" {
 			return fmt.Errorf("spec.dataSource.pointInTime.source.storageRef.name is required")
 		}
-		if ds.PointInTime.RecoveryTarget == backupv1alpha1.RecoveryTargetDate && ds.PointInTime.Date == nil {
+		if ds.PointInTime.RecoveryTarget == backupv1.RecoveryTargetDate && ds.PointInTime.Date == nil {
 			return fmt.Errorf("spec.dataSource.pointInTime.date is required when recoveryTarget is date")
 		}
 	default:
@@ -48,7 +48,7 @@ func BuildRecoveryConfig(c *controller.Context, custom components.CNPGCustomSpec
 	var storageName, location, serverName string
 	var recoveryTarget *cnpgv1.RecoveryTarget
 
-	if ds.Type == backupv1alpha1.DataSourceTypePointInTime {
+	if ds.Type == backupv1.DataSourceTypePointInTime {
 		pitr := ds.PointInTime
 		storageName = pitr.Source.StorageRef.Name
 		serverName = c.Instance().Name
@@ -59,7 +59,7 @@ func BuildRecoveryConfig(c *controller.Context, custom components.CNPGCustomSpec
 		if location, err = sourceInstanceLocation(c, serverName, storageName); err != nil {
 			return nil, cnpgv1.ExternalCluster{}, err
 		}
-		if pitr.RecoveryTarget == backupv1alpha1.RecoveryTargetDate {
+		if pitr.RecoveryTarget == backupv1.RecoveryTargetDate {
 			recoveryTarget = &cnpgv1.RecoveryTarget{
 				TargetTime: pitr.Date.UTC().Format(time.RFC3339),
 			}
@@ -136,10 +136,10 @@ func BuildRecoveryConfig(c *controller.Context, custom components.CNPGCustomSpec
 	return recovery, externalCluster, nil
 }
 
-func resolveSourceBackup(c *controller.Context, ds *backupv1alpha1.DataSource) (*cnpgv1.Backup, *backupv1alpha1.Backup, error) {
+func resolveSourceBackup(c *controller.Context, ds *backupv1.DataSource) (*cnpgv1.Backup, *backupv1.Backup, error) {
 	backupName := ds.Backup.BackupRef.Name
 
-	oeBackup := &backupv1alpha1.Backup{}
+	oeBackup := &backupv1.Backup{}
 	if err := c.Get(oeBackup, backupName); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, nil, controller.WaitFor(fmt.Sprintf(
@@ -151,7 +151,7 @@ func resolveSourceBackup(c *controller.Context, ds *backupv1alpha1.DataSource) (
 		}
 	}
 
-	if oeBackup.Status.State != backupv1alpha1.BackupStateSucceeded {
+	if oeBackup.Status.State != backupv1.BackupStateSucceeded {
 		return nil, nil, controller.WaitFor(fmt.Sprintf(
 			"source Backup %q is in state %q, waiting for Succeeded",
 			backupName, oeBackup.Status.State))
@@ -209,7 +209,7 @@ func resolveSourceBackup(c *controller.Context, ds *backupv1alpha1.DataSource) (
 
 // sourceBackupLocation returns where the source Backup's data lives in its
 // storage.
-func sourceBackupLocation(c *controller.Context, backup *backupv1alpha1.Backup) (string, error) {
+func sourceBackupLocation(c *controller.Context, backup *backupv1.Backup) (string, error) {
 	bs, err := c.BackupStorage(backup.Spec.StorageRef.Name)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
@@ -262,7 +262,7 @@ func importedArchivePath(externalPath, serverName, backupID string) (string, err
 }
 
 func importedBackupConfigError(
-	backup *backupv1alpha1.Backup, message string,
+	backup *backupv1.Backup, message string,
 ) *controller.BackupConfigError {
 	return &controller.BackupConfigError{
 		Reason:  "ImportedBackupInvalid",
@@ -276,7 +276,7 @@ func importedBackupConfigError(
 func sourceInstanceLocation(c *controller.Context, instance, storage string) (string, error) {
 	src := c.Instance()
 	if instance != src.Name {
-		src = &corev1alpha1.Instance{}
+		src = &oecorev1.Instance{}
 		if err := c.Get(src, instance); err != nil {
 			if apierrors.IsNotFound(err) {
 				return "", controller.WaitFor(fmt.Sprintf("source Instance %q not yet present", instance))

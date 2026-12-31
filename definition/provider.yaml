@@ -14,6 +14,10 @@ components:
         type: pgbouncer
         parametersSchema: PgBouncerParameters
 name: cloudnative-pg
+
+# The topology an Instance without spec.topology.type runs as, and the one
+# everestctl and the UI pre-select. It is the provider's only topology.
+defaultTopology: replicaSet
 lifecycle:
   stop: {}
 

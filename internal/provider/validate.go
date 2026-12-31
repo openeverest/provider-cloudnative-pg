@@ -8,8 +8,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition"
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
@@ -187,7 +187,7 @@ func (p *Provider) ValidateReferences(c *controller.Context) (field.ErrorList, e
 }
 
 // engineCustomSpec decodes the engine component's parameters.
-func engineCustomSpec(engine corev1alpha1.ComponentSpec) (components.CNPGCustomSpec, error) {
+func engineCustomSpec(engine oecorev1.ComponentSpec) (components.CNPGCustomSpec, error) {
 	var custom components.CNPGCustomSpec
 	if engine.Parameters == nil || len(engine.Parameters.Raw) == 0 {
 		return custom, nil
@@ -200,7 +200,7 @@ func engineCustomSpec(engine corev1alpha1.ComponentSpec) (components.CNPGCustomS
 
 // postgresVersion is the PostgreSQL release the Instance asks for: the engine
 // version, else the version bundle, else the bundle the runtime applied.
-func postgresVersion(in *corev1alpha1.Instance) string {
+func postgresVersion(in *oecorev1.Instance) string {
 	for _, v := range []string{in.Spec.Components[common.ComponentEngine].Version, in.Spec.Version, in.Status.Version} {
 		if v != "" {
 			return v
@@ -210,7 +210,7 @@ func postgresVersion(in *corev1alpha1.Instance) string {
 }
 
 // versionPath is the field that sets the PostgreSQL release.
-func versionPath(in *corev1alpha1.Instance) *field.Path {
+func versionPath(in *oecorev1.Instance) *field.Path {
 	if in.Spec.Components[common.ComponentEngine].Version != "" {
 		return enginePath.Child("version")
 	}
@@ -226,7 +226,7 @@ func invalid(path *field.Path, err error) field.ErrorList {
 }
 
 // oldMinimums reports the minimums the stored Instance misses.
-func oldMinimums(old *corev1alpha1.Instance) field.ErrorList {
+func oldMinimums(old *oecorev1.Instance) field.ErrorList {
 	engine := old.Spec.Components[common.ComponentEngine]
 	errs := cnpg.ValidateEngineMinimums(enginePath, engine)
 	if custom, err := engineCustomSpec(engine); err == nil {

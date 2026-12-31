@@ -6,10 +6,10 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	cnpgutils "github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg/barman"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -22,7 +22,7 @@ var _ controller.BackupMirror = (*Provider)(nil)
 // by the ScheduledBackups this provider manages into OpenEverest Backup CRs;
 // SyncBackup then adopts them and reports their status. On-demand CNPG Backups
 // already originate from a Backup CR and are skipped.
-func (p *Provider) Mirror(ctx context.Context, c client.Client, obj client.Object) (*backupv1alpha1.Backup, error) {
+func (p *Provider) Mirror(ctx context.Context, c client.Client, obj client.Object) (*backupv1.Backup, error) {
 	cnpgBackup, ok := obj.(*cnpgv1.Backup)
 	if !ok {
 		return nil, nil
@@ -41,7 +41,7 @@ func (p *Provider) Mirror(ctx context.Context, c client.Client, obj client.Objec
 	}
 
 	instanceName := cnpgBackup.Spec.Cluster.Name
-	instance := &corev1alpha1.Instance{}
+	instance := &oecorev1.Instance{}
 	if err := c.Get(ctx, client.ObjectKey{Namespace: cnpgBackup.Namespace, Name: instanceName}, instance); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, nil
@@ -63,18 +63,18 @@ func (p *Provider) Mirror(ctx context.Context, c client.Client, obj client.Objec
 		return nil, nil
 	}
 
-	return &backupv1alpha1.Backup{
+	return &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      cnpgBackup.Name,
 			Namespace: cnpgBackup.Namespace,
 		},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type:        backupv1alpha1.BackupOriginTypeInstance,
-				InstanceRef: &commonv1alpha1.ObjectRef{Name: instance.Name},
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type:        backupv1.BackupOriginTypeInstance,
+				InstanceRef: &commonv1.ObjectRef{Name: instance.Name},
 			},
-			ClassRef:     commonv1alpha1.ObjectRef{Name: instance.Spec.Backup.ClassRef.Name},
-			StorageRef:   commonv1alpha1.ObjectRef{Name: storageName},
+			ClassRef:     commonv1.ObjectRef{Name: instance.Spec.Backup.ClassRef.Name},
+			StorageRef:   commonv1.ObjectRef{Name: storageName},
 			ScheduleName: schedule.Name,
 			Parameters:   schedule.Parameters,
 		},
@@ -88,7 +88,7 @@ func (p *Provider) OperatorBackupType() client.Object {
 
 // storageOfObjectStore returns the backup storage of instance whose
 // ObjectStore is objectStore.
-func storageOfObjectStore(instance *corev1alpha1.Instance, objectStore string) (string, bool) {
+func storageOfObjectStore(instance *oecorev1.Instance, objectStore string) (string, bool) {
 	for _, storage := range instance.Spec.Backup.Storages {
 		if barman.ObjectStoreName(instance.Name, storage.StorageRef.Name) == objectStore {
 			return storage.StorageRef.Name, true

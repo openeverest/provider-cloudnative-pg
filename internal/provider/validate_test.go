@@ -9,11 +9,11 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller/validationtest"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller/validationtest"
 
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg"
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"
@@ -27,16 +27,16 @@ const (
 func TestProviderDeclaresStop(t *testing.T) {
 	v := validationtest.New(t, New(), providerSpecPath)
 	in := validationtest.Load(t, instanceFixture)
-	in.Spec.Lifecycle = &corev1alpha1.InstanceLifecycleSpec{
-		RunPolicy: corev1alpha1.InstanceLifecycleRunPolicyStopped,
+	in.Spec.Lifecycle = &oecorev1.InstanceLifecycleSpec{
+		RunPolicy: oecorev1.InstanceLifecycleRunPolicyStopped,
 	}
 
 	assert.Empty(t, v.Run(in, nil).Errors)
 }
 
 // engineParameters sets the engine component's parameters.
-func engineParameters(raw string) func(*corev1alpha1.Instance) {
-	return func(in *corev1alpha1.Instance) {
+func engineParameters(raw string) func(*oecorev1.Instance) {
+	return func(in *oecorev1.Instance) {
 		c := in.Spec.Components[common.ComponentEngine]
 		c.Parameters = &runtime.RawExtension{Raw: []byte(raw)}
 		in.Spec.Components[common.ComponentEngine] = c
@@ -52,19 +52,19 @@ func TestValidate(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		mutate       func(*corev1alpha1.Instance)
+		mutate       func(*oecorev1.Instance)
 		want         []string
 		wantWarnings []string
 	}{
 		{name: "valid instance"},
 		{
 			name:   "missing engine",
-			mutate: func(in *corev1alpha1.Instance) { delete(in.Spec.Components, common.ComponentEngine) },
+			mutate: func(in *oecorev1.Instance) { delete(in.Spec.Components, common.ComponentEngine) },
 			want:   []string{"spec.components[engine]"},
 		},
 		{
 			name: "cpu request greater than limit",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				in.Spec.Components[common.ComponentEngine].Resources.Requests[corev1.ResourceCPU] = resource.MustParse("2")
 			},
 			want: []string{"spec.components[engine].resources.requests[cpu]"},
@@ -76,12 +76,12 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name:   "name too long",
-			mutate: func(in *corev1alpha1.Instance) { in.Name = strings.Repeat("a", 51) },
+			mutate: func(in *oecorev1.Instance) { in.Name = strings.Repeat("a", 51) },
 			want:   []string{"metadata.name"},
 		},
 		{
 			name: "every problem at once",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				in.Name = strings.Repeat("a", 51)
 				engine := in.Spec.Components[common.ComponentEngine]
 				engine.Storage.Size = resource.MustParse("512Mi")
@@ -145,7 +145,7 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "image-volume extension on PostgreSQL 17",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				in.Spec.Version = "17.10"
 				engineParameters(`{"extensions":{"postgis":{"enabled":true}}}`)(in)
 			},
@@ -153,34 +153,34 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "bootstrap volumeSnapshot with a dataSource",
-			mutate: func(in *corev1alpha1.Instance) {
-				in.Spec.DataSource = &backupv1alpha1.DataSource{
-					Type:   backupv1alpha1.DataSourceTypeBackup,
-					Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "b"}},
+			mutate: func(in *oecorev1.Instance) {
+				in.Spec.DataSource = &backupv1.DataSource{
+					Type:   backupv1.DataSourceTypeBackup,
+					Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "b"}},
 				}
 				engineParameters(`{"bootstrap":{"volumeSnapshot":{"name":"snap-1"}}}`)(in)
 			},
 			want: []string{"spec.components[engine].parameters.bootstrap.volumeSnapshot"},
 		},
 		{
-			name: "bootstrap initdb import without the named external cluster",
+			name:   "bootstrap initdb import without the named external cluster",
 			mutate: engineParameters(`{"bootstrap":{"initdb":{"import":{"type":"microservice","databases":["angus"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"other","connectionParameters":{"host":"pg"}}]}`),
 			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import.source.externalCluster"},
 		},
 		{
-			name: "bootstrap initdb import microservice with two databases",
+			name:   "bootstrap initdb import microservice with two databases",
 			mutate: engineParameters(`{"bootstrap":{"initdb":{"import":{"type":"microservice","databases":["a","b"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"source-pg","connectionParameters":{"host":"pg"}}]}`),
 			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import.databases"},
 		},
 		{
-			name: "bootstrap initdb import with a volumeSnapshot",
+			name:   "bootstrap initdb import with a volumeSnapshot",
 			mutate: engineParameters(`{"bootstrap":{"volumeSnapshot":{"name":"snap-1"},"initdb":{"import":{"type":"microservice","databases":["angus"],"source":{"externalCluster":"source-pg"}}}},"externalClusters":[{"name":"source-pg","connectionParameters":{"host":"pg"}}]}`),
 			want:   []string{"spec.components[engine].parameters.bootstrap.initdb.import"},
 		},
 		{
 			name: "proxy with an unsupported pool mode",
-			mutate: func(in *corev1alpha1.Instance) {
-				in.Spec.Components[common.ComponentProxy] = corev1alpha1.ComponentSpec{
+			mutate: func(in *oecorev1.Instance) {
+				in.Spec.Components[common.ComponentProxy] = oecorev1.ComponentSpec{
 					Replicas:   new(int32(1)),
 					Parameters: &runtime.RawExtension{Raw: []byte(`{"poolMode":"statement"}`)},
 				}
@@ -189,11 +189,11 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "read-only proxy with one engine replica",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				engine := in.Spec.Components[common.ComponentEngine]
 				engine.Replicas = new(int32(1))
 				in.Spec.Components[common.ComponentEngine] = engine
-				in.Spec.Components[common.ComponentProxy] = corev1alpha1.ComponentSpec{
+				in.Spec.Components[common.ComponentProxy] = oecorev1.ComponentSpec{
 					Replicas:   new(int32(1)),
 					Parameters: &runtime.RawExtension{Raw: []byte(`{"readOnly":true}`)},
 				}
@@ -202,22 +202,20 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "unsupported engine.service type",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				engine := in.Spec.Components[common.ComponentEngine]
-				engine.Service = &corev1alpha1.Service{ServiceType: corev1.ServiceTypeExternalName}
+				engine.Service = &oecorev1.Service{Type: corev1.ServiceTypeExternalName}
 				in.Spec.Components[common.ComponentEngine] = engine
 			},
-			want: []string{"spec.components[engine].service.serviceType"},
+			want: []string{"spec.components[engine].service.type"},
 		},
 		{
 			name: "engine.service with managed.services.additional",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				engine := in.Spec.Components[common.ComponentEngine]
-				engine.Service = &corev1alpha1.Service{
-					ServiceType: corev1.ServiceTypeLoadBalancer,
-					LoadBalancerService: &corev1alpha1.LoadBalancerService{
-						SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-					},
+				engine.Service = &oecorev1.Service{
+					Type:                     corev1.ServiceTypeLoadBalancer,
+					LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 				}
 				engine.Parameters = &runtime.RawExtension{Raw: []byte(`{"managed":{"services":{"additional":[{"selectorType":"rw","serviceTemplate":{"metadata":{"name":"custom"}}}]}}}`)}
 				in.Spec.Components[common.ComponentEngine] = engine
@@ -226,28 +224,24 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "invalid loadBalancer source range",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				engine := in.Spec.Components[common.ComponentEngine]
-				engine.Service = &corev1alpha1.Service{
-					ServiceType: corev1.ServiceTypeLoadBalancer,
-					LoadBalancerService: &corev1alpha1.LoadBalancerService{
-						SourceRanges: corev1alpha1.SourceRanges{"not-a-cidr"},
-					},
+				engine.Service = &oecorev1.Service{
+					Type:                     corev1.ServiceTypeLoadBalancer,
+					LoadBalancerSourceRanges: oecorev1.SourceRanges{"not-a-cidr"},
 				}
 				in.Spec.Components[common.ComponentEngine] = engine
 			},
-			want: []string{"spec.components[engine].service.loadBalancerService.sourceRanges[0]"},
+			want: []string{"spec.components[engine].service.loadBalancerSourceRanges[0]"},
 		},
 		{
 			name: "engine.service name too long",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				in.Name = strings.Repeat("a", 58)
 				engine := in.Spec.Components[common.ComponentEngine]
-				engine.Service = &corev1alpha1.Service{
-					ServiceType: corev1.ServiceTypeLoadBalancer,
-					LoadBalancerService: &corev1alpha1.LoadBalancerService{
-						SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-					},
+				engine.Service = &oecorev1.Service{
+					Type:                     corev1.ServiceTypeLoadBalancer,
+					LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 				}
 				in.Spec.Components[common.ComponentEngine] = engine
 			},
@@ -257,16 +251,14 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "proxy with engine.service LoadBalancer is forbidden",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				engine := in.Spec.Components[common.ComponentEngine]
-				engine.Service = &corev1alpha1.Service{
-					ServiceType: corev1.ServiceTypeLoadBalancer,
-					LoadBalancerService: &corev1alpha1.LoadBalancerService{
-						SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-					},
+				engine.Service = &oecorev1.Service{
+					Type:                     corev1.ServiceTypeLoadBalancer,
+					LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 				}
 				in.Spec.Components[common.ComponentEngine] = engine
-				in.Spec.Components[common.ComponentProxy] = corev1alpha1.ComponentSpec{
+				in.Spec.Components[common.ComponentProxy] = oecorev1.ComponentSpec{
 					Replicas: new(int32(1)),
 				}
 			},
@@ -274,26 +266,26 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "LoadBalancer without sourceRanges warns",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				engine := in.Spec.Components[common.ComponentEngine]
-				engine.Service = &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer}
+				engine.Service = &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer}
 				in.Spec.Components[common.ComponentEngine] = engine
 			},
-			wantWarnings: []string{"spec.components[engine].service.loadBalancerService.sourceRanges"},
+			wantWarnings: []string{"spec.components[engine].service.loadBalancerSourceRanges"},
 		},
 		{
 			name: "replication certificate with a proxy",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"tls":{"internalCertificateSecretName":"repl"}}`)}
-				in.Spec.Components[common.ComponentProxy] = corev1alpha1.ComponentSpec{Replicas: new(int32(1))}
+				in.Spec.Components[common.ComponentProxy] = oecorev1.ComponentSpec{Replicas: new(int32(1))}
 			},
 			want: []string{"spec.parameters.tls.internalCertificateSecretName"},
 		},
 		{
 			name: "replication certificate with a proxy and a client CA",
-			mutate: func(in *corev1alpha1.Instance) {
+			mutate: func(in *oecorev1.Instance) {
 				in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"tls":{"clientCASecretName":"client-ca","internalCertificateSecretName":"repl"}}`)}
-				in.Spec.Components[common.ComponentProxy] = corev1alpha1.ComponentSpec{Replicas: new(int32(1))}
+				in.Spec.Components[common.ComponentProxy] = oecorev1.ComponentSpec{Replicas: new(int32(1))}
 			},
 		},
 	}
@@ -326,7 +318,7 @@ func TestValidate(t *testing.T) {
 func TestValidateMinimumsOfReconciledInstance(t *testing.T) {
 	t.Parallel()
 	v := validationtest.New(t, New(), providerSpecPath)
-	small := func() *corev1alpha1.Instance {
+	small := func() *oecorev1.Instance {
 		in := validationtest.Load(t, instanceFixture)
 		in.Spec.Components[common.ComponentEngine].Resources.Limits[corev1.ResourceMemory] = resource.MustParse("128Mi")
 		in.Spec.Components[common.ComponentEngine].Resources.Requests[corev1.ResourceMemory] = resource.MustParse("128Mi")
@@ -360,35 +352,35 @@ func TestValidateMinimumsOfReconciledInstance(t *testing.T) {
 func TestValidateDestructiveUpdate(t *testing.T) {
 	t.Parallel()
 	v := validationtest.New(t, New(), providerSpecPath)
-	engine := func(mutate func(*corev1alpha1.ComponentSpec)) func(*corev1alpha1.Instance) {
-		return func(in *corev1alpha1.Instance) {
+	engine := func(mutate func(*oecorev1.ComponentSpec)) func(*oecorev1.Instance) {
+		return func(in *oecorev1.Instance) {
 			c := in.Spec.Components[common.ComponentEngine]
 			mutate(&c)
 			in.Spec.Components[common.ComponentEngine] = c
 		}
 	}
-	backups := func(enabled bool) func(*corev1alpha1.Instance) {
-		return func(in *corev1alpha1.Instance) { in.Spec.Backup = &corev1alpha1.InstanceBackupSpec{Enabled: enabled} }
+	backups := func(enabled bool) func(*oecorev1.Instance) {
+		return func(in *oecorev1.Instance) { in.Spec.Backup = &oecorev1.InstanceBackupSpec{Enabled: enabled} }
 	}
 
 	tests := []struct {
 		name         string
-		old, updated func(*corev1alpha1.Instance)
+		old, updated func(*oecorev1.Instance)
 		want         []string
 		wantWarnings []string
 	}{
 		{
 			name:    "storage grown",
-			updated: engine(func(c *corev1alpha1.ComponentSpec) { c.Storage.Size = resource.MustParse("20Gi") }),
+			updated: engine(func(c *oecorev1.ComponentSpec) { c.Storage.Size = resource.MustParse("20Gi") }),
 		},
 		{
 			name:    "storage shrunk",
-			updated: engine(func(c *corev1alpha1.ComponentSpec) { c.Storage.Size = resource.MustParse("5Gi") }),
+			updated: engine(func(c *oecorev1.ComponentSpec) { c.Storage.Size = resource.MustParse("5Gi") }),
 			want:    []string{"spec.components[engine].storage.size"},
 		},
 		{
 			name:    "storage class changed",
-			updated: engine(func(c *corev1alpha1.ComponentSpec) { c.Storage.StorageClass = new("fast") }),
+			updated: engine(func(c *oecorev1.ComponentSpec) { c.Storage.StorageClass = new("fast") }),
 			want:    []string{"spec.components[engine].storage.storageClass"},
 		},
 		{
@@ -399,20 +391,20 @@ func TestValidateDestructiveUpdate(t *testing.T) {
 		},
 		{
 			name:         "major upgrade",
-			old:          func(in *corev1alpha1.Instance) { in.Spec.Version = "17.10" },
-			updated:      func(in *corev1alpha1.Instance) { in.Spec.Version = "18.7" },
+			old:          func(in *oecorev1.Instance) { in.Spec.Version = "17.10" },
+			updated:      func(in *oecorev1.Instance) { in.Spec.Version = "18.7" },
 			wantWarnings: []string{"spec.version"},
 		},
 		{
 			name:    "major downgrade",
-			old:     func(in *corev1alpha1.Instance) { in.Spec.Version = "18.7" },
-			updated: func(in *corev1alpha1.Instance) { in.Spec.Version = "17.10" },
+			old:     func(in *oecorev1.Instance) { in.Spec.Version = "18.7" },
+			updated: func(in *oecorev1.Instance) { in.Spec.Version = "17.10" },
 			want:    []string{"spec.version"},
 		},
 		{
 			name:    "version left to the applied bundle",
-			old:     func(in *corev1alpha1.Instance) { in.Spec.Version = "17.10"; in.Status.Version = "17.10" },
-			updated: func(in *corev1alpha1.Instance) { in.Spec.Version = "" },
+			old:     func(in *oecorev1.Instance) { in.Spec.Version = "17.10"; in.Status.Version = "17.10" },
+			updated: func(in *oecorev1.Instance) { in.Spec.Version = "" },
 		},
 		{
 			name:         "backups turned off",
@@ -578,9 +570,9 @@ func TestValidateTLSUpdate(t *testing.T) {
 func TestValidateDeprecatedMonitoring(t *testing.T) {
 	t.Parallel()
 	v := validationtest.New(t, New(), providerSpecPath)
-	topology := func(raw string) func(*corev1alpha1.Instance) {
-		return func(in *corev1alpha1.Instance) {
-			in.Spec.Topology = &corev1alpha1.TopologySpec{Type: "replicaSet", Parameters: &runtime.RawExtension{Raw: []byte(raw)}}
+	topology := func(raw string) func(*oecorev1.Instance) {
+		return func(in *oecorev1.Instance) {
+			in.Spec.Topology = &oecorev1.TopologySpec{Type: "replicaSet", Parameters: &runtime.RawExtension{Raw: []byte(raw)}}
 		}
 	}
 	prometheus := "spec.topology.parameters.monitoring.prometheus"
@@ -588,28 +580,28 @@ func TestValidateDeprecatedMonitoring(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		mutate       []func(*corev1alpha1.Instance)
+		mutate       []func(*oecorev1.Instance)
 		wantWarnings []string
 	}{
 		{
 			name:   "prometheus off, as the UI wrote it",
-			mutate: []func(*corev1alpha1.Instance){topology(`{"monitoring":{"prometheus":{"enabled":false}}}`)},
+			mutate: []func(*oecorev1.Instance){topology(`{"monitoring":{"prometheus":{"enabled":false}}}`)},
 		},
 		{
 			name: "prometheus on with labels",
-			mutate: []func(*corev1alpha1.Instance){
+			mutate: []func(*oecorev1.Instance){
 				topology(`{"monitoring":{"prometheus":{"enabled":true,"podMonitorLabels":{"release":"kube-prometheus-stack"}}}}`),
 			},
 			wantWarnings: []string{prometheus},
 		},
 		{
 			name:         "CloudNativePG PodMonitor",
-			mutate:       []func(*corev1alpha1.Instance){engineParameters(`{"monitoring":{"enablePodMonitor":true}}`)},
+			mutate:       []func(*oecorev1.Instance){engineParameters(`{"monitoring":{"enablePodMonitor":true}}`)},
 			wantWarnings: []string{enablePodMonitor},
 		},
 		{
 			name: "both, which earlier releases rejected",
-			mutate: []func(*corev1alpha1.Instance){
+			mutate: []func(*oecorev1.Instance){
 				topology(`{"monitoring":{"prometheus":{"enabled":true}}}`),
 				engineParameters(`{"monitoring":{"enablePodMonitor":true}}`),
 			},

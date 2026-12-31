@@ -4252,6 +4252,7 @@ spec:
               type: boolean
           type: object
       type: pgbouncer
+  defaultTopology: replicaSet
   defaultVersion: "18.7"
   lifecycle:
     stop: {}
@@ -4412,7 +4413,7 @@ spec:
                     value: LoadBalancer
                   - label: NodePort
                     value: NodePort
-              path: spec.components.engine.service.serviceType
+              path: spec.components.engine.service.type
               uiType: select
             pgHBA:
               fieldParams:

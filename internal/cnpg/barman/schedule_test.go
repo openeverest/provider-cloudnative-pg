@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -16,15 +16,15 @@ import (
 
 const testNamespace = "ns"
 
-func storageWithSchedules(name string, schedules ...corev1alpha1.InstanceBackupSchedule) corev1alpha1.InstanceBackupStorage {
-	return corev1alpha1.InstanceBackupStorage{
-		StorageRef: commonv1alpha1.ObjectRef{Name: name},
+func storageWithSchedules(name string, schedules ...oecorev1.InstanceBackupSchedule) oecorev1.InstanceBackupStorage {
+	return oecorev1.InstanceBackupStorage{
+		StorageRef: commonv1.ObjectRef{Name: name},
 		Schedules:  schedules,
 	}
 }
 
-func schedule(name, cron string, enabled bool) corev1alpha1.InstanceBackupSchedule {
-	return corev1alpha1.InstanceBackupSchedule{Name: name, Cron: cron, Enabled: enabled}
+func schedule(name, cron string, enabled bool) oecorev1.InstanceBackupSchedule {
+	return oecorev1.InstanceBackupSchedule{Name: name, Cron: cron, Enabled: enabled}
 }
 
 func TestToCNPGSchedule(t *testing.T) {
@@ -82,34 +82,34 @@ func TestScheduledBackupName(t *testing.T) {
 func TestValidateSchedules(t *testing.T) {
 	tests := []struct {
 		name    string
-		backup  *corev1alpha1.InstanceBackupSpec
+		backup  *oecorev1.InstanceBackupSpec
 		wantErr string
 	}{
 		{name: "nil backup"},
 		{
 			name: "valid",
-			backup: &corev1alpha1.InstanceBackupSpec{Storages: []corev1alpha1.InstanceBackupStorage{
+			backup: &oecorev1.InstanceBackupSpec{Storages: []oecorev1.InstanceBackupStorage{
 				storageWithSchedules("s3", schedule("daily", "0 2 * * *", true)),
 			}},
 		},
 		{
 			name: "invalid name",
-			backup: &corev1alpha1.InstanceBackupSpec{Storages: []corev1alpha1.InstanceBackupStorage{
+			backup: &oecorev1.InstanceBackupSpec{Storages: []oecorev1.InstanceBackupStorage{
 				storageWithSchedules("s3", schedule("Daily_Backup", "0 2 * * *", true)),
 			}},
 			wantErr: "name",
 		},
 		{
 			name: "invalid cron",
-			backup: &corev1alpha1.InstanceBackupSpec{Storages: []corev1alpha1.InstanceBackupStorage{
+			backup: &oecorev1.InstanceBackupSpec{Storages: []oecorev1.InstanceBackupStorage{
 				storageWithSchedules("s3", schedule("daily", "0 0 2 * * *", true)),
 			}},
 			wantErr: "5 fields",
 		},
 		{
 			name: "invalid parameters",
-			backup: &corev1alpha1.InstanceBackupSpec{Storages: []corev1alpha1.InstanceBackupStorage{
-				storageWithSchedules("s3", corev1alpha1.InstanceBackupSchedule{
+			backup: &oecorev1.InstanceBackupSpec{Storages: []oecorev1.InstanceBackupStorage{
+				storageWithSchedules("s3", oecorev1.InstanceBackupSchedule{
 					Name: "daily", Cron: "0 2 * * *", Parameters: &runtime.RawExtension{Raw: []byte(`{"target":`)},
 				}),
 			}},
@@ -133,11 +133,11 @@ func TestValidateSchedules(t *testing.T) {
 }
 
 func TestBuildScheduledBackups(t *testing.T) {
-	backup := &corev1alpha1.InstanceBackupSpec{
+	backup := &oecorev1.InstanceBackupSpec{
 		Enabled: true,
-		Storages: []corev1alpha1.InstanceBackupStorage{
+		Storages: []oecorev1.InstanceBackupStorage{
 			storageWithSchedules("s3",
-				corev1alpha1.InstanceBackupSchedule{
+				oecorev1.InstanceBackupSchedule{
 					Name: "daily", Cron: "0 2 * * *", Enabled: true,
 					Parameters: &runtime.RawExtension{Raw: []byte(`{"target":"primary"}`)},
 				},
@@ -187,17 +187,17 @@ func TestBuildScheduledBackups(t *testing.T) {
 }
 
 func TestSyncScheduledBackups(t *testing.T) {
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: types.UID("instance-uid")},
-		Spec: corev1alpha1.InstanceSpec{Backup: &corev1alpha1.InstanceBackupSpec{
+		Spec: oecorev1.InstanceSpec{Backup: &oecorev1.InstanceBackupSpec{
 			Enabled:  true,
-			Storages: []corev1alpha1.InstanceBackupStorage{storageWithSchedules("s3", schedule("daily", "0 2 * * *", true))},
+			Storages: []oecorev1.InstanceBackupStorage{storageWithSchedules("s3", schedule("daily", "0 2 * * *", true))},
 		}},
 	}
 	controllerRef := func(uid types.UID) []metav1.OwnerReference {
 		isController := true
 		return []metav1.OwnerReference{{
-			APIVersion: corev1alpha1.GroupVersion.String(), Kind: "Instance", Name: "owner", UID: uid, Controller: &isController,
+			APIVersion: oecorev1.GroupVersion.String(), Kind: "Instance", Name: "owner", UID: uid, Controller: &isController,
 		}}
 	}
 	stale := &cnpgv1.ScheduledBackup{ObjectMeta: metav1.ObjectMeta{

@@ -9,11 +9,11 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	machineryapi "github.com/cloudnative-pg/machinery/pkg/api"
 	barmancloudv1 "github.com/cloudnative-pg/plugin-barman-cloud/api/v1"
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	s3class "github.com/openeverest/openeverest/v2/backupstorageclasses/s3"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/openeverest/provider-cloudnative-pg/internal/cnpg/barman"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -23,10 +23,10 @@ import (
 )
 
 func TestBuildBackupDeletionJob(t *testing.T) {
-	backup := &backupv1alpha1.Backup{
+	backup := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: "daily-backup", Namespace: testNamespace},
-		Spec: backupv1alpha1.BackupSpec{
-			StorageRef: commonv1alpha1.ObjectRef{Name: "minio"},
+		Spec: backupv1.BackupSpec{
+			StorageRef: commonv1.ObjectRef{Name: "minio"},
 		},
 	}
 	cnpgBackup := &cnpgv1.Backup{
@@ -106,22 +106,22 @@ func TestBuildBackupDeletionJob(t *testing.T) {
 }
 
 func TestDeletionStorage(t *testing.T) {
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: "uid-1"},
 	}
-	bs := &backupv1alpha1.BackupStorage{
+	bs := &backupv1.BackupStorage{
 		ObjectMeta: metav1.ObjectMeta{Name: "minio", Namespace: testNamespace},
-		Spec: backupv1alpha1.BackupStorageSpec{
-			BackupStorageClassRef: commonv1alpha1.ObjectRef{Name: s3class.ClassName},
-			Location: backupv1alpha1.BackupStorageLocation{
-				ObjectStore: &backupv1alpha1.ObjectStoreLocation{Bucket: "backups"},
+		Spec: backupv1.BackupStorageSpec{
+			BackupStorageClassRef: commonv1.ObjectRef{Name: s3class.ClassName},
+			Location: backupv1.BackupStorageLocation{
+				ObjectStore: &backupv1.ObjectStoreLocation{Bucket: "backups"},
 			},
 			Parameters: &runtime.RawExtension{
 				Raw: []byte(`{"region":"eu-west-1","endpointURL":"http://minio:9000","forcePathStyle":true,"implementation":"minio"}`),
 			},
-			Authentication: commonv1alpha1.Authentication{
+			Authentication: commonv1.Authentication{
 				Mode:                 s3class.AuthModeAccessKey,
-				CredentialsSecretRef: &commonv1alpha1.SecretRef{Name: "minio-creds"},
+				CredentialsSecretRef: &commonv1.SecretRef{Name: "minio-creds"},
 			},
 		},
 	}
@@ -132,9 +132,9 @@ func TestDeletionStorage(t *testing.T) {
 			s3class.KeyAWSSecretAccessKey: []byte("secret"),
 		},
 	}
-	backup := &backupv1alpha1.Backup{
+	backup := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: "daily-backup", Namespace: testNamespace},
-		Spec:       backupv1alpha1.BackupSpec{StorageRef: commonv1alpha1.ObjectRef{Name: "minio"}},
+		Spec:       backupv1.BackupSpec{StorageRef: commonv1.ObjectRef{Name: "minio"}},
 	}
 	cnpgBackup := &cnpgv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: testNamespace},

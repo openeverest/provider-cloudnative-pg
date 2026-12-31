@@ -8,8 +8,8 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	cnpgpostgres "github.com/cloudnative-pg/cloudnative-pg/pkg/postgres"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -34,7 +34,7 @@ func TestConnectionDetails(t *testing.T) {
 		cluster       *cnpgv1.Cluster
 		objects       []client.Object
 		parameters    string
-		service       *corev1alpha1.Service
+		service       *oecorev1.Service
 		wantConverged bool
 		wantMsg       string
 		want          controller.ConnectionDetails
@@ -182,7 +182,7 @@ func TestConnectionDetails(t *testing.T) {
 				credentialSecret("custom-app", "app", "secret", "5432"),
 				&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "pg-rw-lb", Namespace: testNamespace}},
 			},
-			service: &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer},
+			service: &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			wantMsg: "waiting for the load balancer address",
 		},
 		{
@@ -201,7 +201,7 @@ func TestConnectionDetails(t *testing.T) {
 					},
 				},
 			},
-			service:       &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer},
+			service:       &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			wantConverged: true,
 			want: connectionWantExtra(
 				"203.0.113.10", "5432", "app", "secret", "app", "custom-app", sslModeRequire, true, true,
@@ -218,7 +218,7 @@ func TestConnectionDetails(t *testing.T) {
 				credentialSecret("custom-app", "app", "secret", "5432"),
 				&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "pg-rw-lb", Namespace: testNamespace}},
 			},
-			service: &corev1alpha1.Service{ServiceType: corev1.ServiceTypeNodePort},
+			service: &oecorev1.Service{Type: corev1.ServiceTypeNodePort},
 			wantMsg: "waiting for the node port",
 		},
 		{
@@ -239,7 +239,7 @@ func TestConnectionDetails(t *testing.T) {
 					},
 				},
 			},
-			service:       &corev1alpha1.Service{ServiceType: corev1.ServiceTypeNodePort},
+			service:       &oecorev1.Service{Type: corev1.ServiceTypeNodePort},
 			wantConverged: true,
 			want: connectionWantExtra(
 				"pg-rw.ns.svc", "5432", "app", "secret", "app", "custom-app", sslModeRequire, true, true,
@@ -411,7 +411,7 @@ func assertConnectionDetails(t *testing.T, got, want controller.ConnectionDetail
 	}
 }
 
-func statusWithObjects(t *testing.T, cluster *cnpgv1.Cluster, parameters string, service *corev1alpha1.Service, objects ...client.Object) (controller.Status, error) {
+func statusWithObjects(t *testing.T, cluster *cnpgv1.Cluster, parameters string, service *oecorev1.Service, objects ...client.Object) (controller.Status, error) {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	for _, add := range []func(*runtime.Scheme) error{cnpgv1.AddToScheme, corev1.AddToScheme} {
@@ -419,14 +419,14 @@ func statusWithObjects(t *testing.T, cluster *cnpgv1.Cluster, parameters string,
 			t.Fatal(err)
 		}
 	}
-	engine := corev1alpha1.ComponentSpec{Service: service}
+	engine := oecorev1.ComponentSpec{Service: service}
 	if parameters != "" {
 		engine.Parameters = &runtime.RawExtension{Raw: []byte(parameters)}
 	}
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
-		Spec: corev1alpha1.InstanceSpec{
-			Components: map[string]corev1alpha1.ComponentSpec{
+		Spec: oecorev1.InstanceSpec{
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentEngine: engine,
 			},
 		},

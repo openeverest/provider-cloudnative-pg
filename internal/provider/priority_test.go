@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/AlekSi/pointer"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 
@@ -13,9 +13,9 @@ import (
 )
 
 func TestPriorityClassName(t *testing.T) {
-	engine := corev1alpha1.ComponentSpec{
+	engine := oecorev1.ComponentSpec{
 		Replicas: pointer.To(int32(1)),
-		Storage:  &corev1alpha1.Storage{Size: resource.MustParse("1Gi")},
+		Storage:  &oecorev1.Storage{Size: resource.MustParse("1Gi")},
 		Resources: &corev1.ResourceRequirements{
 			Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("1"), corev1.ResourceMemory: resource.MustParse("1Gi")},
 			Limits:   corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("1"), corev1.ResourceMemory: resource.MustParse("1Gi")},

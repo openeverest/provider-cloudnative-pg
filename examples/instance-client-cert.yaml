@@ -7,7 +7,7 @@
 # cert-manager:
 #   kubectl create secret generic company-client-ca -n <namespace> \
 #     --from-file=ca.crt=company-client-ca.crt --from-file=ca.key=company-client-ca.key
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: orders-db

@@ -9,10 +9,10 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	barmancloudv1 "github.com/cloudnative-pg/plugin-barman-cloud/api/v1"
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -32,7 +32,7 @@ func TestBuildRecoveryConfig(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		dataSource *backupv1alpha1.DataSource
+		dataSource *backupv1.DataSource
 		objects    []client.Object
 		custom     components.CNPGCustomSpec
 		wantWait   string
@@ -44,13 +44,13 @@ func TestBuildRecoveryConfig(t *testing.T) {
 	}{
 		{
 			name: "point-in-time recovery",
-			dataSource: &backupv1alpha1.DataSource{
-				Type: backupv1alpha1.DataSourceTypePointInTime,
-				PointInTime: &backupv1alpha1.DataSourcePointInTime{
-					Source: backupv1alpha1.StreamSource{
-						StorageRef: commonv1alpha1.ObjectRef{Name: "s3"},
+			dataSource: &backupv1.DataSource{
+				Type: backupv1.DataSourceTypePointInTime,
+				PointInTime: &backupv1.DataSourcePointInTime{
+					Source: backupv1.StreamSource{
+						StorageRef: commonv1.ObjectRef{Name: "s3"},
 					},
-					RecoveryTarget: backupv1alpha1.RecoveryTargetDate,
+					RecoveryTarget: backupv1.RecoveryTargetDate,
 					Date:           &targetTime,
 				},
 			},
@@ -60,77 +60,77 @@ func TestBuildRecoveryConfig(t *testing.T) {
 		},
 		{
 			name: "waits for missing OpenEverest backup",
-			dataSource: &backupv1alpha1.DataSource{
-				Type: backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{
-					BackupRef: commonv1alpha1.ObjectRef{Name: "missing"},
+			dataSource: &backupv1.DataSource{
+				Type: backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{
+					BackupRef: commonv1.ObjectRef{Name: "missing"},
 				},
 			},
 			wantWait: `source Backup "missing" not yet present`,
 		},
 		{
 			name: "waits for backup not yet succeeded",
-			dataSource: &backupv1alpha1.DataSource{
-				Type: backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{
-					BackupRef: commonv1alpha1.ObjectRef{Name: "b"},
+			dataSource: &backupv1.DataSource{
+				Type: backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{
+					BackupRef: commonv1.ObjectRef{Name: "b"},
 				},
 			},
 			objects: []client.Object{
-				&backupv1alpha1.Backup{
+				&backupv1.Backup{
 					ObjectMeta: metav1.ObjectMeta{Name: "b", Namespace: testNamespace},
-					Spec:       backupv1alpha1.BackupSpec{StorageRef: commonv1alpha1.ObjectRef{Name: "s3"}},
-					Status:     backupv1alpha1.BackupStatus{State: backupv1alpha1.BackupStateRunning},
+					Spec:       backupv1.BackupSpec{StorageRef: commonv1.ObjectRef{Name: "s3"}},
+					Status:     backupv1.BackupStatus{State: backupv1.BackupStateRunning},
 				},
 			},
 			wantWait: `source Backup "b" is in state "Running"`,
 		},
 		{
 			name: "errors when storageRef missing",
-			dataSource: &backupv1alpha1.DataSource{
-				Type: backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{
-					BackupRef: commonv1alpha1.ObjectRef{Name: "b"},
+			dataSource: &backupv1.DataSource{
+				Type: backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{
+					BackupRef: commonv1.ObjectRef{Name: "b"},
 				},
 			},
 			objects: []client.Object{
-				&backupv1alpha1.Backup{
+				&backupv1.Backup{
 					ObjectMeta: metav1.ObjectMeta{Name: "b", Namespace: testNamespace},
-					Status:     backupv1alpha1.BackupStatus{State: backupv1alpha1.BackupStateSucceeded},
+					Status:     backupv1.BackupStatus{State: backupv1.BackupStateSucceeded},
 				},
 			},
 			wantErr: "StorageRefMissing",
 		},
 		{
 			name: "waits for CloudNativePG backup",
-			dataSource: &backupv1alpha1.DataSource{
-				Type: backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{
-					BackupRef: commonv1alpha1.ObjectRef{Name: "b"},
+			dataSource: &backupv1.DataSource{
+				Type: backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{
+					BackupRef: commonv1.ObjectRef{Name: "b"},
 				},
 			},
 			objects: []client.Object{
-				&backupv1alpha1.Backup{
+				&backupv1.Backup{
 					ObjectMeta: metav1.ObjectMeta{Name: "b", Namespace: testNamespace},
-					Spec:       backupv1alpha1.BackupSpec{StorageRef: commonv1alpha1.ObjectRef{Name: "s3"}},
-					Status:     backupv1alpha1.BackupStatus{State: backupv1alpha1.BackupStateSucceeded},
+					Spec:       backupv1.BackupSpec{StorageRef: commonv1.ObjectRef{Name: "s3"}},
+					Status:     backupv1.BackupStatus{State: backupv1.BackupStateSucceeded},
 				},
 			},
 			wantWait: `CloudNativePG Backup "b" not yet present`,
 		},
 		{
 			name: "successful backup recovery",
-			dataSource: &backupv1alpha1.DataSource{
-				Type: backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{
-					BackupRef: commonv1alpha1.ObjectRef{Name: "b"},
+			dataSource: &backupv1.DataSource{
+				Type: backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{
+					BackupRef: commonv1.ObjectRef{Name: "b"},
 				},
 			},
 			objects: []client.Object{
-				&backupv1alpha1.Backup{
+				&backupv1.Backup{
 					ObjectMeta: metav1.ObjectMeta{Name: "b", Namespace: testNamespace},
-					Spec:       backupv1alpha1.BackupSpec{StorageRef: commonv1alpha1.ObjectRef{Name: "s3"}},
-					Status:     backupv1alpha1.BackupStatus{State: backupv1alpha1.BackupStateSucceeded, Path: backupLocation},
+					Spec:       backupv1.BackupSpec{StorageRef: commonv1.ObjectRef{Name: "s3"}},
+					Status:     backupv1.BackupStatus{State: backupv1.BackupStateSucceeded, Path: backupLocation},
 				},
 				&cnpgv1.Backup{
 					ObjectMeta: metav1.ObjectMeta{Name: "b", Namespace: testNamespace},
@@ -148,20 +148,20 @@ func TestBuildRecoveryConfig(t *testing.T) {
 		},
 		{
 			name: "successful imported backup recovery",
-			dataSource: &backupv1alpha1.DataSource{
-				Type: backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{
-					BackupRef: commonv1alpha1.ObjectRef{Name: "imported"},
+			dataSource: &backupv1.DataSource{
+				Type: backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{
+					BackupRef: commonv1.ObjectRef{Name: "imported"},
 				},
 			},
 			objects: []client.Object{
-				&backupv1alpha1.Backup{
+				&backupv1.Backup{
 					ObjectMeta: metav1.ObjectMeta{Name: "imported", Namespace: testNamespace},
-					Spec: backupv1alpha1.BackupSpec{
-						StorageRef: commonv1alpha1.ObjectRef{Name: "s3"},
-						Origin: backupv1alpha1.BackupOrigin{
-							Type: backupv1alpha1.BackupOriginTypeExternal,
-							External: &backupv1alpha1.BackupOriginExternal{
+					Spec: backupv1.BackupSpec{
+						StorageRef: commonv1.ObjectRef{Name: "s3"},
+						Origin: backupv1.BackupOrigin{
+							Type: backupv1.BackupOriginTypeExternal,
+							External: &backupv1.BackupOriginExternal{
 								Path: strings.TrimPrefix(backupLocation, "team/") +
 									"/origin-cluster/base/20260102T030405",
 							},
@@ -169,8 +169,8 @@ func TestBuildRecoveryConfig(t *testing.T) {
 						Parameters: &runtime.RawExtension{Raw: []byte(
 							`{"serverName":"origin-cluster","backupID":"20260102T030405"}`)},
 					},
-					Status: backupv1alpha1.BackupStatus{
-						State: backupv1alpha1.BackupStateSucceeded,
+					Status: backupv1.BackupStatus{
+						State: backupv1.BackupStateSucceeded,
 					},
 				},
 			},
@@ -182,9 +182,9 @@ func TestBuildRecoveryConfig(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			instance := &corev1alpha1.Instance{
+			instance := &oecorev1.Instance{
 				ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: "uid-1"},
-				Spec:       corev1alpha1.InstanceSpec{DataSource: tt.dataSource},
+				Spec:       oecorev1.InstanceSpec{DataSource: tt.dataSource},
 				Status:     recordedLocation("s3", instanceLocation),
 			}
 			objects := append([]client.Object{testBackupStorage("s3", minioParameters, nil)}, tt.objects...)
@@ -265,15 +265,15 @@ func TestBuildRecoveryConfig(t *testing.T) {
 }
 
 func TestBuildRecoveryConfigPropagatesInitDB(t *testing.T) {
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: "uid-1"},
 		Status:     recordedLocation("s3", "team/backups/ns/pg/uid-1/s3"),
-		Spec: corev1alpha1.InstanceSpec{
-			DataSource: &backupv1alpha1.DataSource{
-				Type: backupv1alpha1.DataSourceTypePointInTime,
-				PointInTime: &backupv1alpha1.DataSourcePointInTime{
-					Source: backupv1alpha1.StreamSource{
-						StorageRef: commonv1alpha1.ObjectRef{Name: "s3"},
+		Spec: oecorev1.InstanceSpec{
+			DataSource: &backupv1.DataSource{
+				Type: backupv1.DataSourceTypePointInTime,
+				PointInTime: &backupv1.DataSourcePointInTime{
+					Source: backupv1.StreamSource{
+						StorageRef: commonv1.ObjectRef{Name: "s3"},
 					},
 				},
 			},
@@ -298,15 +298,15 @@ func TestBuildRecoveryConfigPropagatesInitDB(t *testing.T) {
 func TestBuildRecoveryConfigWrapsGetErrors(t *testing.T) {
 	// Ensure non-NotFound Get failures become BackupConfigError.
 	scheme := runtime.NewScheme()
-	_ = corev1alpha1.AddToScheme(scheme)
-	_ = backupv1alpha1.AddToScheme(scheme)
-	instance := &corev1alpha1.Instance{
+	_ = oecorev1.AddToScheme(scheme)
+	_ = backupv1.AddToScheme(scheme)
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace},
-		Spec: corev1alpha1.InstanceSpec{
-			DataSource: &backupv1alpha1.DataSource{
-				Type: backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{
-					BackupRef: commonv1alpha1.ObjectRef{Name: "b"},
+		Spec: oecorev1.InstanceSpec{
+			DataSource: &backupv1.DataSource{
+				Type: backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{
+					BackupRef: commonv1.ObjectRef{Name: "b"},
 				},
 			},
 		},
@@ -326,7 +326,7 @@ type errClient struct {
 }
 
 func (c errClient) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-	if _, ok := obj.(*backupv1alpha1.Backup); ok {
+	if _, ok := obj.(*backupv1.Backup); ok {
 		return c.err
 	}
 	return c.Client.Get(ctx, key, obj, opts...)
@@ -334,8 +334,8 @@ func (c errClient) Get(ctx context.Context, key client.ObjectKey, obj client.Obj
 
 // recordedLocation is the status of an Instance that writes its backups of
 // storage under location.
-func recordedLocation(storage, location string) corev1alpha1.InstanceStatus {
-	return corev1alpha1.InstanceStatus{Backup: &corev1alpha1.InstanceBackupStatus{
-		Storages: []corev1alpha1.InstanceBackupStorageStatus{{Name: storage, Location: location}},
+func recordedLocation(storage, location string) oecorev1.InstanceStatus {
+	return oecorev1.InstanceStatus{Backup: &oecorev1.InstanceBackupStatus{
+		Storages: []oecorev1.InstanceBackupStorageStatus{{Name: storage, Location: location}},
 	}}
 }

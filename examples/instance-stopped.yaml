@@ -6,7 +6,7 @@
 #
 # Set runPolicy back to Running to start it. A stop or start cannot be
 # combined with other spec changes.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-instance

@@ -1,4 +1,4 @@
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: exposed-invalid-externalname
@@ -20,4 +20,4 @@ spec:
       storage:
         size: 1Gi
       service:
-        serviceType: ExternalName
+        type: ExternalName

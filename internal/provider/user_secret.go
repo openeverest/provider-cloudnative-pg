@@ -10,8 +10,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 )
@@ -96,7 +96,7 @@ func validateUserSecret(c *controller.Context, custom *components.CNPGCustomSpec
 // userSecretWarnings explains when spec.userSecretRef is ignored: the engine
 // parameters name the owner's Secret themselves, or it is added to an
 // existing Instance, whose credentials are already set.
-func userSecretWarnings(instance, old *corev1alpha1.Instance, custom *components.CNPGCustomSpec) []string {
+func userSecretWarnings(instance, old *oecorev1.Instance, custom *components.CNPGCustomSpec) []string {
 	if instance.Spec.UserSecretRef == nil {
 		return nil
 	}

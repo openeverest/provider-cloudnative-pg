@@ -3,9 +3,9 @@ package provider
 import (
 	"testing"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	s3class "github.com/openeverest/openeverest/v2/backupstorageclasses/s3"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/backupclasses"
@@ -23,8 +23,8 @@ func TestShippedBackupClasses(t *testing.T) {
 		t.Fatalf("class %q is executed by %q, want %q by %q",
 			class.Name, class.Spec.ExecutorProvider(), barman.BackupClassName, p.Name())
 	}
-	if !class.Spec.SupportsImport {
-		t.Fatal("cnpg Barman BackupClass must advertise supportsImport")
+	if !class.Spec.SupportsImport() {
+		t.Fatal("cnpg Barman BackupClass must advertise backupImport: Supported")
 	}
 
 	entry := class.Spec.FindBackupStorageClass(s3class.ClassName)
@@ -43,9 +43,9 @@ func TestShippedBackupClasses(t *testing.T) {
 	if has("gcs") || !has("minio") {
 		t.Errorf("implementation enum = %s, want minio and no gcs (barman cannot use GCS through S3)", enumString(enum))
 	}
-	wantTLS := &backupv1alpha1.BackupStorageTLSSupport{
-		CustomCA:           backupv1alpha1.TLSOptionSupported,
-		InsecureSkipVerify: backupv1alpha1.TLSOptionNone,
+	wantTLS := &backupv1.BackupStorageTLSSupport{
+		CustomCA:           backupv1.TLSOptionSupported,
+		InsecureSkipVerify: backupv1.TLSOptionNone,
 	}
 	if *entry.TLS != *wantTLS {
 		t.Errorf("tls = %+v, want %+v", entry.TLS, wantTLS)

@@ -13,15 +13,16 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/yaml"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	monitoringv1alpha1 "github.com/openeverest/openeverest/v2/api/monitoring/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	monitoringv1 "github.com/openeverest/openeverest/api/v2/monitoring/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 	"github.com/openeverest/provider-cloudnative-pg/internal/common"
@@ -34,51 +35,51 @@ func connectionContext(t *testing.T, withEntry bool, parameters string, objs ...
 	t.Helper()
 	scheme := runtime.NewScheme()
 	for _, add := range []func(*runtime.Scheme) error{
-		corev1alpha1.AddToScheme, monitoringv1alpha1.AddToScheme, cnpgv1.AddToScheme, corev1.AddToScheme,
+		oecorev1.AddToScheme, monitoringv1.AddToScheme, cnpgv1.AddToScheme, corev1.AddToScheme,
 	} {
 		require.NoError(t, add(scheme))
 	}
 	data, err := os.ReadFile(providerSpecPath)
 	require.NoError(t, err)
-	provider := &corev1alpha1.Provider{}
+	provider := &oecorev1.Provider{}
 	require.NoError(t, yaml.Unmarshal(data, provider))
 
-	in := &corev1alpha1.Instance{
+	in := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: testNamespace, UID: "uid"},
-		Spec:       corev1alpha1.InstanceSpec{ProviderRef: commonv1alpha1.ObjectRef{Name: provider.Name}},
+		Spec:       oecorev1.InstanceSpec{ProviderRef: commonv1.ObjectRef{Name: provider.Name}},
 	}
 	if parameters != "" {
 		in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(parameters)}
 	}
-	objs = append(objs, in, provider, &monitoringv1alpha1.MonitoringClass{
+	objs = append(objs, in, provider, &monitoringv1.MonitoringClass{
 		ObjectMeta: metav1.ObjectMeta{Name: "releem"},
-		Spec: monitoringv1alpha1.MonitoringClassSpec{
-			AuthModes: []commonv1alpha1.AuthMode{{Name: commonv1alpha1.AuthModeAnonymous}},
-			ExtensionManaged: &monitoringv1alpha1.ExtensionManagedFulfilment{
-				Requires: monitoringv1alpha1.SourceRequirements{Connection: true},
+		Spec: monitoringv1.MonitoringClassSpec{
+			AuthModes: []commonv1.AuthMode{{Name: commonv1.AuthModeAnonymous}},
+			ExtensionManaged: &monitoringv1.ExtensionManagedFulfilment{
+				Requires: monitoringv1.SourceRequirements{Connection: &monitoringv1.ConnectionRequirement{}},
 			},
 		},
 	})
 	if withEntry {
-		in.Spec.Monitoring = &corev1alpha1.InstanceMonitoringSpec{Destinations: []corev1alpha1.InstanceMonitoringDestination{{
-			Name: "releem", DestinationRef: commonv1alpha1.MonitoringDestinationRef{Name: "releem"},
+		in.Spec.Monitoring = &oecorev1.InstanceMonitoringSpec{Destinations: []oecorev1.InstanceMonitoringDestination{{
+			Name: "releem", DestinationRef: commonv1.MonitoringDestinationRef{Name: "releem"},
 		}}}
-		objs = append(objs, &monitoringv1alpha1.MonitoringBinding{
+		objs = append(objs, &monitoringv1.MonitoringBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name: "pg-releem", Namespace: testNamespace,
 				Labels: map[string]string{
-					monitoringv1alpha1.BindingInstanceLabel: "pg",
-					monitoringv1alpha1.BindingEntryLabel:    "releem",
+					monitoringv1.BindingInstanceLabel: "pg",
+					monitoringv1.BindingEntryLabel:    "releem",
 				},
 				OwnerReferences: []metav1.OwnerReference{{
-					APIVersion: corev1alpha1.GroupVersion.String(), Kind: "Instance", Name: "pg", UID: "uid", Controller: new(true),
+					APIVersion: oecorev1.GroupVersion.String(), Kind: "Instance", Name: "pg", UID: "uid", Controller: new(true),
 				}},
 			},
-			Spec: monitoringv1alpha1.MonitoringBindingSpec{
-				InstanceRef:    commonv1alpha1.ObjectRef{Name: "pg"},
-				DestinationRef: commonv1alpha1.MonitoringDestinationRef{Name: "releem"},
-				ClassRef:       &commonv1alpha1.ObjectRef{Name: "releem"},
-				ExecutionMode:  corev1alpha1.MonitoringExecutionModeExtensionManaged,
+			Spec: monitoringv1.MonitoringBindingSpec{
+				InstanceRef:    commonv1.ObjectRef{Name: "pg"},
+				DestinationRef: commonv1.MonitoringDestinationRef{Name: "releem"},
+				ClassRef:       &commonv1.ObjectRef{Name: "releem"},
+				ExecutionMode:  oecorev1.MonitoringExecutionModeExtensionManaged,
 			},
 		})
 	}
@@ -86,12 +87,20 @@ func connectionContext(t *testing.T, withEntry bool, parameters string, objs ...
 	return controller.NewContext(context.Background(), cl, in, provider.Name), cl
 }
 
+// monitorSecret is the monitor Secret an earlier Sync applied: the Instance
+// of connectionContext controls it.
 func monitorSecret(password string) *corev1.Secret {
 	return &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "pg-monitoring-monitor", Namespace: testNamespace},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "pg-monitoring-monitor", Namespace: testNamespace,
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: oecorev1.GroupVersion.String(), Kind: "Instance", Name: "pg", UID: "uid",
+				Controller: ptr.To(true),
+			}},
+		},
 		Data: map[string][]byte{
-			corev1alpha1.CredentialSecretKeyUsername: []byte(monitorRoleName),
-			corev1alpha1.CredentialSecretKeyPassword: []byte(password),
+			oecorev1.CredentialSecretKeyUsername: []byte(monitorRoleName),
+			oecorev1.CredentialSecretKeyPassword: []byte(password),
 		},
 	}
 }
@@ -115,8 +124,8 @@ func TestSyncMonitorRoleCreatesTheRoleWhileAClassRequiresConnections(t *testing.
 	secret := &corev1.Secret{}
 	require.NoError(t, cl.Get(t.Context(), client.ObjectKey{Namespace: testNamespace, Name: "pg-monitoring-monitor"}, secret))
 	assert.Equal(t, corev1.SecretTypeBasicAuth, secret.Type)
-	assert.Equal(t, monitorRoleName, secret.StringData[corev1alpha1.CredentialSecretKeyUsername])
-	assert.Len(t, secret.StringData[corev1alpha1.CredentialSecretKeyPassword], monitorPasswordLength)
+	assert.Equal(t, monitorRoleName, secret.StringData[oecorev1.CredentialSecretKeyUsername])
+	assert.Len(t, secret.StringData[oecorev1.CredentialSecretKeyPassword], monitorPasswordLength)
 	assert.True(t, metav1.IsControlledBy(secret, c.Instance()), "the runtime publishes only Instance-owned credentials")
 
 	require.Len(t, pg.Spec.Managed.Roles, 2, "roles the Instance declares are kept")
@@ -136,7 +145,7 @@ func TestSyncMonitorRoleKeepsThePassword(t *testing.T) {
 
 	secret := &corev1.Secret{}
 	require.NoError(t, cl.Get(t.Context(), client.ObjectKey{Namespace: testNamespace, Name: "pg-monitoring-monitor"}, secret))
-	assert.Equal(t, "kept-password", secret.StringData[corev1alpha1.CredentialSecretKeyPassword])
+	assert.Equal(t, "kept-password", secret.StringData[oecorev1.CredentialSecretKeyPassword])
 }
 
 func TestSyncMonitorRoleDropsTheRoleOnceNoClassRequiresIt(t *testing.T) {
@@ -167,7 +176,7 @@ func TestSyncMonitorRoleWithoutAnyMonitoringLeavesTheClusterAlone(t *testing.T) 
 
 func TestSyncMonitorRoleDropsTheRoleARestoreInherits(t *testing.T) {
 	c, _ := connectionContext(t, false, "")
-	c.Instance().Spec.DataSource = &backupv1alpha1.DataSource{}
+	c.Instance().Spec.DataSource = &backupv1.DataSource{}
 	pg := &cnpgv1.Cluster{}
 
 	require.NoError(t, syncMonitorRole(c, pg))
@@ -192,8 +201,8 @@ func TestMonitorConnectionSources(t *testing.T) {
 		credentials, connections, err := monitorConnectionSources(c, pg)
 		require.NoError(t, err)
 
-		assert.Equal(t, []corev1alpha1.MonitoringCredential{{
-			Profile: corev1alpha1.CredentialProfileMonitor, SecretRef: commonv1alpha1.SecretRef{Name: "pg-monitoring-monitor"},
+		assert.Equal(t, []oecorev1.MonitoringCredential{{
+			Profile: oecorev1.CredentialProfileMonitor, SecretRef: commonv1.SecretRef{Name: "pg-monitoring-monitor"},
 		}}, credentials)
 		require.Len(t, connections, 1)
 		ep := connections[0]
@@ -201,16 +210,16 @@ func TestMonitorConnectionSources(t *testing.T) {
 		assert.Equal(t, map[string]string{controller.InstanceLabel: "pg", controller.ComponentLabel: common.ComponentEngine}, ep.PodSelector)
 		assert.Equal(t, "postgres", ep.Container)
 		assert.Equal(t, intstr.FromString("postgresql"), ep.Port)
-		assert.True(t, ep.TLS.Required)
+		assert.Equal(t, oecorev1.ConnectionTLSRequired, ep.TLS.Mode)
 		assert.Equal(t, "pg-ca", ep.TLS.CA.SecretKeyRef.Name)
-		assert.Equal(t, corev1alpha1.CredentialProfileMonitor, ep.Auth.CredentialProfile)
+		assert.Equal(t, oecorev1.CredentialProfileMonitor, ep.Auth.CredentialProfile)
 	})
 	t.Run("TLS accepted but not required by default", func(t *testing.T) {
 		c, _ := connectionContext(t, true, "", monitorSecret("p"))
 		_, connections, err := monitorConnectionSources(c, clusterWithRole(cnpgv1.EnsurePresent, true))
 		require.NoError(t, err)
 		require.Len(t, connections, 1)
-		assert.False(t, connections[0].TLS.Required)
+		assert.Empty(t, connections[0].TLS.Mode, "omitted means Optional")
 	})
 	t.Run("kept while a rotated password is applied", func(t *testing.T) {
 		c, _ := connectionContext(t, true, "", monitorSecret("p"))
@@ -239,8 +248,8 @@ func TestMonitorConnectionSources(t *testing.T) {
 func TestProviderDeclaresEngineConnections(t *testing.T) {
 	data, err := os.ReadFile(providerSpecPath)
 	require.NoError(t, err)
-	var provider corev1alpha1.Provider
+	var provider oecorev1.Provider
 	require.NoError(t, yaml.Unmarshal(data, &provider))
 	engineType := provider.Spec.Components[common.ComponentEngine].Type
-	assert.Equal(t, corev1alpha1.ConnectionSupported, provider.Spec.Monitoring.ComponentTypes[engineType].Connection)
+	assert.Equal(t, oecorev1.ConnectionSupported, provider.Spec.Monitoring.ComponentTypes[engineType].Connection)
 }

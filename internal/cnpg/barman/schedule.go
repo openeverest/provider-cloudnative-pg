@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
@@ -35,7 +35,7 @@ var cronDescriptors = map[string]bool{
 
 // ValidateSchedules checks the parts of the backup schedules that CNPG cannot
 // validate for us before the ScheduledBackup is created.
-func ValidateSchedules(backup *corev1alpha1.InstanceBackupSpec) error {
+func ValidateSchedules(backup *oecorev1.InstanceBackupSpec) error {
 	if backup == nil {
 		return nil
 	}
@@ -59,13 +59,13 @@ func ValidateSchedules(backup *corev1alpha1.InstanceBackupSpec) error {
 }
 
 // Barman retention covers the cluster's whole archive, not an individual schedule.
-func storageRetentionPolicy(storage corev1alpha1.InstanceBackupStorage) (string, error) {
+func storageRetentionPolicy(storage oecorev1.InstanceBackupStorage) (string, error) {
 	var policy string
 	for i, schedule := range storage.Schedules {
 		duration := ""
 		if schedule.Retention != nil {
-			if schedule.Retention.Type != corev1alpha1.BackupScheduleRetentionTypeTime {
-				return "", fmt.Errorf("schedule %q: CNPG supports only time retention; use type time with a duration such as 30d", schedule.Name)
+			if schedule.Retention.Type != oecorev1.BackupScheduleRetentionTypeTime {
+				return "", fmt.Errorf("schedule %q: CNPG supports only time retention; use type Time with a duration such as 30d", schedule.Name)
 			}
 			duration = schedule.Retention.Duration
 			if !retentionDurationPattern.MatchString(duration) {
@@ -126,7 +126,7 @@ func SyncScheduledBackups(c *controller.Context) error {
 // BackupStorage name.
 func buildScheduledBackups(
 	clusterName string,
-	backup *corev1alpha1.InstanceBackupSpec,
+	backup *oecorev1.InstanceBackupSpec,
 	stores map[string]string,
 ) ([]cnpgv1.ScheduledBackup, error) {
 	if backup == nil || !backup.Enabled {
@@ -173,11 +173,11 @@ func buildScheduledBackups(
 // ScheduledBackup is named sbName.
 func ScheduleForScheduledBackup(
 	instanceName string,
-	backup *corev1alpha1.InstanceBackupSpec,
+	backup *oecorev1.InstanceBackupSpec,
 	sbName string,
-) (corev1alpha1.InstanceBackupSchedule, bool) {
+) (oecorev1.InstanceBackupSchedule, bool) {
 	if backup == nil {
-		return corev1alpha1.InstanceBackupSchedule{}, false
+		return oecorev1.InstanceBackupSchedule{}, false
 	}
 	for _, storage := range backup.Storages {
 		for _, schedule := range storage.Schedules {
@@ -186,7 +186,7 @@ func ScheduleForScheduledBackup(
 			}
 		}
 	}
-	return corev1alpha1.InstanceBackupSchedule{}, false
+	return oecorev1.InstanceBackupSchedule{}, false
 }
 
 // toCNPGSchedule converts a standard 5-field cron expression into CNPG's

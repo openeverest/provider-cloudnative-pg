@@ -4,12 +4,12 @@ import (
 	corev1 "k8s.io/api/core/v1"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 )
 
-func buildClusterSpec(engine corev1alpha1.ComponentSpec, custom components.CNPGCustomSpec) cnpgv1.ClusterSpec {
+func buildClusterSpec(engine oecorev1.ComponentSpec, custom components.CNPGCustomSpec) cnpgv1.ClusterSpec {
 	storage := cnpgv1.StorageConfiguration{
 		Size: engine.Storage.Size.String(),
 	}

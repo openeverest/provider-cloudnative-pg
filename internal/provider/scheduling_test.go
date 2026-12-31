@@ -8,7 +8,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
 )
 
 func TestApplyScheduling(t *testing.T) {
@@ -33,7 +33,7 @@ func TestApplyScheduling(t *testing.T) {
 	tests := []struct {
 		name     string
 		affinity cnpgv1.AffinityConfiguration
-		policy   *commonv1alpha1.SchedulingPolicy
+		policy   *commonv1.SchedulingPolicy
 		wantSpec cnpgv1.ClusterSpec
 	}{
 		{
@@ -47,12 +47,12 @@ func TestApplyScheduling(t *testing.T) {
 		},
 		{
 			name:     "empty affinity disables the operator anti-affinity",
-			policy:   &commonv1alpha1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
+			policy:   &commonv1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
 			wantSpec: cnpgv1.ClusterSpec{Affinity: cnpgv1.AffinityConfiguration{EnablePodAntiAffinity: new(false)}},
 		},
 		{
 			name: "affinity replaces the operator anti-affinity",
-			policy: &commonv1alpha1.SchedulingPolicy{Affinity: &corev1.Affinity{
+			policy: &commonv1.SchedulingPolicy{Affinity: &corev1.Affinity{
 				NodeAffinity:    nodeAffinity,
 				PodAntiAffinity: antiAffinity,
 			}},
@@ -64,7 +64,7 @@ func TestApplyScheduling(t *testing.T) {
 		},
 		{
 			name: "node selector, tolerations and scheduler keep the operator anti-affinity",
-			policy: &commonv1alpha1.SchedulingPolicy{
+			policy: &commonv1.SchedulingPolicy{
 				SchedulerName: "custom",
 				NodeSelector:  map[string]string{"pool": "db"},
 				Tolerations:   tolerations,
@@ -80,7 +80,7 @@ func TestApplyScheduling(t *testing.T) {
 		{
 			name:     "spread constraints keep parameters.affinity and select instance pods by default",
 			affinity: customAffinity,
-			policy: &commonv1alpha1.SchedulingPolicy{TopologySpreadConstraints: &[]corev1.TopologySpreadConstraint{
+			policy: &commonv1.SchedulingPolicy{TopologySpreadConstraints: &[]corev1.TopologySpreadConstraint{
 				{MaxSkew: 1, TopologyKey: corev1.LabelTopologyZone},
 				{MaxSkew: 1, TopologyKey: corev1.LabelHostname, LabelSelector: ownSelector},
 			}},

@@ -29,14 +29,15 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	cnpgbarmanplugin "github.com/openeverest/provider-cloudnative-pg/definition/backupclasses/cnpg-barman-plugin"
+	"github.com/openeverest/provider-cloudnative-pg/internal/openeverestcompat"
 )
 
 const (
@@ -55,9 +56,9 @@ type importS3Client interface {
 }
 
 var newImportS3Client = func(
-	ctx context.Context, c client.Client, storage *backupv1alpha1.BackupStorage,
+	ctx context.Context, c client.Client, storage *backupv1.BackupStorage,
 ) (importS3Client, error) {
-	return controller.NewS3Client(ctx, c, storage)
+	return openeverestcompat.NewS3Client(ctx, c, storage)
 }
 
 type barmanBackupInfo struct {
@@ -72,14 +73,14 @@ type barmanBackupInfo struct {
 // BackupStorage prefix.
 func (p *Provider) ImportBackups(
 	ctx context.Context,
-	imp *backupv1alpha1.BackupImport,
-	storage *backupv1alpha1.BackupStorage,
+	imp *backupv1.BackupImport,
+	storage *backupv1.BackupStorage,
 ) (controller.BackupImportExecutionStatus, error) {
 	l := log.FromContext(ctx).WithValues("backupImport", imp.Name, "storage", storage.Name)
 
 	if storage.Spec.Location.ObjectStore == nil {
 		return controller.BackupImportExecutionStatus{
-			State:   backupv1alpha1.BackupImportStateFailed,
+			State:   backupv1.BackupImportStateFailed,
 			Message: fmt.Sprintf("BackupStorage %q has no object store location", storage.Name),
 		}, nil
 	}
@@ -93,13 +94,13 @@ func (p *Provider) ImportBackups(
 	}
 
 	bucket := storage.Spec.Location.ObjectStore.Bucket
-	prefix := backupv1alpha1.BackupKeyPrefix(backupv1alpha1.BackupPathNested, storage.Spec.Location)
+	prefix := backupv1.BackupKeyPrefix(backupv1.BackupPathNested, storage.Spec.Location)
 	paginator := s3.NewListObjectsV2Paginator(s3c, &s3.ListObjectsV2Input{
 		Bucket: aws.String(bucket),
 		Prefix: aws.String(prefix),
 	})
 
-	var backups []*backupv1alpha1.Backup
+	var backups []*backupv1.Backup
 	for paginator.HasMorePages() {
 		page, pageErr := paginator.NextPage(ctx)
 		if pageErr != nil {
@@ -147,7 +148,7 @@ func (p *Provider) ImportBackups(
 	l.Info("discovered Barman backups", "count", len(backups))
 	return controller.BackupImportExecutionStatus{
 		Backups: backups,
-		State:   backupv1alpha1.BackupImportStateSucceeded,
+		State:   backupv1.BackupImportStateSucceeded,
 	}, nil
 }
 
@@ -298,10 +299,10 @@ func parsePostgresVersion(value string) string {
 }
 
 func importedBarmanBackup(
-	imp *backupv1alpha1.BackupImport,
+	imp *backupv1.BackupImport,
 	externalPath string,
 	info barmanBackupInfo,
-) (*backupv1alpha1.Backup, error) {
+) (*backupv1.Backup, error) {
 	params, err := json.Marshal(cnpgbarmanplugin.CnpgBarmanPluginBackupConfig{
 		ServerName: info.serverName,
 		BackupID:   info.backupID,
@@ -309,19 +310,19 @@ func importedBarmanBackup(
 	if err != nil {
 		return nil, err
 	}
-	return &backupv1alpha1.Backup{
+	return &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      importedBarmanBackupName(imp.Spec.StorageRef.Name, externalPath),
 			Namespace: imp.Namespace,
 		},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type: backupv1alpha1.BackupOriginTypeExternal,
-				External: &backupv1alpha1.BackupOriginExternal{
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type: backupv1.BackupOriginTypeExternal,
+				External: &backupv1.BackupOriginExternal{
 					Path:        externalPath,
 					StartedAt:   metav1.NewTime(info.startedAt),
 					CompletedAt: metav1.NewTime(info.completedAt),
-					SourceMetadata: &backupv1alpha1.BackupSourceMetadata{
+					SourceMetadata: &backupv1.BackupSourceMetadata{
 						EngineVersion: info.engineVersion,
 						BackupType:    barmanPhysicalBackup,
 					},
@@ -329,7 +330,7 @@ func importedBarmanBackup(
 			},
 			ClassRef:       imp.Spec.ClassRef,
 			StorageRef:     imp.Spec.StorageRef,
-			DeletionPolicy: backupv1alpha1.BackupDeletionPolicyRetain,
+			DeletionPolicy: backupv1.BackupDeletionPolicyRetain,
 			Parameters:     &runtime.RawExtension{Raw: params},
 		},
 	}, nil

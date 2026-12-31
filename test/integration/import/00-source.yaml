@@ -9,7 +9,7 @@ stringData:
 ---
 # Source Instance: application DB "angus" owned by angus with known credentials
 # so the import destination can pg_dump over the network.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: import-src

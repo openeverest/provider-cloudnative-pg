@@ -8,7 +8,7 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
 )
@@ -28,7 +28,7 @@ const minMajorUpgradeTarget = 16
 // component, paramsPath its parameters.
 func ValidateStorageChanges(
 	enginePath, paramsPath *field.Path,
-	old, updated corev1alpha1.ComponentSpec,
+	old, updated oecorev1.ComponentSpec,
 	oldCustom, custom *components.CNPGCustomSpec,
 ) field.ErrorList {
 	var errs field.ErrorList
@@ -83,7 +83,7 @@ func ValidateMajorVersionChange(path *field.Path, oldVersion, version string) (f
 }
 
 // BackupChangeWarnings warns when an update turns backups off.
-func BackupChangeWarnings(old, updated *corev1alpha1.InstanceBackupSpec) []string {
+func BackupChangeWarnings(old, updated *oecorev1.InstanceBackupSpec) []string {
 	if old == nil || !old.Enabled || (updated != nil && updated.Enabled) {
 		return nil
 	}

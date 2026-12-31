@@ -3,7 +3,7 @@
 # pgvector ships in the CloudNativePG standard images used by this provider
 # (PostgreSQL 14-18), so no extension image or ImageVolume support is needed.
 # The provider runs CREATE EXTENSION vector in the application database.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-pgvector

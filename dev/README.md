@@ -53,7 +53,7 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `INSTALL_OPENEVEREST` | `true` | Install the released OpenEverest core. |
-| `OPENEVEREST_VERSION` | `2.0.0-alpha.2` | Core chart version to install. |
+| `OPENEVEREST_VERSION` | `2.0.0-rc.1` | Core chart version to install. |
 | `OPENEVEREST_CHART_DIR` | _(unset)_ | Install a local core chart (e.g. `bin/helm-charts/charts/everest`, relative to the repository root) instead of the released one. |
 | `OPENEVEREST_IMAGE` | _(unset)_ | Core image (`repository:tag`) to run instead of the chart's. |
 | `PROVIDER_NAMESPACE` | `default` | Namespace for the provider + DB operator. |

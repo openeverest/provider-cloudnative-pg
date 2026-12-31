@@ -15,8 +15,8 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	barmancloudv1 "github.com/cloudnative-pg/plugin-barman-cloud/api/v1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cloudnative-pg/definition/backupclasses"
 	"github.com/openeverest/provider-cloudnative-pg/definition/components"
@@ -159,7 +159,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 		pg.Spec.ExternalClusters = custom.ExternalClusters
 	}
 
-	var providerSpec *corev1alpha1.ProviderSpec
+	var providerSpec *oecorev1.ProviderSpec
 	if engine.Image == "" {
 		providerSpec, err = c.ProviderSpec()
 		if err != nil {

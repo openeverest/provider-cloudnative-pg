@@ -39,7 +39,7 @@ spec:
               set -eu
               class="$(kubectl get configmap wal-test-storage -n "$NAMESPACE" -o jsonpath='{.data.class}')"
               kubectl apply -n "$NAMESPACE" -f - <<EOF
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: wal-test

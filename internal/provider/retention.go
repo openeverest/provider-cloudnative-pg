@@ -12,11 +12,10 @@ import (
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/reconciler/persistentvolumeclaim"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/specs"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -36,7 +35,9 @@ import (
 //
 // With Retain the Cluster has no owner reference to the Instance: a foreground
 // deletion of the Instance would otherwise delete the Cluster, and the PVCs
-// with it, before Cleanup released them.
+// with it, before Cleanup released them. The provider applies it with
+// controller.WithoutOwner, which marks it with controller.InstanceUIDAnnotation
+// instead, so that Apply keeps writing it.
 
 // retainsStorage reports whether the engine's storageReclaimPolicy is Retain.
 // The default is Delete.
@@ -53,20 +54,6 @@ func retainsStorage(c *controller.Context) bool {
 	return strings.EqualFold(params.StorageReclaimPolicy, common.StorageReclaimPolicyRetain)
 }
 
-// unownedClient drops the owner reference Context.Apply puts on applied objects.
-type unownedClient struct{ client.Client }
-
-func (u unownedClient) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...client.ApplyOption) error {
-	owned, ok := obj.(interface {
-		SetOwnerReferences([]metav1.OwnerReference)
-	})
-	if !ok {
-		return fmt.Errorf("cannot remove the owner reference from %T", obj)
-	}
-	owned.SetOwnerReferences(nil)
-	return u.Client.Apply(ctx, obj, opts...)
-}
-
 // getCluster returns the Instance's Cluster, or nil if there is none.
 func getCluster(c *controller.Context) (*cnpgv1.Cluster, error) {
 	live := &cnpgv1.Cluster{}
@@ -80,7 +67,9 @@ func getCluster(c *controller.Context) (*cnpgv1.Cluster, error) {
 }
 
 // releaseCluster removes the Instance's ownership of its Cluster once the
-// volumes are to be retained.
+// volumes are to be retained. It marks the Cluster with
+// controller.InstanceUIDAnnotation in the same patch, as Apply with
+// controller.WithoutOwner does, so that applyCluster keeps writing it.
 func releaseCluster(c *controller.Context) error {
 	if !retainsStorage(c) {
 		return nil
@@ -89,9 +78,21 @@ func releaseCluster(c *controller.Context) error {
 	if err != nil || live == nil {
 		return err
 	}
-	return removeOwner(c, live, func(ref metav1.OwnerReference) bool {
-		return ref.UID == c.Instance().UID
-	})
+	owned := func(ref metav1.OwnerReference) bool { return ref.UID == c.Instance().UID }
+	if !slices.ContainsFunc(live.OwnerReferences, owned) {
+		return nil
+	}
+	base := live.DeepCopy()
+	live.OwnerReferences = slices.DeleteFunc(slices.Clone(live.OwnerReferences), owned)
+	if live.Annotations == nil {
+		live.Annotations = map[string]string{}
+	}
+	live.Annotations[controller.InstanceUIDAnnotation] = string(c.Instance().UID)
+	patch := client.MergeFromWithOptions(base, client.MergeFromWithOptimisticLock{})
+	if err := c.Client().Patch(c.Context(), live, patch); err != nil {
+		return fmt.Errorf("release %T %s: %w", live, live.GetName(), err)
+	}
+	return nil
 }
 
 // applyCluster applies the Cluster, without an owner if its volumes are to be
@@ -110,7 +111,7 @@ func applyCluster(c *controller.Context, pg *cnpgv1.Cluster) error {
 	if !retainsStorage(c) {
 		return c.Apply(pg)
 	}
-	return controller.NewContext(c.Context(), unownedClient{c.Client()}, c.Instance(), common.ProviderName).Apply(pg)
+	return c.Apply(pg, controller.WithoutOwner())
 }
 
 // removeOwner removes the matching owner references from obj.

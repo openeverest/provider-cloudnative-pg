@@ -1,4 +1,4 @@
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: exposed-invalid-sourcerange
@@ -20,7 +20,6 @@ spec:
       storage:
         size: 1Gi
       service:
-        serviceType: LoadBalancer
-        loadBalancerService:
-          sourceRanges:
-            - not-a-cidr
+        type: LoadBalancer
+        loadBalancerSourceRanges:
+          - not-a-cidr

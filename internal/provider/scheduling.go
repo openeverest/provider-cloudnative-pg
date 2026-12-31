@@ -4,14 +4,14 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
 	"github.com/cloudnative-pg/cloudnative-pg/pkg/utils"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 // applyScheduling places the cluster's instance pods. Unless the user brings
 // their own affinity, the operator's preferred anti-affinity on the node
 // hostname spreads them; an affinity, even {}, replaces it.
-func applyScheduling(pg *cnpgv1.Cluster, policy *commonv1alpha1.SchedulingPolicy) {
+func applyScheduling(pg *cnpgv1.Cluster, policy *commonv1.SchedulingPolicy) {
 	if policy == nil {
 		return
 	}

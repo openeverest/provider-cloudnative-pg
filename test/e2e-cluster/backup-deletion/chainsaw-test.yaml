@@ -61,7 +61,7 @@ spec:
     - name: retention-delegated-to-barman
       try:
         - script:
-            content: kubectl wait --for=jsonpath='{.spec.retentionPolicy}'=30d objectstore -l cloudnative-pg.providers.openeverest.io/storage=s3mock-s3,app.kubernetes.io/instance=pg-del -n "$NAMESPACE" --timeout=60s
+            content: kubectl wait --for=jsonpath='{.spec.retentionPolicy}'=30d objectstore -l cloudnative-pg.providers.openeverest.io/storage=s3mock-s3,core.openeverest.io/instance=pg-del -n "$NAMESPACE" --timeout=60s
 
     # CNPG runs one backup at a time per cluster, so take them one after the other.
     - name: take-backups
