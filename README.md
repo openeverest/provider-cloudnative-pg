@@ -41,7 +41,8 @@ manages pods directly — all lifecycle work is delegated to the operator.
 
 | provider-cloudnative-pg | OpenEverest | CloudNativePG | Kubernetes |
 |---|---|---|---|
-| `main` | `2.0.0-rc.1` | `1.31.x` | `1.35+` |
+| `main` | `2.0.0` | `1.31.x` | `1.35+` |
+| `1.0.x` | `2.0.0` | `1.31.x` | `1.35+` |
 | `0.6.x` | `2.0.0-rc.1` | `1.31.x` | `1.35+` |
 | `0.5.x` | `2.0.0-alpha.2` | `1.31.x` | `1.35+` |
 | `0.4.x` | `2.0.0-alpha.1` | `1.30.x` | `1.34` – `1.36` |
@@ -96,7 +97,7 @@ The provider chart is published as an OCI artifact:
 ```bash
 helm install provider-cloudnative-pg \
   oci://ghcr.io/openeverest/charts/provider-cloudnative-pg \
-  --version 0.6.0 \
+  --version 1.0.0 \
   --namespace everest-system
 ```
 
@@ -148,7 +149,7 @@ Upgrade and uninstall:
 
 ```bash
 helm upgrade provider-cloudnative-pg \
-  oci://ghcr.io/openeverest/charts/provider-cloudnative-pg --version 0.6.0
+  oci://ghcr.io/openeverest/charts/provider-cloudnative-pg --version 1.0.0
 helm uninstall provider-cloudnative-pg --namespace everest-system
 ```
 

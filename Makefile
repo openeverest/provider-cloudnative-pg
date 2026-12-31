@@ -32,10 +32,8 @@ CNPG_HELM_REPO ?= https://cloudnative-pg.github.io/charts
 # Namespace for standalone operator/plugin install (`make install-cloudnative-pg`).
 HELM_NAMESPACE ?= default
 
-# OpenEverest core used by the e2e tests: the release go.mod requires, an
-# exact version (a range would pick 2.0.0-dev.4, which SemVer ranks above
-# 2.0.0-alpha.2).
-OPENEVEREST_HELM_REPO ?= https://openeverest.io/openeverest
+# OpenEverest core used by the e2e tests: the release go.mod requires.
+OPENEVEREST_HELM_REPO ?= oci://ghcr.io/openeverest/charts
 OPENEVEREST_GO_VERSION := $(shell go list -m -f '{{.Version}}' github.com/openeverest/openeverest/api/v2 2>/dev/null | sed 's/^v//')
 # Set while go.mod requires a commit of core main (a pseudo-version).
 OPENEVEREST_GO_PSEUDO := $(shell echo '$(OPENEVEREST_GO_VERSION)' | grep -E '[0-9]{14}-[0-9a-f]{12}$$')
@@ -308,9 +306,7 @@ ifneq ($(OPENEVEREST_GO_PSEUDO),)
 	@echo "go.mod requires a commit of core main ($(OPENEVEREST_GO_VERSION)), which no released chart serves: set OPENEVEREST_CHARTS_REF=main." >&2
 	@exit 1
 endif
-	helm repo add openeverest $(OPENEVEREST_HELM_REPO) >/dev/null 2>&1 || true
-	helm repo update openeverest
-	helm upgrade --install everest-core openeverest/openeverest \
+	helm upgrade --install everest-core $(OPENEVEREST_HELM_REPO)/openeverest \
 	  --version $(OPENEVEREST_CHART_VERSION) \
 	  --namespace $(EVEREST_NAMESPACE) --create-namespace \
 	  --set server.initialAdminPassword=$(EVEREST_ADMIN_PASSWORD) \
