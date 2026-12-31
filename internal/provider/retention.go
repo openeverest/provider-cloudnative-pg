@@ -66,6 +66,18 @@ func getCluster(c *controller.Context) (*cnpgv1.Cluster, error) {
 	return live, nil
 }
 
+// managesCluster reports whether Context.Apply manages live for the Instance:
+// the Instance controls it, or it has no controller and is marked for the
+// Instance. A Cluster that only shares the Instance's name is not its own.
+func managesCluster(c *controller.Context, live *cnpgv1.Cluster) bool {
+	if metav1.IsControlledBy(live, c.Instance()) {
+		return true
+	}
+	uid := c.Instance().UID
+	return uid != "" && metav1.GetControllerOf(live) == nil &&
+		live.Annotations[controller.InstanceUIDAnnotation] == string(uid)
+}
+
 // releaseCluster removes the Instance's ownership of its Cluster once the
 // volumes are to be retained. It marks the Cluster with
 // controller.InstanceUIDAnnotation in the same patch, as Apply with
@@ -246,11 +258,15 @@ func retainVolumes(c *controller.Context, live *cnpgv1.Cluster) error {
 
 // deleteCluster releases the volumes if they are to be retained, then deletes
 // the Cluster and waits until it and its pods are gone. A Cluster owned by the
-// Instance is otherwise left to the garbage collector.
+// Instance is otherwise left to the garbage collector, and one it does not
+// manage, which Sync refused to take over, is left alone.
 func deleteCluster(c *controller.Context) error {
 	live, err := getCluster(c)
 	if err != nil {
 		return err
+	}
+	if live != nil && !managesCluster(c, live) {
+		return nil
 	}
 
 	if retainsStorage(c) {
