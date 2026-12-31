@@ -14,7 +14,7 @@ export interface InstanceResources {
 }
 
 /**
- * Page Object for the OpenEverest instance creation form (/databases/new).
+ * Page Object for the OpenEverest instance creation form (/instances/new).
  *
  * The first step holds the namespace and name. "Configure more options" walks
  * the provider's generated uiSchema sections, one step each. Generated fields
@@ -29,7 +29,7 @@ export class DatabaseFormPage {
   }
 
   async open(provider = "cloudnative-pg"): Promise<void> {
-    await this.page.goto("/databases");
+    await this.page.goto("/instances");
     // With no instances the list shows provider tiles; otherwise the table
     // toolbar has a create button that opens the form directly when only one
     // provider is installed.
@@ -37,7 +37,7 @@ export class DatabaseFormPage {
       .getByTestId(`provider-tile-${provider}`)
       .or(this.page.getByTestId("add-db-cluster-button"))
       .click();
-    await this.page.waitForURL("**/databases/new");
+    await this.page.waitForURL("**/instances/new");
     await expect(this.page.getByText("Create an instance")).toBeVisible();
   }
 

@@ -1,14 +1,14 @@
 import { expect, type Page } from "@playwright/test";
 
 /**
- * Page Object for the OpenEverest instance list (/databases), its per-row
+ * Page Object for the OpenEverest instance list (/instances), its per-row
  * status and the delete action.
  */
 export class DatabasesPage {
   constructor(private readonly page: Page) {}
 
   async open(): Promise<void> {
-    await this.page.goto("/databases");
+    await this.page.goto("/instances");
   }
 
   status(name: string) {

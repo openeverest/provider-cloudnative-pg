@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
     await button.click();
   });
   // The saved session can expire during a long run, e.g. before a retry.
-  await page.goto("/databases");
+  await page.goto("/instances");
   const loginForm = page.getByLabel("Username");
   await expect(loginForm.or(new DatabasesPage(page).loaded()).first()).toBeVisible();
   if (await loginForm.isVisible()) {
