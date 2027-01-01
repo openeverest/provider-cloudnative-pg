@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 
+	"k8s.io/client-go/discovery"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -48,6 +49,17 @@ func main() {
 		return
 	}
 
+	discoveryClient, err := discovery.NewDiscoveryClientForConfig(ctrl.GetConfigOrDie())
+	if err != nil {
+		l.Error(err, "unable to create discovery client")
+		os.Exit(1)
+	}
+	objectStoresServed, err := p.WatchObjectStores(discoveryClient)
+	if err != nil {
+		l.Error(err, "unable to look for the ObjectStore CRD")
+		os.Exit(1)
+	}
+
 	opts := []reconciler.ReconcilerOption{
 		// Serve the health and readiness probes.
 		reconciler.WithServer(reconciler.ServerConfig{Port: 8082}),
@@ -62,8 +74,17 @@ func main() {
 		os.Exit(1)
 	}
 	p.SetClient(r.GetManager().GetClient())
+	if !objectStoresServed {
+		l.Info("The Barman Cloud plugin is not installed; backups are unavailable until it is")
+		if err := r.GetManager().Add(provider.ObjectStoreCRDWaiter(discoveryClient)); err != nil {
+			l.Error(err, "unable to wait for the ObjectStore CRD")
+			os.Exit(1)
+		}
+	}
 
-	if err := r.Start(ctx); err != nil {
+	if err := r.Start(ctx); errors.Is(err, provider.ErrObjectStoreInstalled) {
+		l.Info(err.Error())
+	} else if err != nil {
 		l.Error(err, "unable to start reconciler")
 		os.Exit(1)
 	}

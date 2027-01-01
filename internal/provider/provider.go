@@ -68,7 +68,7 @@ func New() *Provider {
 				// once the managed exposure Service is assigned.
 				controller.WatchExternal(&corev1.Service{},
 					handler.EnqueueRequestsFromMapFunc(instanceOfManagedService)),
-				controller.WatchOwned(&barmancloudv1.ObjectStore{}),
+				// ObjectStore is watched only when its CRD exists, see WatchObjectStores.
 				controller.WatchOwned(&cnpgv1.ScheduledBackup{}),
 			},
 			SchemeFuncs: []func(*runtime.Scheme) error{

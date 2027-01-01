@@ -122,7 +122,8 @@ helm install provider-cloudnative-pg \
 > admission webhooks require [cert-manager](https://cert-manager.io/docs/) in the cluster before
 > installing this chart. Without the plugin (or its `ObjectStore` CRD), Instances report
 > `BackupConfigured=False` with reason `BarmanPluginMissing`, and new Backups fail with that
-> message instead of an opaque operator error.
+> message instead of an opaque operator error. If you install the plugin later, the provider
+> restarts once to pick it up.
 
 With Helm or Flux, the install fails, before anything is applied, when the OpenEverest in the
 cluster does not serve the OpenEverest the chart is built for, and the error names the
